@@ -1,0 +1,20 @@
+# E3 — attention tracking on the 6 new Dev cases (the other 6 come from E0).
+inherit: base.yaml
+experiment: E3
+
+cases:
+  table: data/cases/dev.csv
+  uids: []          # TODO(Hans): matched partners
+
+hooks:
+  attention_log:
+    blocks: all
+    steps: [0, 5, 10, 15, 20, 30, 40, 49]
+    branch: cond
+    query_frames: all
+    max_query_tokens: 64
+  tweedie:
+    steps: [5, 10, 15, 20, 25, 30]
+
+compute:
+  max_usd: 1.30

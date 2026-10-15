@@ -1,0 +1,26 @@
+# Hook check before the merged E0 (Shifeng's deadline: Sun 18 Oct).
+# Short run (10 steps) with every hook on, to measure peak VRAM and overhead.
+# Without masks, attention queries fall back to a sparse token grid.
+inherit: base.yaml
+experiment: smoke_hooks
+
+cases:
+  table: data/cases/smoke.csv
+
+sampling:
+  steps: 10
+
+hooks:
+  attention_log:
+    blocks: all
+    steps: [0, 3, 6, 9]
+    branch: cond
+    max_query_tokens: 64
+    key_chunk: 8192
+  tweedie:
+    steps: [2, 5, 9]
+    decode: [5]
+
+compute:
+  est_minutes_per_clip: 3.5
+  max_usd: 0.20

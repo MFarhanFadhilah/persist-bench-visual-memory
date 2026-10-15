@@ -1,0 +1,34 @@
+# E1 — grouped layer-ablation screen (playbook §5).
+# Disable self-attention of 3 consecutive blocks across the whole chain.
+# 30 blocks confirmed from the code (15 Oct) -> 10 groups x 8 Dev positives.
+# Early stop only after the Tweedie proxy passes (§6.3); set
+# hooks.tweedie.stop_after to the validated step, otherwise leave null.
+inherit: base.yaml
+experiment: E1
+
+cases:
+  table: data/cases/dev.csv
+  uids: []          # TODO: 8 Dev positives (4 static, 4 dynamic)
+
+sweep:
+  type: block_groups
+  num_blocks: 30
+  group_size: 3
+  prefix: ablate
+  ablation:
+    steps: all
+    mode: zero_branch          # removes gate * projector(self_attn(.)) entirely
+    branches: [cond, uncond]
+
+hooks:
+  attention_log:               # E3 within-case comparison uses these
+    blocks: all
+    steps: [0, 5, 10, 15, 20]
+    branch: cond
+    max_query_tokens: 64
+  tweedie:
+    steps: [10, 15, 20]
+    stop_after: null           # e.g. 19 once validated (40% of 50 steps)
+
+compute:
+  max_usd: 4.50

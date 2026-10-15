@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vmem"
+version = "0.1.0"
+description = "Visual Memory in ReCamMaster (CS5787 Direction 1)"
+requires-python = ">=3.10"
+# torch / torchvision / diffsynth come from the pod image + ReCamMaster install.
+dependencies = ["numpy", "pandas", "pyyaml"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["vmem*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

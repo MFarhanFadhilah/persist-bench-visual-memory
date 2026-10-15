@@ -1,0 +1,26 @@
+# Never commit media, weights or bulk logs; they live on /workspace.
+*.mp4
+*.npz
+*.npy
+*.pt
+*.ckpt
+*.safetensors
+*.pth
+outputs/
+stage/
+
+# Records on the volume are merged into logs/*.csv, which ARE committed.
+logs/manifest/
+logs/spend/
+logs/sessions/
+
+# Python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+*.tmp
+
+# Secrets
+.env
+.git-credentials

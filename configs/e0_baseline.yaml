@@ -1,0 +1,24 @@
+# E0 — baseline reproduction, merged first pass (playbook §5).
+# 6 Dev cases (3 pos / 3 neg, balanced static/dynamic), Guangzhao's exact
+# settings and seed. Same runs log Tweedie estimates and attention summaries.
+# Pre-registration: prereg/E0.md (commit before the first run).
+inherit: base.yaml
+experiment: E0
+
+cases:
+  table: data/cases/dev.csv
+  uids: []          # TODO(Hans): the 6 E0 uids
+
+hooks:
+  attention_log:
+    blocks: all
+    steps: [0, 5, 10, 15, 20, 30, 40, 49]
+    branch: cond
+    query_frames: all        # or "hidden" once the visibility timeline exists
+    max_query_tokens: 64
+  tweedie:
+    steps: [5, 10, 15, 20, 25, 30]
+    decode: [10, 15, 20]     # decoded for Tweedie-proxy validation (§6.3)
+
+compute:
+  max_usd: 1.60              # 6 x 12.3 min x 1.125 at $0.89/h ~ $1.23, + load

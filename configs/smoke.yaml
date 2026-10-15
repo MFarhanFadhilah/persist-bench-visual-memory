@@ -1,0 +1,12 @@
+# Wrapper check: one clip on ReCamMaster's example video with preset camera 1,
+# seed 0, 50 steps. Should reproduce `inference_recammaster.py --cam_type 1`
+# frame-for-frame (compare with scripts/compare_videos.py against
+# /workspace/outputs/smoke_test/). Also the weekly drift check (playbook §8).
+inherit: base.yaml
+experiment: smoke
+
+cases:
+  table: data/cases/smoke.csv
+
+compute:
+  max_usd: 0.40

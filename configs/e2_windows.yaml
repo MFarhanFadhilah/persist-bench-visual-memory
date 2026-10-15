@@ -1,0 +1,20 @@
+# E2 — timestep windows for the most vital E1 group (playbook §5).
+inherit: base.yaml
+experiment: E2
+
+cases:
+  table: data/cases/dev.csv
+  uids: []          # TODO: 6 Dev positives
+
+conditions:
+  - name: early_third
+    override:
+      hooks:
+        ablation: {blocks: [], steps: early_third, mode: zero_branch}   # TODO: blocks from E1
+  - name: late_third
+    override:
+      hooks:
+        ablation: {blocks: [], steps: late_third, mode: zero_branch}
+
+compute:
+  max_usd: 1.80

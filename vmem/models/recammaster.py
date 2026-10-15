@@ -1,0 +1,157 @@
+"""Thin wrapper around ReCamMaster's pipeline (loading + one generation).
+
+Loading mirrors inference_recammaster.py steps 1-3 at commit fcf98bc. Load
+once per process (5-9 min from the volume) and generate every clip of an
+experiment in the same process.
+"""
+from __future__ import annotations
+
+import os
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from vmem.data.tokens import (TokenGrid, grid_query_tokens, latent_frames_from_video_frames,
+                              mask_to_token_grid, parse_frame_ranges, select_query_tokens,
+                              source_object_key_mask)
+from vmem.models.hooks import EarlyStop, HookManager, TokenInfo
+
+# Default negative prompt from inference_recammaster.py (Wan's standard one).
+DEFAULT_NEGATIVE_PROMPT = (
+    "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，"
+    "JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，"
+    "手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"
+)
+
+
+def grid_from_cfg(cfg: dict) -> TokenGrid:
+    s = cfg["sampling"]
+    return TokenGrid(num_video_frames=s["num_frames"], height=s["height"], width=s["width"])
+
+
+def load_pipeline(cfg: dict):
+    paths, m = cfg["paths"], cfg["model"]
+    repo = paths["recammaster_repo"]
+    if repo not in sys.path:
+        sys.path.insert(0, repo)
+    from diffsynth import ModelManager, WanVideoReCamMasterPipeline
+
+    dtype = getattr(torch, m.get("dtype", "bfloat16"))
+    wan = Path(paths["models_root"]) / m["wan_dir"]
+    t0 = time.time()
+    mm = ModelManager(torch_dtype=dtype, device="cpu")
+    mm.load_models([
+        str(wan / "diffusion_pytorch_model.safetensors"),
+        str(wan / "models_t5_umt5-xxl-enc-bf16.pth"),
+        str(wan / "Wan2.1_VAE.pth"),
+    ])
+    pipe = WanVideoReCamMasterPipeline.from_model_manager(mm, device="cuda")
+
+    dim = pipe.dit.blocks[0].self_attn.q.weight.shape[0]
+    for block in pipe.dit.blocks:
+        block.cam_encoder = torch.nn.Linear(12, dim)
+        block.projector = torch.nn.Linear(dim, dim)
+        block.cam_encoder.weight.data.zero_()
+        block.cam_encoder.bias.data.zero_()
+        block.projector.weight = torch.nn.Parameter(torch.eye(dim))
+        block.projector.bias = torch.nn.Parameter(torch.zeros(dim))
+
+    state_dict = torch.load(Path(paths["models_root"]) / m["ckpt"], map_location="cpu")
+    pipe.dit.load_state_dict(state_dict, strict=True)
+    pipe.to("cuda")
+    pipe.to(dtype=dtype)
+    load_min = (time.time() - t0) / 60
+    info = {
+        "load_minutes": round(load_min, 2),
+        "num_blocks": len(pipe.dit.blocks),
+        "dim": dim,
+        "num_heads": pipe.dit.blocks[0].self_attn.num_heads,
+        "attention_backend": attention_backend(),
+    }
+    return pipe, info
+
+
+def attention_backend() -> str:
+    try:
+        import diffsynth.models.wan_video_dit as w
+        for name in ("FLASH_ATTN_3_AVAILABLE", "FLASH_ATTN_2_AVAILABLE", "SAGE_ATTN_AVAILABLE"):
+            if getattr(w, name, False):
+                return name.replace("_AVAILABLE", "").lower()
+    except Exception:
+        pass
+    return "torch_sdpa"
+
+
+def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
+    """Query/object token sets for this case, or None if no hook needs them."""
+    from vmem.data.inputs import load_mask
+
+    hooks = cfg.get("hooks") or {}
+    alog = hooks.get("attention_log") or {}
+    abl = hooks.get("ablation") or {}
+    if not alog and not abl.get("token_mask"):
+        return None
+    hidden_lat = latent_frames_from_video_frames(parse_frame_ranges(case.hidden_frames), grid)
+    q_frames = hidden_lat if (alog.get("query_frames") == "hidden" and hidden_lat) else None
+
+    ref = load_mask(case.reference_mask, grid)
+    if ref is not None:
+        qidx, qfr = select_query_tokens(mask_to_token_grid(ref, grid), grid, q_frames,
+                                        max_tokens=int(alog.get("max_query_tokens", 64)),
+                                        seed=int(alog.get("query_seed", 0)))
+        qsrc = "reference_mask"
+    else:
+        qidx, qfr = grid_query_tokens(grid, q_frames, stride=int(alog.get("grid_stride", 8)))
+        qsrc = "grid"
+    src = load_mask(case.source_mask, grid)
+    src_obj = source_object_key_mask(mask_to_token_grid(src, grid), grid) if src is not None else None
+
+    abl_tokens = None
+    if abl.get("token_mask") == "hidden_target":
+        abl_tokens = np.concatenate([np.arange(k * grid.per_frame, (k + 1) * grid.per_frame)
+                                     for k in hidden_lat]) if hidden_lat else None
+    return TokenInfo(num_frames=grid.f, per_frame=grid.per_frame, query_idx=qidx, query_frame=qfr,
+                     source_object=src_obj, ablation_tokens=abl_tokens, query_source=qsrc)
+
+
+def generate(pipe, case, cfg: dict, hooks: HookManager | None):
+    """Run one clip. Returns (frames as list[PIL.Image], early_stop_step or None)."""
+    from vmem.data.inputs import load_camera, load_source_video
+
+    s = cfg["sampling"]
+    grid = grid_from_cfg(cfg)
+    video = load_source_video(case.source_video, grid)[None]          # (1, C, T, H, W)
+    camera = load_camera(case.camera, cfg["paths"]["recammaster_repo"], grid)[None].to(torch.bfloat16)
+    neg = s.get("negative_prompt", "default")
+    neg = DEFAULT_NEGATIVE_PROMPT if neg == "default" else neg
+    torch.manual_seed(int(s["seed"]))
+    kwargs = dict(
+        prompt=[case.prompt], negative_prompt=neg, source_video=video, target_camera=camera,
+        cfg_scale=float(s["cfg_scale"]), num_inference_steps=int(s["steps"]),
+        sigma_shift=float(s.get("sigma_shift", 5.0)), seed=int(s["seed"]), tiled=bool(s.get("tiled", True)),
+        height=int(s["height"]), width=int(s["width"]), num_frames=int(s["num_frames"]),
+    )
+    if hooks is not None:
+        kwargs["progress_bar_cmd"] = hooks.progress
+    try:
+        return pipe(**kwargs), None
+    except EarlyStop as e:
+        return decode_latents(pipe, e.x0, cfg), e.step
+
+
+def decode_latents(pipe, latents: torch.Tensor, cfg: dict):
+    s = cfg["sampling"]
+    lat = latents.to(device=pipe.device, dtype=pipe.torch_dtype)
+    if lat.dim() == 4:
+        lat = lat[None]
+    frames = pipe.decode_video(lat, tiled=bool(s.get("tiled", True)), tile_size=(30, 52), tile_stride=(15, 26))
+    return pipe.tensor2video(frames[0])
+
+
+def save_video(frames, path: str | os.PathLike, cfg: dict):
+    from diffsynth import save_video as _save
+    s = cfg["sampling"]
+    _save(frames, str(path), fps=int(s.get("fps", 30)), quality=int(s.get("quality", 5)))

@@ -1,0 +1,12 @@
+# E0-S — seed-noise floor (playbook §5). 4 of the E0 cases x 2 extra seeds.
+inherit: base.yaml
+experiment: E0S
+
+cases:
+  table: data/cases/dev.csv
+  uids: []          # TODO: 2 positives + 2 negatives from E0
+
+seeds: [1, 2]       # seed 0 comes from E0
+
+compute:
+  max_usd: 1.60     # 8 x 12.3 min at $0.89/h ~ $1.46
