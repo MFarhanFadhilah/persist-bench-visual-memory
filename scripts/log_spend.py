@@ -24,7 +24,7 @@ from vmem.storage import write_json, write_json_to_volume  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--hours", type=float, help="billed pod hours (from the RunPod console, incl. idle)")
-    ap.add_argument("--usd-per-hour", type=float, default=0.89)
+    ap.add_argument("--usd-per-hour", type=float, default=None, help="pod rate from the RunPod console")
     ap.add_argument("--usd", type=float, help="total dollars, overrides hours x rate")
     ap.add_argument("--gpu", default=None)
     ap.add_argument("--kind", default="gpu", choices=["gpu", "storage", "other"])
@@ -35,8 +35,12 @@ def main():
     ap.add_argument("--to-repo", action="store_true")
     a = ap.parse_args()
 
+    if a.person in ("", "unknown"):
+        sys.exit("VMEM_PERSON is not set: export VMEM_PERSON=<your name> (or pass --person)")
     if a.hours is None and a.usd is None:
         a.hours = float(input("Billed pod hours for this session (RunPod console): "))
+    if a.usd is None and a.usd_per_hour is None:
+        a.usd_per_hour = float(input("Pod rate in $/h (RunPod console; RTX 4090 was 0.89): "))
     if a.what is None:
         a.what = input("What ran: ")
     if a.gpu is None and a.kind == "gpu":

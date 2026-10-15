@@ -11,7 +11,8 @@
 #   VMEM_PERSON your name, for the manifest and spend log
 set -euo pipefail
 
-: "${VMEM_REPO:?set VMEM_REPO=owner/repo}"
+: "${VMEM_REPO:?not set. Use: export VMEM_REPO=owner/repo (or set it in the pod Environment Variables)}"
+: "${VMEM_PERSON:?not set. Use: export VMEM_PERSON=<your name>}"
 BRANCH=${VMEM_BRANCH:-main}
 DIR=/root/vmem
 

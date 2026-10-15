@@ -15,6 +15,8 @@ RCM_COMMIT=fcf98bc86e876bb534518cd99e8a65b282f0f16e
 VMEM_DIR=/root/vmem
 VOL=/workspace
 STAGE=/root/stage
+# The image points pip's cache at the volume, which pip can't use (no chmod).
+export PIP_CACHE_DIR=/root/.cache/pip
 
 [ -d "$VOL" ] || { echo "ERROR: $VOL not mounted (global volumes attach to GPU pods only)"; exit 1; }
 
@@ -71,6 +73,5 @@ cat "$TMP/env.txt"
 
 echo
 echo "Ready. Next:"
-echo "  export VMEM_PERSON=<your name>"
 echo "  cd $VMEM_DIR && python -m vmem.experiments.run --config configs/smoke.yaml --dry-run"
 echo "When done: bash $VMEM_DIR/scripts/end_session.sh   (logs spend, pushes logs, reminds you to stop the pod)"
