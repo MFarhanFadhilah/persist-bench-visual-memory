@@ -152,6 +152,14 @@ def main(argv=None):
         if abl and not abl.get("blocks"):
             print(f"REFUSING: condition {j.condition!r} has an ablation with no blocks (TODO in config?)")
             return 2
+        if not j.case.source_video or not j.case.camera:
+            msg = (f"{j.case.uid}: no source_video/camera in {cases_cfg['table']} yet "
+                   f"(case media not prepared)")
+            if not args.dry_run:
+                print(f"REFUSING: {msg}")
+                return 2
+            print(f"NOTE: {msg}")
+            continue
         cam = None if j.case.camera.startswith("preset:") else j.case.camera
         for p in (j.case.source_video, j.case.source_mask, j.case.reference_mask, cam):
             if p and not args.dry_run and not Path(p).exists():

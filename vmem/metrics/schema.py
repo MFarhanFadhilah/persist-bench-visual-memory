@@ -7,8 +7,15 @@ file per scored clip: /workspace/outputs/<exp>/<cond>/<uid>_s<seed>/metrics_<tie
 """
 from __future__ import annotations
 
-# TODO: copy the exact header of Guangzhao's CSV here (24,000-row file).
-GUANGZHAO_COLUMNS: list[str] = []
+# Exact header of Guangzhao's per-case CSV (24,000 rows = 12 models x 2,000 cases;
+# judge Qwen/Qwen3.8-27B). Checked 16 Oct. Rows are keyed by (subset, uid):
+# 5 uids appear in both subsets.
+GUANGZHAO_COLUMNS: list[str] = [
+    "subset", "method", "model", "uid", "judge",
+    "object_permanence_visible", "object_permanence_invisible",
+    "motion_continuity_visible", "motion_continuity_invisible",
+    "appearance_preservation_visible", "appearance_preservation_invisible",
+]
 
 OUR_COLUMNS = ["run_id", "experiment", "condition", "seed", "scorer_tier", "scorer_version"]
 

@@ -123,7 +123,17 @@ def test_e1_expands_ten_groups(tmp_path):
     assert part < 0.5 * full
 
 
-def test_empty_uid_list_refused():
+def test_empty_uid_list_refused(tmp_path):
     from vmem.experiments.run import main
+    cfg = tmp_path / "empty.yaml"
+    cfg.write_text(f"inherit: {ROOT / 'configs/base.yaml'}\nexperiment: t\n"
+                   "cases:\n  table: data/cases/dev.csv\n  uids: []\n")
     with pytest.raises(ValueError, match="empty list"):
-        main(["--config", str(ROOT / "configs/e0_baseline.yaml"), "--dry-run"])
+        main(["--config", str(cfg), "--dry-run"])
+
+
+def test_e0_waits_for_case_media():
+    """E0 uids are filled; the dry run plans, a real run refuses until media paths exist."""
+    from vmem.experiments.run import main
+    assert main(["--config", str(ROOT / "configs/e0_baseline.yaml"), "--dry-run"]) == 0
+    assert main(["--config", str(ROOT / "configs/e0_baseline.yaml"), "--yes"]) == 2
