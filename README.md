@@ -36,6 +36,7 @@ tests/          CPU tests, incl. hooks against ReCamMaster's real block code
    - `VMEM_REPO=<owner>/visual-memory-recammaster`
    - `GITHUB_TOKEN={{ RUNPOD_SECRET_github_token }}` — a fine-grained token, *Contents: read & write* on this repo only
    - `VMEM_PERSON=<your name>`
+   - `VMEM_GIT_EMAIL=<id>+<username>@users.noreply.github.com` — your own GitHub email (Settings → Emails); commits are shown under whoever owns it
 2. **Install the bootstrap on the volume** (from any pod, once):
    ```bash
    git clone https://x-access-token:$GITHUB_TOKEN@github.com/$VMEM_REPO.git /root/vmem
