@@ -10,7 +10,7 @@ code and rerun. Guangzhao's CSV lives in `data/raw/` and is not committed.
 | `test_candidates.csv` | 14 untouched cases for E4: 10 negative/partial + 4 positive, 7 static / 7 dynamic. Never used for tuning. |
 | `selection_manifest.csv` | Per selected case: role, rank, source video and the CSV scores. |
 | `experiment_uids.yaml` | uid lists per experiment, in rank order: a budget cut takes a prefix (E1→6, E2→4) and stays balanced. `scripts/fill_configs.py` copies them into `configs/`. |
-| `human_check_40.csv` | The 40 Guangzhao outputs for the human check (§6.4): 20 static / 20 dynamic, 10 + 10 CSV successes per subset, none from a Test-candidate video. |
+| `human_check_40.csv` | **On hold.** Drawn for labelling 40 of Guangzhao's ReCamMaster outputs (§6.4), but he did not keep them (17 Oct). One of the 40 (`static/People_Blogs_p5g7R15lp9M_0000007_obj_0067`) is also missing from his archive. Kept as a record until the team picks the replacement plan. |
 | `request_46.csv` | What we asked Guangzhao for on 16 Oct (6 first-check cases + the 40). |
 | `rebuild_list.csv` | All 74 cases to rebuild from the PersistBench dataset (Dev + Test + human check). |
 | `smoke.csv` | ReCamMaster's own example, for the wrapper check. |
@@ -21,4 +21,15 @@ Rules (playbook §10):
 - **Balance:** every block is half static, half dynamic.
 - **Key:** join to Guangzhao's CSV on (subset, uid), because 5 uids appear in both subsets.
 
-Blank so far: `prompt`, `source_video`, `camera`, the masks and `hidden_frames`. They're filled once the cases are rebuilt from PersistBench and converted to the inputs `vmem/data/inputs.py` reads.
+## Case media (from Guangzhao's archive)
+
+`python -m vmem.data.prepare --archive <motion_persistence_v7_sampled_2k> --out <local folder>` converts
+each Dev and Test case to 81 frames and fills `source_video`, `camera`, `source_mask`, `reference_mask`
+and `hidden_frames`. Paths are relative to `paths.data_root`, so copy the output folder there on the volume.
+It also writes `matching_variables.csv` and `e3_pairs.csv`, and adds the `e3` list to `experiment_uids.yaml`;
+`scripts/fill_configs.py --write` then fills `configs/e3_attention.yaml`.
+
+- `hidden_frames` counts on ReCamMaster's 81 frames: the hidden frames after the object's last visible frame.
+- Visibility comes from the input masks, because the archive has no `visibility_dict.npy`.
+- `prompt` stays blank until the caption question is settled.
+- Archive coverage, checked 17 Oct: all 34 Dev and Test cases are present. 8 scored cases are missing, and 8 cases in the archive have no scores; none of them are ours.

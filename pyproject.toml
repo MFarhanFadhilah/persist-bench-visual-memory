@@ -11,7 +11,9 @@ requires-python = ">=3.10"
 dependencies = ["numpy", "pandas", "pyyaml"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "imageio[ffmpeg]"]
+# laptop-side case preparation (python -m vmem.data.prepare)
+data = ["imageio[ffmpeg]"]
 
 [tool.setuptools.packages.find]
 include = ["vmem*"]
