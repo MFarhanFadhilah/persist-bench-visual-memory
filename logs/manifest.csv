@@ -1,1 +1,0 @@
-run_id,case_uid,subset,split,experiment,condition,seed,steps,config_hash,gpu_type,minutes,cost_usd,scorer_tier,output_path,status,early_stop_step,peak_vram_gb,pod_id,session_id,person,git_commit,recammaster_commit,started_at,finished_at,error

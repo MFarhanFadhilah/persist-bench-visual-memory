@@ -1,2 +1,0 @@
-session_id,date,person,kind,gpu_type,hours,usd_per_hour,usd,what_ran,pod_id
-2026-10-15_220348_Farhan_gpu,2026-10-15,Farhan,gpu,NVIDIA L4,0.6,0.6,0.36,repo + pod setup,xd3o49ljypxjbr
