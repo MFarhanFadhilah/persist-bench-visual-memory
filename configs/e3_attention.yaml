@@ -4,7 +4,19 @@ experiment: E3
 
 cases:
   table: data/cases/dev.csv
-  uids: []          # TODO(Hans): 6 positives + 6 matched negatives, after the cases are rebuilt (difficulty matching needs visibility + cameras)
+  uids:   # from data/cases/experiment_uids.yaml, seed 5787
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000   # static positive
+    - People_Blogs_p5g7R15lp9M_0000024_obj_0033   # dynamic positive
+    - Science_Technology_ZliGc5gke4A_0000002_obj_0000   # static positive
+    - Autos_Vehicles_s14H0wow6WU_0000020_obj_0028   # dynamic positive
+    - Travel_Events_2CSiJw4a0-Y_0000048_obj_0000   # static positive
+    - People_Blogs_s5q9SPzG8_k_0000095_obj_0009   # dynamic positive
+    - People_Blogs_cj9lsW8a3RA_0000060_obj_0012   # static negative
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003   # static negative
+    - Travel_Events_yd5rmt7dn0s_0000035_obj_0001   # static negative
+    - Howto_Style_YMZwrwxbEsA_0000002_obj_0001   # dynamic negative
+    - Entertainment_Ll9U_MyJ-fw_0000007_obj_0002   # dynamic negative
+    - People_Blogs_n3nd4cuFDAI_0000000_obj_0015   # dynamic negative
 
 hooks:
   attention_log:
