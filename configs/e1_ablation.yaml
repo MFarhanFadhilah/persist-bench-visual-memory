@@ -8,7 +8,15 @@ experiment: E1
 
 cases:
   table: data/cases/dev.csv
-  uids: []          # TODO: 8 Dev positives (4 static, 4 dynamic)
+  uids:   # from data/cases/experiment_uids.yaml, seed 5787
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000   # static positive
+    - People_Blogs_p5g7R15lp9M_0000024_obj_0033   # dynamic positive
+    - Science_Technology_ZliGc5gke4A_0000002_obj_0000   # static positive
+    - Autos_Vehicles_s14H0wow6WU_0000020_obj_0028   # dynamic positive
+    - Travel_Events_2CSiJw4a0-Y_0000048_obj_0000   # static positive
+    - People_Blogs_s5q9SPzG8_k_0000095_obj_0009   # dynamic positive
+    - People_Blogs_r9Cw76zHxLY_0000140_obj_0001   # static positive
+    - Travel_Events_mU4Ve8jWlKc_0000006_obj_0030   # dynamic positive
 
 sweep:
   type: block_groups

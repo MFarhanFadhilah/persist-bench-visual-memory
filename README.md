@@ -92,7 +92,7 @@ bash scripts/end_session.sh --hours <billed hours> --what "<what ran>"  # spend 
   or a `.npy`; the pose convention for PersistBench trajectories is an assumption until confirmed.
 - Inference settings he used (seed, steps, CFG, resolution, frames) → `configs/base.yaml`.
 - Mask format and visibility timeline → `load_mask`, `hidden_frames` column.
-- His CSV header → `vmem/metrics/schema.py`, `vmem/data/splits.py` column names (Hans).
+- ~~His CSV header → `vmem/metrics/schema.py`, `vmem/data/splits.py` column names (Hans).~~ Done 17 Oct; splits drawn (seed 5787), see `data/cases/README.md`.
 - Budget: measured 12.3 min/clip vs 8 assumed → plan scales ×1.54 (~$28 vs $20 cap). Unresolved.
 
 ## Tests

@@ -1,1 +1,15 @@
 uid,subset,split,prompt,source_video,camera,source_mask,reference_mask,hidden_frames,pool
+Film_Animation_mqaZLr_gkZw_0000041_obj_0023,static,test_candidate,,,,,,,partial
+Howto_Style_W85VEqJZql4_0000067_obj_0027,dynamic,test_candidate,,,,,,,partial
+People_Blogs_UMd1xeDE4N4_0000001_obj_0000,static,test_candidate,,,,,,,negative
+People_Blogs_XCwiFaI_WGM_0000000_obj_0000,dynamic,test_candidate,,,,,,,negative
+Film_Animation_9atrwJLKXCs_0000013_obj_0004,static,test_candidate,,,,,,,negative
+Comedy_JweIRyoFHQM_0000030_obj_0010,dynamic,test_candidate,,,,,,,partial
+People_Blogs_YPuX1EBHjIA_0000014_obj_0002,static,test_candidate,,,,,,,partial
+People_Blogs_VVejtHaUjGA_0000000_obj_0000,dynamic,test_candidate,,,,,,,negative
+Travel_Events_QnGuVjagsD8_0000039_obj_0006,static,test_candidate,,,,,,,partial
+People_Blogs_tYlNnvfF7ig_0000016_obj_0018,dynamic,test_candidate,,,,,,,negative
+Autos_Vehicles_p5G-NjGSZkI_0000011_obj_0006,static,test_candidate,,,,,,,positive
+People_Blogs_RpIMvnfNzaI_0000052_obj_0018,dynamic,test_candidate,,,,,,,positive
+People_Blogs_9I3kASoG5ds_0000004_obj_0001,static,test_candidate,,,,,,,positive
+Education_E0M5MzVYk6I_0000015_obj_0007,dynamic,test_candidate,,,,,,,positive

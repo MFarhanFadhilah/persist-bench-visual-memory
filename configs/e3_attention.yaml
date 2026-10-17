@@ -4,7 +4,7 @@ experiment: E3
 
 cases:
   table: data/cases/dev.csv
-  uids: []          # TODO(Hans): matched partners
+  uids: []          # TODO(Hans): 6 positives + 6 matched negatives, after the cases are rebuilt (difficulty matching needs visibility + cameras)
 
 hooks:
   attention_log:

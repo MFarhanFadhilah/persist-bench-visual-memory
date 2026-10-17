@@ -2,7 +2,11 @@
 
 - **Owner:** Jiwon
 - **Config:** `configs/e0s_seed_noise.yaml`
-- **Cases:** 4 of the E0 cases (2 positives, 2 negatives) (uids: TODO)
+- **Cases:** 4 of the E0 cases (2 positives, 2 negatives; 2 static / 2 dynamic):
+  - `People_Blogs_4AEMa_Zt4_4_0000007_obj_0000` (static, positive)
+  - `People_Blogs_p5g7R15lp9M_0000024_obj_0033` (dynamic, positive)
+  - `Entertainment_Ll9U_MyJ-fw_0000007_obj_0002` (dynamic, negative)
+  - `Film_Animation_vwTFMeeFads_0000017_obj_0003` (static, negative)
 - **Seeds:** 1, 2 (seed 0 from E0) → 8 runs
 - **Primary outcome:** verdict flip rate between seeds (descriptive).
 - **Also required:** seed-to-seed spread of the quality score.

@@ -1,0 +1,47 @@
+group,subset,uid,what_we_need,why
+A,dynamic,Entertainment_Ll9U_MyJ-fw_0000007_obj_0002,"your ReCamMaster output video, plus your input frames if possible",first check: we rerun these and compare with your scores
+A,dynamic,Howto_Style_YMZwrwxbEsA_0000002_obj_0001,"your ReCamMaster output video, plus your input frames if possible",first check: we rerun these and compare with your scores
+A,dynamic,People_Blogs_p5g7R15lp9M_0000024_obj_0033,"your ReCamMaster output video, plus your input frames if possible",first check: we rerun these and compare with your scores
+A,static,Film_Animation_vwTFMeeFads_0000017_obj_0003,"your ReCamMaster output video, plus your input frames if possible",first check: we rerun these and compare with your scores
+A,static,People_Blogs_4AEMa_Zt4_4_0000007_obj_0000,"your ReCamMaster output video, plus your input frames if possible",first check: we rerun these and compare with your scores
+A,static,Science_Technology_ZliGc5gke4A_0000002_obj_0000,"your ReCamMaster output video, plus your input frames if possible",first check: we rerun these and compare with your scores
+B,dynamic,Autos_Vehicles_t1dCrhFMKno_0000035_obj_0001,your ReCamMaster output video,we label these by hand
+B,dynamic,Comedy_9Op83FsiAM0_0000004_obj_0003,your ReCamMaster output video,we label these by hand
+B,dynamic,Education_piH6BAsOmvk_0000031_obj_0010,your ReCamMaster output video,we label these by hand
+B,dynamic,Entertainment_LmQaBp9xyV8_0000024_obj_0019,your ReCamMaster output video,we label these by hand
+B,dynamic,Entertainment_MVIeWSiPPsk_0000004_obj_0010,your ReCamMaster output video,we label these by hand
+B,dynamic,Entertainment_SfP7jCNvCXs_0000001_obj_0001,your ReCamMaster output video,we label these by hand
+B,dynamic,Film_Animation_K7q_4qeFm0c_0000019_obj_0007,your ReCamMaster output video,we label these by hand
+B,dynamic,Film_Animation_LBeIpl-rBf8_0000003_obj_0008,your ReCamMaster output video,we label these by hand
+B,dynamic,People_Blogs_9FZAwef-JSM_0000004_obj_0009,your ReCamMaster output video,we label these by hand
+B,dynamic,People_Blogs_BWbCSe8bHLw_0000014_obj_0037,your ReCamMaster output video,we label these by hand
+B,dynamic,People_Blogs_VEne8gZAP00_0000016_obj_0004,your ReCamMaster output video,we label these by hand
+B,dynamic,People_Blogs_W8vOMVk5Y_s_0000002_obj_0012,your ReCamMaster output video,we label these by hand
+B,dynamic,People_Blogs_XNrAkhdrODw_0000017_obj_0002,your ReCamMaster output video,we label these by hand
+B,dynamic,People_Blogs_ZbuM8UcXVDc_0000012_obj_0007,your ReCamMaster output video,we label these by hand
+B,dynamic,People_Blogs_sZFH_iOT64c_0000024_obj_0002,your ReCamMaster output video,we label these by hand
+B,dynamic,People_Blogs_tDuxZMv52bo_0000016_obj_0011,your ReCamMaster output video,we label these by hand
+B,dynamic,Pets_Animals_hd6rYiU42vU_0000002_obj_0001,your ReCamMaster output video,we label these by hand
+B,dynamic,Travel_Events_KQsqjy-tBs4_0000177_obj_0001,your ReCamMaster output video,we label these by hand
+B,dynamic,Travel_Events_gGWW9fgkhH0_0000073_obj_0001,your ReCamMaster output video,we label these by hand
+B,dynamic,Travel_Events_qDu78Qv1Hyc_0000014_obj_0002,your ReCamMaster output video,we label these by hand
+B,static,Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001,your ReCamMaster output video,we label these by hand
+B,static,Entertainment_Q55ClWf3RSk_0000010_obj_0001,your ReCamMaster output video,we label these by hand
+B,static,Film_Animation_WdsXZqv1Rrg_0000009_obj_0002,your ReCamMaster output video,we label these by hand
+B,static,Film_Animation_rRQpSzaQwHU_0000007_obj_0020,your ReCamMaster output video,we label these by hand
+B,static,People_Blogs_S2Kyfh8ik3w_0000024_obj_0001,your ReCamMaster output video,we label these by hand
+B,static,People_Blogs_SOWQaWkOdnc_0000008_obj_0000,your ReCamMaster output video,we label these by hand
+B,static,People_Blogs_XDpeNwRxKUs_0000000_obj_0014,your ReCamMaster output video,we label these by hand
+B,static,People_Blogs_p5g7R15lp9M_0000007_obj_0067,your ReCamMaster output video,we label these by hand
+B,static,People_Blogs_qY303rKYWwM_0000007_obj_0005,your ReCamMaster output video,we label these by hand
+B,static,People_Blogs_r9Cw76zHxLY_0000221_obj_0015,your ReCamMaster output video,we label these by hand
+B,static,Science_Technology_el2VkHe_wEI_0000012_obj_0012,your ReCamMaster output video,we label these by hand
+B,static,Science_Technology_oTYuVJg758o_0000007_obj_0006,your ReCamMaster output video,we label these by hand
+B,static,Travel_Events_R_rM_y5P9KY_0000001_obj_0025,your ReCamMaster output video,we label these by hand
+B,static,Travel_Events_SpLyi5kIacs_0000094_obj_0011,your ReCamMaster output video,we label these by hand
+B,static,Travel_Events_maIVxjn8Hzs_0000347_obj_0012,your ReCamMaster output video,we label these by hand
+B,static,Travel_Events_u651Di24YAI_0000142_obj_0005,your ReCamMaster output video,we label these by hand
+B,static,Travel_Events_v9EwEzC4aj0_0000001_obj_0024,your ReCamMaster output video,we label these by hand
+B,static,Travel_Events_wTtUmUE0eko_0000010_obj_0002,your ReCamMaster output video,we label these by hand
+B,static,Travel_Events_ySWQRS2EZZY_0000032_obj_0000,your ReCamMaster output video,we label these by hand
+B,static,Travel_Events_yd5rmt7dn0s_0000251_obj_0009,your ReCamMaster output video,we label these by hand

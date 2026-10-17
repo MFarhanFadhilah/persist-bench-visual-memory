@@ -4,7 +4,11 @@ experiment: E0S
 
 cases:
   table: data/cases/dev.csv
-  uids: []          # TODO: 2 positives + 2 negatives from E0
+  uids:   # from data/cases/experiment_uids.yaml, seed 5787
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000   # static positive
+    - People_Blogs_p5g7R15lp9M_0000024_obj_0033   # dynamic positive
+    - Entertainment_Ll9U_MyJ-fw_0000007_obj_0002   # dynamic negative
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003   # static negative
 
 seeds: [1, 2]       # seed 0 comes from E0
 
