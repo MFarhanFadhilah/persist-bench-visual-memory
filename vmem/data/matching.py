@@ -11,9 +11,10 @@ Per case:
                        Falls back to out_of_view_frames only if no official labels are given
                        (visibility_source says which).
   out_of_view_frames   frames after the last frame with any object pixels in the input mask:
-                       when the model can no longer see the object. Starts 1-14 frames
-                       before hidden_frames, because PersistBench labels the end of the
-                       camera's turn "transition" even after the object has left the frame.
+                       when the model can no longer see the object. Starts 0-38 frames
+                       earlier than hidden_frames across the 34 Dev and Test cases (median 8),
+                       because the official labels call the end of the camera's turn
+                       "transition" even after the object has left the frame.
   visibility_runs      per model frame, from the masks: "V" visible (input mask at >= 50% of its peak area),
                        "I" hidden (input mask empty), "A" in between (object leaving the view).
                        PersistBench scores visible (>0.7) and invisible (<0.3) frames and skips

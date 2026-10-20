@@ -31,6 +31,6 @@ It also writes `matching_variables.csv` and `e3_pairs.csv`, and adds the `e3` li
 
 - `hidden_frames` counts on ReCamMaster's 81 frames. It is the window PersistBench scores as invisible: frames after the last frame whose official `view_0_visibility` is at least 0.3.
 - Official labels: 46 real files from Guangzhao (19 Oct), plus the other cases rebuilt from the public Hugging Face metadata with `scripts/rebuild_visibility.py`. The script refuses to write anything unless it reproduces every real file exactly; `visibility_sources.csv` in its output says which is which.
-- `out_of_view_frames` (in `matching_variables.csv`) is the mask-based window: when the model can no longer see the object. It starts 1–14 frames earlier, because the official labels call the end of the camera's turn "transition".
+- `out_of_view_frames` (in `matching_variables.csv`) is the mask-based window: when the model can no longer see the object. It starts 0–38 frames earlier across the 34 Dev and Test cases (median 8), because the official labels call the end of the camera's turn "transition" even after the object has left the frame.
 - `prompt` stays blank until the caption question is settled.
 - Archive coverage, checked 17 Oct: all 34 Dev and Test cases are present. 8 scored cases are missing, and 8 cases in the archive have no scores; none of them are ours.
