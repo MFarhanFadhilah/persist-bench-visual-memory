@@ -2,7 +2,7 @@
 CPU only; run on a laptop, then copy the output folder to the RunPod volume. Owner: Hans.
 
     python -m vmem.data.prepare --archive ~/pb_archive/motion_persistence_v7_sampled_2k \\
-        --out ~/pb_prepared            # writes media + updates data/cases/*
+        --visibility ~/pb_visibility --out ~/pb_prepared     # writes media + updates data/cases/*
 
 Why a conversion is needed: inputs.py reads frames 0..80 of one mp4 and refuses shorter
 videos, but archive cases have 60-151 frames. Each case is resampled to 81 frames with
@@ -17,11 +17,13 @@ Per case, under <out>/<subset>/<uid>/ (all media stay on the volume, never in gi
     input_c2w.npy        input camera poses, (81, 4, 4) (if the camera reference changes)
     source_mask.npz      input-view object masks, (81, 768, 1024) bool, key "masks"
     reference_mask.npz   reference-view object masks, same shape
+    visibility_dict.npy  the official labels, copied as is (source-frame numbering; for scoring)
     case.json            source frame indices, frame counts, visibility runs, intrinsics
 
 Then, in data/cases/:
     dev.csv, test_candidates.csv   media columns filled (paths relative to paths.data_root)
-    matching_variables.csv         one row per prepared case (vmem.data.matching.case_features)
+    matching_variables.csv         one row per prepared case (vmem.data.matching.case_features);
+                                   hidden_frames follows the official labels, out_of_view_frames the masks
     e3_pairs.csv                   6 matched pairs with residual differences
     experiment_uids.yaml           gains `e3` (6 positives + 6 matched negatives)
 `prompt` stays blank: which captions to use is still open (Jiwon / Guangzhao).
@@ -36,12 +38,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import yaml
 
+from vmem.data import visibility as official_vis
 from vmem.data.archive import ArchiveCase, missing_files
 from vmem.data.matching import case_features, match_pairs, model_indices
 
@@ -63,7 +67,17 @@ def write_video(path: Path, frames: np.ndarray, fps: float) -> None:
         w.close()
 
 
-def prepare_case(case: ArchiveCase, out: Path, overwrite: bool = False) -> dict:
+def official_for(vis_root: Path | None, subset: str, uid: str):
+    """(view_0_visibility, path) from <vis_root>/<subset>/<uid>/visibility_dict.npy, or (None, None)."""
+    if vis_root is None:
+        return None, None
+    p = Path(vis_root) / subset / uid / "visibility_dict.npy"
+    if not p.is_file():
+        raise FileNotFoundError(f"no official visibility for {subset}/{uid}: {p}")
+    return official_vis.view0(p), p
+
+
+def prepare_case(case: ArchiveCase, out: Path, overwrite: bool = False, vis_root: Path | None = None) -> dict:
     """Write one case's model inputs (videos skipped if present) and case.json; returns its features."""
     d = out / case.subset / case.uid
     m_in, m_ref = case.masks("input"), case.masks("reference")
@@ -71,7 +85,8 @@ def prepare_case(case: ArchiveCase, out: Path, overwrite: bool = False) -> dict:
     n = len(m_in)
     if not (len(m_ref) == len(c_in["cam_poses"]) == len(c_ref["cam_poses"]) == n):
         raise ValueError(f"{case.subset}/{case.uid}: frame counts differ between masks and cameras")
-    feats = case_features(m_in, c_in["cam_poses"], c_ref["cam_poses"])
+    off, off_path = official_for(vis_root, case.subset, case.uid)
+    feats = case_features(m_in, c_in["cam_poses"], c_ref["cam_poses"], official=off)
     idx = model_indices(n)
     d.mkdir(parents=True, exist_ok=True)
     if overwrite or not (d / "source.mp4").exists():
@@ -84,6 +99,8 @@ def prepare_case(case: ArchiveCase, out: Path, overwrite: bool = False) -> dict:
         np.save(d / "input_c2w.npy", c_in["cam_poses"][idx])
         np.savez_compressed(d / "source_mask.npz", masks=m_in[idx])
         np.savez_compressed(d / "reference_mask.npz", masks=m_ref[idx])
+    if off_path is not None:  # the scorer reads it next to the case (source-frame numbering)
+        shutil.copyfile(off_path, d / "visibility_dict.npy")
     # case.json is cheap and always rewritten, so a change to the features never leaves it stale
     info = {"subset": case.subset, "uid": case.uid, "source_frames": n,
             "model_frame_indices": idx.tolist(), "intrinsic": c_ref["cam_intrinsic"].tolist(), **feats}
@@ -96,8 +113,14 @@ def main(argv=None):
     ap.add_argument("--archive", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path, help="local media folder; copy to paths.data_root")
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--visibility", type=Path, help="folder of <subset>/<uid>/visibility_dict.npy "
+                    "(official labels; scripts/rebuild_visibility.py writes one)")
+    ap.add_argument("--mask-visibility", action="store_true",
+                    help="no official labels: use the mask-based window for hidden_frames (not what PersistBench scores)")
     ap.add_argument("--check", action="store_true", help="only report coverage and features")
     a = ap.parse_args(argv)
+    if a.visibility is None and not a.mask_visibility:
+        raise SystemExit("pass --visibility <folder> (official labels) or, knowingly, --mask-visibility")
 
     tables = {name: pd.read_csv(CASES / name, dtype=str, keep_default_na=False) for name in TABLES}
     wanted = pd.concat(tables.values())[["subset", "uid"]].drop_duplicates()
@@ -113,14 +136,19 @@ def main(argv=None):
     for i, (s, u) in enumerate(zip(wanted.subset, wanted.uid), 1):
         case = ArchiveCase.open(a.archive, s, u)
         feats = (case_features(case.masks("input"), case.camera("input")["cam_poses"],
-                               case.camera("reference")["cam_poses"]) if a.check
-                 else prepare_case(case, a.out, a.overwrite))
+                               case.camera("reference")["cam_poses"],
+                               official=official_for(a.visibility, s, u)[0]) if a.check
+                 else prepare_case(case, a.out, a.overwrite, a.visibility))
         rows.append({"subset": s, "uid": u, **feats})
-        print(f"[{i}/{len(wanted)}] {s}/{u}: {feats['visibility_runs']}  turn {feats['turn_away_max_deg']} deg")
+        print(f"[{i}/{len(wanted)}] {s}/{u}: hidden {feats['hidden_frames']} ({feats['visibility_source']}), "
+              f"out of view {feats['out_of_view_frames']}, turn {feats['turn_away_max_deg']} deg")
     feat = pd.DataFrame(rows)
     flick = feat[feat.reenters]
     for r in flick.itertuples():
-        print(f"  partial re-entry: {r.subset}/{r.uid}: {r.visibility_runs} -> window {r.hidden_frames}")
+        print(f"  partial re-entry: {r.subset}/{r.uid}: {r.visibility_runs} -> out of view {r.out_of_view_frames}, "
+              f"hidden {r.hidden_frames}")
+    lag = (feat.frames_out_of_view - feat.frames_after_exit)
+    print(f"out-of-view starts before the scored window by {lag.min()}-{lag.max()} frames (median {lag.median():.0f})")
     print(f"reenters: {int(feat.reenters.sum())} of {len(feat)}; "
           f"frames_after_exit {feat.frames_after_exit.min()}-{feat.frames_after_exit.max()}")
     if a.check:
