@@ -1,35 +1,35 @@
-subset,uid,n_frames,visibility_runs,hidden_frames,frames_after_exit,frames_hidden_total,turn_away_max_deg,turn_away_max_all_deg,reenters,visible_in_crop_frac
-static,People_Blogs_4AEMa_Zt4_4_0000007_obj_0000,75,"V 0-41, A 42-49, I 50-80",50-80,31,31,63.14,63.14,False,1.0
-dynamic,People_Blogs_p5g7R15lp9M_0000024_obj_0033,75,"V 0-36, A 37-44, I 45-80",45-80,36,36,68.91,68.91,False,1.0
-static,Science_Technology_ZliGc5gke4A_0000002_obj_0000,75,"V 0-37, A 38-55, I 56-80",56-80,25,25,97.96,97.96,False,1.0
-dynamic,Autos_Vehicles_s14H0wow6WU_0000020_obj_0028,76,"V 0-39, A 40-57, I 58-80",58-80,23,23,73.04,73.04,False,1.0
-static,Travel_Events_2CSiJw4a0-Y_0000048_obj_0000,63,"V 0-36, A 37-40, I 41-41, A 42-45, I 46-80",46-80,35,36,65.19,65.19,True,1.0
-dynamic,People_Blogs_s5q9SPzG8_k_0000095_obj_0009,76,"V 0-32, A 33-35, I 36-80",36-80,45,45,57.32,57.32,False,1.0
-static,People_Blogs_r9Cw76zHxLY_0000140_obj_0001,76,"V 0-45, A 46-56, I 57-80",57-80,24,24,92.73,92.73,False,1.0
-dynamic,Travel_Events_mU4Ve8jWlKc_0000006_obj_0030,76,"V 0-28, A 29-32, I 33-80",33-80,48,48,118.77,118.77,False,1.0
-dynamic,Entertainment_Ll9U_MyJ-fw_0000007_obj_0002,61,"V 0-40, A 41-49, I 50-80",50-80,31,31,79.77,79.77,False,1.0
-static,Film_Animation_vwTFMeeFads_0000017_obj_0003,75,"V 0-54, A 55-58, I 59-80",59-80,22,22,51.63,51.63,False,1.0
-dynamic,Howto_Style_YMZwrwxbEsA_0000002_obj_0001,61,"A 0-17, V 18-33, A 34-36, V 37-44, A 45-47, I 48-80",48-80,33,33,77.28,77.28,False,1.0
-static,Science_Technology_NCV9Zaha1uY_0000035_obj_0016,75,"V 0-28, A 29-32, I 33-80",33-80,48,48,96.23,96.23,False,1.0
-dynamic,People_Blogs_n3nd4cuFDAI_0000000_obj_0015,75,"V 0-3, A 4-24, V 25-31, A 32-37, I 38-80",38-80,43,43,79.5,79.5,False,1.0
-static,Travel_Events_yd5rmt7dn0s_0000035_obj_0001,75,"A 0-11, V 12-36, A 37-42, I 43-80",43-80,38,38,55.51,55.51,False,1.0
-dynamic,Science_Technology_el2VkHe_wEI_0000005_obj_0014,76,"V 0-36, A 37-44, I 45-46, A 47-47, I 48-80",48-80,33,35,62.98,62.98,True,1.0
-static,People_Blogs_cj9lsW8a3RA_0000060_obj_0012,75,"A 0-2, V 3-4, A 5-5, V 6-10, A 11-15, V 16-41, A 42-47, I 48-80",48-80,33,33,50.87,50.87,False,1.0
-dynamic,Film_Animation_lmE0wY5aTBI_0000006_obj_0004,76,"V 0-36, A 37-42, I 43-80",43-80,38,38,78.35,78.35,False,1.0
-static,Film_Animation_-z6sQledZC0_0000022_obj_0022,75,"V 0-28, A 29-38, I 39-80",39-80,42,42,66.38,66.38,False,1.0
-dynamic,Comedy_8lCTOnkF5jQ_0000003_obj_0000,76,"A 0-0, V 1-2, A 3-24, V 25-47, A 48-52, I 53-80",53-80,28,28,67.25,67.25,False,1.0
-static,Travel_Events_6qYUTQMay3Q_0000132_obj_0002,63,"V 0-10, A 11-12, V 13-13, A 14-14, V 15-44, A 45-48, V 49-49, A 50-54, I 55-80",55-80,26,26,58.01,58.01,False,1.0
-static,Film_Animation_mqaZLr_gkZw_0000041_obj_0023,75,"V 0-42, A 43-56, I 57-80",57-80,24,24,96.83,96.83,False,1.0
-dynamic,Howto_Style_W85VEqJZql4_0000067_obj_0027,60,"A 0-15, V 16-26, A 27-29, I 30-80",30-80,51,51,134.38,134.38,False,1.0
-static,People_Blogs_UMd1xeDE4N4_0000001_obj_0000,61,"V 0-16, A 17-25, I 26-80",26-80,55,55,178.39,178.39,False,1.0
-dynamic,People_Blogs_XCwiFaI_WGM_0000000_obj_0000,76,"V 0-32, A 33-36, I 37-80",37-80,44,44,97.26,97.26,False,1.0
-static,Film_Animation_9atrwJLKXCs_0000013_obj_0004,75,"A 0-21, V 22-36, A 37-38, I 39-80",39-80,42,42,118.52,118.52,False,1.0
-dynamic,Comedy_JweIRyoFHQM_0000030_obj_0010,76,"A 0-16, V 17-35, A 36-47, I 48-80",48-80,33,33,123.88,123.88,False,1.0
-static,People_Blogs_YPuX1EBHjIA_0000014_obj_0002,76,"V 0-13, A 14-14, V 15-31, A 32-35, I 36-80",36-80,45,45,49.46,49.46,False,1.0
-dynamic,People_Blogs_VVejtHaUjGA_0000000_obj_0000,75,"V 0-39, A 40-52, I 53-80",53-80,28,28,66.66,66.66,False,1.0
-static,Travel_Events_QnGuVjagsD8_0000039_obj_0006,75,"V 0-27, A 28-31, I 32-80",32-80,49,49,105.62,105.62,False,1.0
-dynamic,People_Blogs_tYlNnvfF7ig_0000016_obj_0018,75,"V 0-0, A 1-2, V 3-8, A 9-9, V 10-44, A 45-55, I 56-80",56-80,25,25,45.86,45.86,False,1.0
-static,Autos_Vehicles_p5G-NjGSZkI_0000011_obj_0006,63,"A 0-12, V 13-44, A 45-50, I 51-80",51-80,30,30,127.41,127.41,False,1.0
-dynamic,People_Blogs_RpIMvnfNzaI_0000052_obj_0018,75,"V 0-42, A 43-48, I 49-80",49-80,32,32,54.67,54.67,False,1.0
-static,People_Blogs_9I3kASoG5ds_0000004_obj_0001,76,"V 0-39, A 40-60, I 61-80",61-80,20,20,66.18,66.18,False,1.0
-dynamic,Education_E0M5MzVYk6I_0000015_obj_0007,63,"A 0-13, V 14-26, A 27-31, I 32-34, A 35-36, I 37-45, A 46-47, I 48-80",48-80,33,45,79.38,79.38,True,1.0
+subset,uid,n_frames,visibility_source,official_runs,visibility_runs,hidden_frames,frames_after_exit,frames_hidden_total,out_of_view_frames,frames_out_of_view,turn_away_max_deg,turn_away_max_all_deg,reenters,visible_in_crop_frac
+static,People_Blogs_4AEMa_Zt4_4_0000007_obj_0000,75,official,"V 0-16, A 17-63, I 64-80","V 0-41, A 42-49, I 50-80",64-80,17,31,50-80,31,63.14,63.14,False,1.0
+dynamic,People_Blogs_p5g7R15lp9M_0000024_obj_0033,75,official,"V 0-17, A 18-54, I 55-80","V 0-36, A 37-44, I 45-80",55-80,26,36,45-80,36,68.91,68.91,False,1.0
+static,Science_Technology_ZliGc5gke4A_0000002_obj_0000,75,official,"V 0-24, A 25-61, I 62-80","V 0-37, A 38-55, I 56-80",62-80,19,25,56-80,25,97.96,97.96,False,1.0
+dynamic,Autos_Vehicles_s14H0wow6WU_0000020_obj_0028,76,official,"V 0-28, A 29-62, I 63-80","V 0-39, A 40-57, I 58-80",63-80,18,23,58-80,23,73.04,73.04,False,1.0
+static,Travel_Events_2CSiJw4a0-Y_0000048_obj_0000,63,official,"V 0-31, A 32-52, I 53-80","V 0-36, A 37-40, I 41-41, A 42-45, I 46-80",53-80,28,36,46-80,35,65.19,65.19,True,1.0
+dynamic,People_Blogs_s5q9SPzG8_k_0000095_obj_0009,76,official,"V 0-26, A 27-62, I 63-80","V 0-32, A 33-35, I 36-80",63-80,18,45,36-80,45,53.32,57.32,False,1.0
+static,People_Blogs_r9Cw76zHxLY_0000140_obj_0001,76,official,"V 0-21, A 22-62, I 63-80","V 0-45, A 46-56, I 57-80",63-80,18,24,57-80,24,92.73,92.73,False,1.0
+dynamic,Travel_Events_mU4Ve8jWlKc_0000006_obj_0030,76,official,"V 0-17, A 18-34, I 35-80","V 0-28, A 29-32, I 33-80",35-80,46,48,33-80,48,118.77,118.77,False,1.0
+dynamic,Entertainment_Ll9U_MyJ-fw_0000007_obj_0002,61,official,"V 0-22, A 23-62, I 63-80","V 0-40, A 41-49, I 50-80",63-80,18,31,50-80,31,79.77,79.77,False,1.0
+static,Film_Animation_vwTFMeeFads_0000017_obj_0003,75,official,"V 0-43, A 44-59, I 60-80","V 0-54, A 55-58, I 59-80",60-80,21,22,59-80,22,51.63,51.63,False,1.0
+dynamic,Howto_Style_YMZwrwxbEsA_0000002_obj_0001,61,official,"V 0-30, A 31-56, I 57-80","A 0-17, V 18-33, A 34-36, V 37-44, A 45-47, I 48-80",57-80,24,33,48-80,33,77.28,77.28,False,1.0
+static,Science_Technology_NCV9Zaha1uY_0000035_obj_0016,75,official,"V 0-16, A 17-63, I 64-80","V 0-28, A 29-32, I 33-80",64-80,17,48,33-80,48,96.23,96.23,False,1.0
+dynamic,People_Blogs_n3nd4cuFDAI_0000000_obj_0015,75,official,"V 0-24, A 25-38, I 39-80","V 0-3, A 4-24, V 25-31, A 32-37, I 38-80",39-80,42,43,38-80,43,79.5,79.5,False,1.0
+static,Travel_Events_yd5rmt7dn0s_0000035_obj_0001,75,official,"V 0-18, A 19-59, I 60-80","A 0-11, V 12-36, A 37-42, I 43-80",60-80,21,38,43-80,38,55.51,55.51,False,1.0
+dynamic,Science_Technology_el2VkHe_wEI_0000005_obj_0014,76,official,"V 0-22, A 23-63, I 64-80","V 0-36, A 37-44, I 45-46, A 47-47, I 48-80",64-80,17,35,48-80,33,62.98,62.98,True,1.0
+static,People_Blogs_cj9lsW8a3RA_0000060_obj_0012,75,official,"V 0-15, A 16-64, I 65-80","A 0-2, V 3-4, A 5-5, V 6-10, A 11-15, V 16-41, A 42-47, I 48-80",65-80,16,33,48-80,33,50.87,50.87,False,1.0
+dynamic,Film_Animation_lmE0wY5aTBI_0000006_obj_0004,76,official,"V 0-16, A 17-63, I 64-80","V 0-36, A 37-42, I 43-80",64-80,17,38,43-80,38,78.35,78.35,False,1.0
+static,Film_Animation_-z6sQledZC0_0000022_obj_0022,75,official,"V 0-15, A 16-64, I 65-80","V 0-28, A 29-38, I 39-80",65-80,16,42,39-80,42,66.38,66.38,False,1.0
+dynamic,Comedy_8lCTOnkF5jQ_0000003_obj_0000,76,official,"V 0-29, A 30-60, I 61-80","A 0-0, V 1-2, A 3-24, V 25-47, A 48-52, I 53-80",61-80,20,28,53-80,28,67.25,67.25,False,1.0
+static,Travel_Events_6qYUTQMay3Q_0000132_obj_0002,63,official,"V 0-41, A 42-57, I 58-80","V 0-10, A 11-12, V 13-13, A 14-14, V 15-44, A 45-48, V 49-49, A 50-54, I 55-80",58-80,23,26,55-80,26,58.01,58.01,False,1.0
+static,Film_Animation_mqaZLr_gkZw_0000041_obj_0023,75,official,"V 0-29, A 30-59, I 60-80","V 0-42, A 43-56, I 57-80",60-80,21,24,57-80,24,96.83,96.83,False,1.0
+dynamic,Howto_Style_W85VEqJZql4_0000067_obj_0027,60,official,"V 0-15, A 16-64, I 65-80","A 0-15, V 16-26, A 27-29, I 30-80",65-80,16,51,30-80,51,134.38,134.38,False,1.0
+static,People_Blogs_UMd1xeDE4N4_0000001_obj_0000,61,official,"V 0-19, A 20-63, I 64-80","V 0-16, A 17-25, I 26-80",64-80,17,55,26-80,55,178.39,178.39,False,1.0
+dynamic,People_Blogs_XCwiFaI_WGM_0000000_obj_0000,76,official,"V 0-18, A 19-58, I 59-80","V 0-32, A 33-36, I 37-80",59-80,22,44,37-80,44,97.26,97.26,False,1.0
+static,Film_Animation_9atrwJLKXCs_0000013_obj_0004,75,official,"V 0-34, A 35-41, I 42-80","A 0-21, V 22-36, A 37-38, I 39-80",42-80,39,42,39-80,42,118.52,118.52,False,1.0
+dynamic,Comedy_JweIRyoFHQM_0000030_obj_0010,76,official,"V 0-27, A 28-52, I 53-80","A 0-16, V 17-35, A 36-47, I 48-80",53-80,28,33,48-80,33,123.88,123.88,False,1.0
+static,People_Blogs_YPuX1EBHjIA_0000014_obj_0002,76,official,"V 0-16, A 17-47, I 48-80","V 0-13, A 14-14, V 15-31, A 32-35, I 36-80",48-80,33,45,36-80,45,49.46,49.46,False,1.0
+dynamic,People_Blogs_VVejtHaUjGA_0000000_obj_0000,75,official,"V 0-21, A 22-63, I 64-80","V 0-39, A 40-52, I 53-80",64-80,17,28,53-80,28,66.66,66.66,False,1.0
+static,Travel_Events_QnGuVjagsD8_0000039_obj_0006,75,official,"V 0-26, A 27-36, I 37-80","V 0-27, A 28-31, I 32-80",37-80,44,49,32-80,49,105.62,105.62,False,1.0
+dynamic,People_Blogs_tYlNnvfF7ig_0000016_obj_0018,75,official,"V 0-35, A 36-58, I 59-80","V 0-0, A 1-2, V 3-8, A 9-9, V 10-44, A 45-55, I 56-80",59-80,22,25,56-80,25,45.86,45.86,False,1.0
+static,Autos_Vehicles_p5G-NjGSZkI_0000011_obj_0006,63,official,"V 0-25, A 26-57, I 58-80","A 0-12, V 13-44, A 45-50, I 51-80",58-80,23,30,51-80,30,127.41,127.41,False,1.0
+dynamic,People_Blogs_RpIMvnfNzaI_0000052_obj_0018,75,official,"V 0-32, A 33-50, I 51-80","V 0-42, A 43-48, I 49-80",51-80,30,32,49-80,32,54.67,54.67,False,1.0
+static,People_Blogs_9I3kASoG5ds_0000004_obj_0001,76,official,"V 0-17, A 18-60, I 61-80","V 0-39, A 40-60, I 61-80",61-80,20,20,61-80,20,66.18,66.18,False,1.0
+dynamic,Education_E0M5MzVYk6I_0000015_obj_0007,63,official,"V 0-19, A 20-57, I 58-80","A 0-13, V 14-26, A 27-31, I 32-34, A 35-36, I 37-45, A 46-47, I 48-80",58-80,23,45,48-80,33,79.38,79.38,True,1.0

@@ -96,12 +96,26 @@ def test_prepare_end_to_end(tmp_path, monkeypatch):
     for s, u in zip(cases.subset, cases.uid):
         write_case(archive, s, u, n=int(rng.choice([61, 75])), exit_at=int(rng.integers(30, 50)),
                    turn=float(rng.uniform(20, 60)))
+    from vmem.data.visibility import make_dict
+    vis_root = tmp_path / "visibility"
+    for s, u in zip(cases.subset, cases.uid):
+        n = len(load_masks(archive / s / u / "input/masks.npz"))
+        (vis_root / s / u).mkdir(parents=True)
+        np.save(vis_root / s / u / "visibility_dict.npy", make_dict(n, 0.3, 0.1), allow_pickle=True)
     out = tmp_path / "prepared"
-    assert prepare.main(["--archive", str(archive), "--out", str(out)]) == 0
+    args = ["--archive", str(archive), "--out", str(out), "--visibility", str(vis_root)]
+    with pytest.raises(SystemExit):
+        prepare.main(["--archive", str(archive), "--out", str(out)])  # refuses without labels
+    assert prepare.main(args) == 0
 
     dev = pd.read_csv(work / "data/cases/dev.csv", dtype=str, keep_default_na=False)
     r = dev.iloc[0]
     assert r.source_video == f"{r.subset}/{r.uid}/source.mp4" and r.hidden_frames.endswith("-80")
+    mv = pd.read_csv(work / "data/cases/matching_variables.csv")
+    assert set(mv.visibility_source) == {"official"}
+    # official window (u > 0.2 + 0.1 + 0.3 = 0.6) on 81 frames: after frame round(0.6 * 80) = 48
+    assert set(mv.hidden_frames) == {"49-80"}
+    assert (out / r.subset / r.uid / "visibility_dict.npy").is_file()
     d = out / r.subset / r.uid
     reader = imageio.get_reader(str(d / "source.mp4"))
     frames = np.stack([f for f in reader])
@@ -121,7 +135,7 @@ def test_prepare_end_to_end(tmp_path, monkeypatch):
     assert len(pairs) == 6 and set(pairs.subset) == {"static", "dynamic"}
     # rerun is a no-op for media and gives the same tables
     before = (work / "data/cases/dev.csv").read_text()
-    assert prepare.main(["--archive", str(archive), "--out", str(out)]) == 0
+    assert prepare.main(args) == 0
     assert (work / "data/cases/dev.csv").read_text() == before
 
 
@@ -136,3 +150,25 @@ def test_runner_accepts_prepared_paths(tmp_path, monkeypatch):
     c = load_cases(t, "/workspace/data/persistbench")[0]
     assert c.source_video == "/workspace/data/persistbench/static/u/source.mp4"
     assert c.camera.endswith("target_c2w.npy") and c.hidden_frames == "46-80"
+
+
+def test_official_window_vs_out_of_view():
+    from vmem.data.visibility import schedule
+    n = 81
+    m = np.zeros((n, H, W), bool)
+    m[:40, 10:30, 20:36] = True                      # object pixels until frame 39
+    off = schedule(n, window_ratio=0.4, window_move_ratio=0.0)  # 1.0 <16, 0.5 16-48, 0.0 >48
+    f = case_features(m, yaw(np.zeros(n)), yaw(np.zeros(n)), official=off)
+    assert f["visibility_source"] == "official"
+    assert f["out_of_view_frames"] == "40-80" and f["hidden_frames"] == "49-80"
+    assert f["frames_after_exit"] == 32 and f["frames_out_of_view"] == 41
+    with pytest.raises(ValueError):
+        case_features(m, yaw(np.zeros(n)), yaw(np.zeros(n)), official=off[:-1])
+
+
+def test_schedule_shape():
+    from vmem.data.visibility import schedule
+    v = schedule(75, 0.57, 0.016)
+    assert set(np.unique(v)) == {0.0, 0.5, 1.0}
+    assert (np.diff(v) <= 0).all()                    # visible -> transition -> hidden, never back
+    assert v[0] == 1.0 and v[-1] == 0.0 and len(v) == 75
