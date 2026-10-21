@@ -24,3 +24,9 @@ jobs:
       # changing, and a diff like that cannot be reviewed.
       - run: ruff check .
       - run: pytest -q
+      # The hook and ablation tests drive ReCamMaster's real DiTBlock. They skip themselves when the
+      # checkout or a dependency is missing, so assert they actually ran: a green run that quietly
+      # tested nothing is worse than a red one.
+      - run: pytest tests/test_hooks.py tests/test_ablation.py -q --no-header -p no:cacheprovider
+             | tee /tmp/real.txt
+      - run: grep -qE "^[0-9]+ passed" /tmp/real.txt && ! grep -q "skipped" /tmp/real.txt

@@ -11,7 +11,10 @@ requires-python = ">=3.10"
 dependencies = ["numpy", "pandas", "pyyaml"]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff>=0.4", "imageio[ffmpeg]", "pyarrow", "scikit-image"]
+# einops + safetensors: ReCamMaster's DiT needs them, and tests/test_hooks.py and
+# tests/test_ablation.py drive that real block code. Without them those tests skip, which is
+# the quietest way to lose the coverage that matters most.
+dev = ["pytest", "ruff>=0.4", "imageio[ffmpeg]", "pyarrow", "scikit-image", "einops", "safetensors"]
 # laptop-side case preparation (python -m vmem.data.prepare)
 data = ["imageio[ffmpeg]", "huggingface_hub", "pyarrow"]
 # Scoring with PersistBench's own metrics (vmem/metrics/). The pin must equal the
