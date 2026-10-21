@@ -10,8 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Only the extern that vmem imports at test time; GPU externs are never built in CI.
-      - run: git submodule update --init extern/PersistBench
+      # The two externs the tests need. PersistBench is imported; ReCamMaster is only *read* -
+      # tests/test_hooks.py and tests/test_ablation.py drive its real DiTBlock, RoPE and scheduler
+      # from source, without installing it. sam2 and dinov3 are GPU-only and never fetched here.
+      - run: git submodule update --init extern/PersistBench extern/ReCamMaster
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -24,9 +26,14 @@ jobs:
       # changing, and a diff like that cannot be reviewed.
       - run: ruff check .
       - run: pytest -q
-      # The hook and ablation tests drive ReCamMaster's real DiTBlock. They skip themselves when the
-      # checkout or a dependency is missing, so assert they actually ran: a green run that quietly
-      # tested nothing is worse than a red one.
-      - run: pytest tests/test_hooks.py tests/test_ablation.py -q --no-header -p no:cacheprovider
-             | tee /tmp/real.txt
-      - run: grep -qE "^[0-9]+ passed" /tmp/real.txt && ! grep -q "skipped" /tmp/real.txt
+      # The hook and ablation tests drive ReCamMaster's real DiTBlock, and they skip themselves when
+      # the checkout or a dependency is missing. Assert they actually ran: a green run that quietly
+      # tested nothing is worse than a red one. pipefail matters here - without it `tee` would
+      # swallow a pytest failure and this step would pass on a broken suite.
+      - name: the real-block tests must run, not skip
+        run: |
+          set -o pipefail
+          pytest tests/test_hooks.py tests/test_ablation.py -q --no-header -p no:cacheprovider \
+            | tee /tmp/real.txt
+          grep -qE "^[0-9]+ passed" /tmp/real.txt
+          ! grep -q skipped /tmp/real.txt

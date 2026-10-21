@@ -111,3 +111,25 @@ def test_ranking_a_sweep_does_not_need_the_metric_stack():
     done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, cwd=ROOT)
     assert done.returncode == 0, done.stderr
     assert "clean" in done.stdout
+
+
+def test_every_source_file_is_actually_committed():
+    """A .gitignore pattern must never swallow source.
+
+    `metrics/` without a leading slash matches a directory of that name at *any* depth, so it
+    excluded the whole of vmem/metrics/ - six modules - and `git add -A` skipped them without a
+    word. Everything worked locally, because the files were on disk; a clean clone had no scoring
+    layer at all. Cheap to check, and invisible until something fails far away.
+    """
+    import subprocess
+
+    tracked = set(subprocess.run(["git", "ls-files", "vmem", "tests", "scripts"], cwd=ROOT,
+                                 capture_output=True, text=True, check=True).stdout.split())
+    on_disk = {
+        p.relative_to(ROOT).as_posix()
+        for d in ("vmem", "tests", "scripts")
+        for p in (ROOT / d).rglob("*.py")
+        if "__pycache__" not in p.parts
+    }
+    missing = sorted(on_disk - tracked)
+    assert missing == [], f"source files not tracked by git (a .gitignore pattern?): {missing}"
