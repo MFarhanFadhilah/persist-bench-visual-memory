@@ -20,15 +20,23 @@ data/cases/     committed case tables (uid, subset, split, prompt, inputs)
 prereg/         one pre-registration per experiment, committed before its first run
 logs/           merged manifest.csv and spend_log.csv (generated)
 scripts/        bootstrap.sh, pod_setup.sh, end_session.sh, log_spend.py, merge_logs.py
+docs/           ablation_plan.md (the research question), evaluation.md (how clips are scored)
+extern/         pinned upstream submodules: PersistBench, ReCamMaster, sam2, dinov3
 vmem/
-  models/       recammaster.py (load + generate), hooks.py (ablation, attention, Tweedie)
+  models/       recammaster.py (load + generate), hooks.py (ablation, attention, Tweedie),
+                ablation.py (the mode ladder), seams.py (where we attach),
+                tiny_recammaster.py (weightless CPU stand-in)
   data/         cases.py, inputs.py (video/camera/masks), tokens.py (pixel ↔ token), splits.py
-  experiments/  run.py — the single entry point for GPU runs
-  metrics/      schema.py (Tier A scorer goes here)
-  analysis/     stats.py (exact tests, kappa)
+  experiments/  run.py — the single entry point for GPU runs; sweep.py — sweeps + disk pre-flight
+  metrics/      PersistBench's own scoring: persistbench.py (the one import door), replay.py,
+                pipeline.py (the three stages), judges.py, launcher.py, results.py, schema.py
+  analysis/     stats.py (exact tests, kappa), run_diff.py, ablation.py (block ranking)
+  cloud/        autostop.py, watchdog.py — never bill an idle GPU
   viz/          attention overlays, panels
-tests/          CPU tests, incl. hooks against ReCamMaster's real block code
+tests/          CPU tests, incl. hooks and ablations against ReCamMaster's real block code
 ```
+
+Rules for humans and coding agents: `AGENTS.md`.
 
 ## One-time setup
 
@@ -49,10 +57,16 @@ tests/          CPU tests, incl. hooks against ReCamMaster's real block code
 ```bash
 bash /workspace/setup.sh            # ~3 min: clones this repo + ReCamMaster @ fcf98bc, installs, links weights
 cd /root/vmem
-python -m vmem.experiments.run --config configs/smoke.yaml --dry-run    # plan + cost, no GPU
+python -m vmem.experiments.run --config configs/smoke.yaml --dry-run    # plan + cost + disk, no GPU
 python -m vmem.experiments.run --config configs/smoke.yaml --yes        # run
 bash scripts/end_session.sh --hours <billed hours> --what "<what ran>"  # spend record, merge logs, push
-# then STOP THE POD in the console
+# then STOP THE POD in the console (or pass --auto-stop, or run the idle watchdog)
+```
+
+Before any of that, the whole thing rehearses on a laptop with no GPU and no weights:
+
+```bash
+make setup && make rehearse   # synthetic case -> sweep -> block ranking, all real code bar the model
 ```
 
 ## How a run works
@@ -78,6 +92,22 @@ bash scripts/end_session.sh --hours <billed hours> --what "<what ran>"  # spend 
   ```
 - One-off changes without editing YAML: `--set sampling.steps=30 hooks.tweedie=null`.
 
+## How a clip is scored
+
+PersistBench owns the metrics, so we call its CLI rather than reimplementing it. Our runner writes
+`video.mp4`; `persistbench infer` with `vmem.metrics.replay` turns finished clips into the
+predictions directory upstream expects, then `evaluate` and `aggregate` run unchanged.
+
+```bash
+python -m vmem.metrics.pipeline --config configs/e1_blocks.yaml --condition baseline --dry-run
+python -m vmem.metrics.pipeline --config configs/e1_blocks.yaml --condition ablate_b07 --judge qwen3vl-8b-local
+python -m vmem.analysis.ablation --config configs/e1_blocks.yaml      # rank blocks, straight from the clips
+```
+
+Tier A (a local 8B judge) is for development; tier B (Guangzhao's 27B) is the final test and the only
+tier comparable with the paper. The tier is written next to every result so the two cannot be mixed.
+Details, and what is still unverified, in `docs/evaluation.md`.
+
 ## Verified from code (ReCamMaster @ fcf98bc)
 
 - 30 DiT blocks, dim 1536, 12 heads; joint self-attention over target **then** source
@@ -99,5 +129,9 @@ bash scripts/end_session.sh --hours <billed hours> --what "<what ran>"  # spend 
 ## Tests
 
 ```bash
-pip install pytest && python -m pytest -q     # hook tests need torch + /root/ReCamMaster (or $RECAMMASTER_REPO)
+make setup && make lint test   # what CI runs: ruff + pytest
 ```
+
+The hook and ablation tests drive ReCamMaster's real `DiTBlock`, RoPE and scheduler on a CPU, from
+the `extern/ReCamMaster` submodule (or `/root/ReCamMaster`, or `$RECAMMASTER_REPO`). Everything else
+runs on synthetic data, so the suite needs no GPU, no network and no case media.

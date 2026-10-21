@@ -1,0 +1,147 @@
+"""The named places inside ReCamMaster that an ablation or a trace attaches to.
+
+Never edit ReCamMaster's files. Every ablation in :mod:`vmem.models.ablation` and the x0 trace in
+:mod:`vmem.models.x0` reach the model only through the accessors below, so when upstream moves a
+module there is exactly one file to fix. Verified against ReCamMaster @ fcf98bc; the pipeline is
+``diffsynth/pipelines/wan_video_recammaster.py`` (PIPE) and the block is
+``diffsynth/models/wan_video_dit.py``.
+
+The block runs::
+
+    x = x + gate_msa * projector(self_attn(modulate(norm1(x)) + cam_encoder(cam)), freqs)
+
+so three facts fix the seams below (steps 5c-5e of ``docs/ablation_plan.md``):
+
+* the camera reaches the block *only* through the attention input (``cam_encoder``);
+* every self-attention goes through one module, ``block.self_attn.attn(q, k, v)``, called after
+  RMSNorm and RoPE with ``[b, s, heads*head_dim]`` tensors, whatever attention backend is
+  installed (FlashAttention, SageAttention or SDPA);
+* the whole branch's contribution to the residual stream is exactly the term added in 5e, which
+  passes through ``projector``.
+
+``pipe.dit.forward`` never runs: the denoising loop calls the module-level function
+``model_fn_wan_video``, which calls ``dit.blocks[i]`` directly (PIPE:353-399). That is why
+:func:`instrument_denoising` patches the *module attribute* rather than a method on the pipeline.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+
+NUM_BLOCKS = 30  # DiT blocks of the 1.3B model, confirmed from the code 15 Oct
+
+
+def dit_blocks(pipe: Any) -> list:
+    """The transformer blocks, in execution order (``pipe.dit.blocks``)."""
+    return list(pipe.dit.blocks)
+
+
+def attention_kernel_owner(block: Any) -> tuple[Any, str]:
+    """(module, attribute) holding the self-attention kernel of a block, for reversible patching."""
+    return block.self_attn, "attn"
+
+
+def attention_kernel(block: Any) -> Any:
+    return block.self_attn.attn
+
+
+def attention_heads(block: Any) -> int:
+    return block.self_attn.num_heads
+
+
+def camera_encoder_owner(block: Any) -> tuple[Any, str]:
+    """(module, attribute) of the per-block camera embedding ``Linear(12, dim)`` ReCamMaster adds."""
+    return block, "cam_encoder"
+
+
+def self_attention_owner(block: Any) -> tuple[Any, str]:
+    """(module, attribute) of the block's self-attention module (q/k/v, RoPE, kernel, ``o``)."""
+    return block, "self_attn"
+
+
+def projector_owner(block: Any) -> tuple[Any, str]:
+    """(module, attribute) of ReCamMaster's per-block ``projector`` ``Linear(dim, dim)``: the whole
+    self-attention branch reaches the residual stream only through it (times the gate)."""
+    return block, "projector"
+
+
+def rope_apply(pipe: Any = None) -> Any:
+    """ReCamMaster's own rotary embedding, as attention logging has to re-apply it to q and k.
+
+    A pipeline may carry its own ``rope_apply`` attribute; the weightless stand-in
+    (:mod:`vmem.models.tiny_recammaster`) does, so attention logging can be exercised without
+    ``diffsynth`` installed. Otherwise this is upstream's.
+    """
+    own = getattr(pipe, "rope_apply", None)
+    if own is not None:
+        return own
+    from diffsynth.models.wan_video_dit import rope_apply as upstream
+
+    return upstream
+
+
+def scheduler_step_owner(pipe: Any) -> tuple[Any, str]:
+    """(object, attribute) of the scheduler step the pipeline calls once per denoising step, after
+    classifier-free guidance is combined: ``pipe.scheduler.step(model_output, timestep, latents)``
+    (PIPE:288)."""
+    return pipe.scheduler, "step"
+
+
+def scheduler_sigma(scheduler: Any, timestep: Any) -> float:
+    """The sigma the scheduler associates with ``timestep``, found as ``FlowMatchScheduler.step``
+    does (its own nearest-timestep lookup, ``diffsynth/schedulers/flow_match.py``)."""
+    import torch
+
+    value = torch.as_tensor(timestep).detach().cpu().reshape(-1)[0].float()
+    index = int(torch.argmin((scheduler.timesteps.float() - value).abs()))
+    return float(scheduler.sigmas[index])
+
+
+def x0_estimate(scheduler: Any, model_output: Any, timestep: Any, sample: Any) -> Any:
+    """Clean-latent (Tweedie) estimate ``x0_hat = x_t - sigma_t * v_hat``, for the scheduler's
+    convention ``x_t = (1 - sigma) x0 + sigma * noise`` with ``v_hat ~ noise - x0``
+    (``FlowMatchScheduler.add_noise``; ``return_to_timestep`` inverts the same formula)."""
+    return sample - scheduler_sigma(scheduler, timestep) * model_output
+
+
+@contextmanager
+def instrument_denoising(
+    pipe: Any,
+    *,
+    wrap_forward: Any = None,
+    wrap_step: Any = None,
+    pipeline_module: Any = None,
+) -> Iterator[None]:
+    """Wrap the two calls of the denoising loop (PIPE:275-288) for one generation, then restore them.
+
+    * ``wrap_forward(fn) -> fn'`` replaces ``model_fn_wan_video``, the module-level function the loop
+      calls once per CFG pass (PIPE:280 conditional, then PIPE:282 unconditional). The loop looks it
+      up in the module at call time, so patching the module attribute reaches it.
+    * ``wrap_step(fn) -> fn'`` replaces ``pipe.scheduler.step``, called once per step with the
+      CFG-combined prediction (PIPE:288).
+
+    Wrappers nest: each call saves what it replaced and puts exactly that back. ``pipeline_module``
+    is for tests; by default it is ``diffsynth.pipelines.wan_video_recammaster``.
+    """
+    module = pipeline_module
+    if wrap_forward is not None and module is None:
+        from diffsynth.pipelines import wan_video_recammaster as module
+    scheduler = pipe.scheduler
+    original_forward = module.model_fn_wan_video if wrap_forward is not None else None
+    had_step = "step" in vars(scheduler)
+    previous_step = vars(scheduler).get("step")
+    try:
+        if wrap_forward is not None:
+            module.model_fn_wan_video = wrap_forward(original_forward)
+        if wrap_step is not None:
+            scheduler.step = wrap_step(scheduler.step)
+        yield
+    finally:
+        if wrap_forward is not None:
+            module.model_fn_wan_video = original_forward
+        if wrap_step is not None:
+            if had_step:
+                scheduler.step = previous_step
+            else:
+                vars(scheduler).pop("step", None)

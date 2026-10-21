@@ -71,7 +71,7 @@ class ArchiveCase:
     root: Path
 
     @classmethod
-    def open(cls, archive: str | Path, subset: str, uid: str) -> "ArchiveCase":
+    def open(cls, archive: str | Path, subset: str, uid: str) -> ArchiveCase:
         missing = missing_files(archive, subset, uid)
         if missing:
             raise FileNotFoundError(f"{subset}/{uid}: missing {missing}")

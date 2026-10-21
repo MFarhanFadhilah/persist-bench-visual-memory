@@ -11,8 +11,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from vmem.data.splits import (COL, assign_pools, check_pools, experiment_uids, make_splits,  # noqa: E402
-                              video_id)
+from vmem.data.splits import COL, assign_pools, check_pools, experiment_uids, make_splits, video_id  # noqa: E402
 from vmem.metrics.schema import GUANGZHAO_COLUMNS  # noqa: E402
 
 CSV = ROOT / "data/raw/per_case_scores.csv"

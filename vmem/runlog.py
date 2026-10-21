@@ -56,7 +56,9 @@ def person() -> str:
 
 
 def make_run_id(experiment: str, condition: str, uid: str, seed: int) -> str:
-    safe = lambda s: str(s).replace("/", "-").replace(" ", "_")
+    def safe(s):
+        return str(s).replace("/", "-").replace(" ", "_")
+
     return f"{safe(experiment)}__{safe(condition)}__{safe(uid)}__s{seed}"
 
 

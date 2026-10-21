@@ -1,0 +1,274 @@
+"""Block ablations: pull one mechanism out of a DiT block and see what breaks.
+
+Each of the 30 blocks runs (steps 5a-5g of ``docs/ablation_plan.md``)::
+
+    x = x + gate_msa * projector(self_attn(modulate(norm1(x)) + cam_encoder(cam)), freqs)
+
+then cross-attention and the MLP. The modes below remove one term at a time. Two of them are
+forward hooks on an output and live in :mod:`vmem.models.hooks`; the rest have to replace a module,
+because an output hook cannot change what the attention kernel *computes*. Both kinds share one
+config surface, ``hooks.ablation.mode``, and both honour ``blocks``, ``steps`` and ``branches``:
+
+| mode | removes | what survives in the block |
+|---|---|---|
+| ``zero_branch`` | 5c + 5d + 5e | cross-attention, MLP |
+| ``zero_attn`` | 5d | camera 5c (shifts the values), the projector *bias*, cross-attention, MLP |
+| ``identity_attention`` | 5d | camera 5c, projector and gate 5e, cross-attention, MLP |
+| ``identity_attention_no_camera`` | 5c + 5d | projector and gate 5e, cross-attention, MLP |
+| ``skip_block`` | 5a - 5g | nothing |
+| ``zero_camera`` | 5c | everything else |
+| ``mask_source_attention`` | target queries cannot attend to source keys | everything else |
+| ``scale_source_attention`` | source keys re-weighted by ``scale`` | everything else |
+
+``identity_attention`` means the kernel returns its value input, so every token attends only to
+itself. That, not a zero kernel, is the definition of removing 5d, because it keeps the per-token
+value path and therefore keeps 5c and 5e meaningful; with a zero kernel the three variants would
+collapse into one. ``attention: zero`` is available as a robustness check, not as the plan's
+definition.
+
+**Run ``zero_branch`` first.** It is the plan's cleanest removal and the first sweep
+(``docs/ablation_plan.md`` section 6): the self-attention branch adds nothing to the residual, so
+the result is about that branch and nothing else. Every other mode warns when it is selected,
+because it perturbs the residual instead of removing a term, answers a different question, or costs
+more than the budget table assumes. The reasons are in :data:`CAUTIONS`; read the one for your mode
+before spending GPU hours on it.
+
+Why a ladder: ``identity_attention`` minus ``identity_attention_no_camera`` isolates what the camera
+does at that block; ``identity_attention_no_camera`` minus ``zero_branch`` isolates the projector's
+bias and gate; ``zero_branch`` minus ``skip_block`` isolates cross-attention and the MLP.
+"""
+from __future__ import annotations
+
+import warnings
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Any
+
+from vmem.models import seams
+from vmem.models.attention_scale import attention_with_source_scale
+from vmem.models.patching import Patcher, parse_layers
+
+# Modes implemented as forward hooks on an output (vmem.models.hooks); they need no module swap.
+HOOK_MODES = ("zero_branch", "zero_attn")
+# Modes that must replace a module, because they change what is computed, not only its output.
+SWAP_MODES = (
+    "identity_attention",
+    "identity_attention_no_camera",
+    "skip_block",
+    "zero_camera",
+    "mask_source_attention",
+    "scale_source_attention",
+)
+MODES = HOOK_MODES + SWAP_MODES
+ATTENTION_VARIANTS = ("identity", "zero")
+
+# The mode to run first (docs/ablation_plan.md section 6): the only clean removal of the branch.
+PRIMARY_MODE = "zero_branch"
+
+# The plan's names for the sub-block removals (docs/ablation_plan.md section 3).
+PLAN_VARIANTS = {
+    "5d": "identity_attention",
+    "5c5d": "identity_attention_no_camera",
+    "5c5d5e": "zero_branch",
+    "block": "skip_block",
+}
+
+# Why every other mode needs a second thought before it is given GPU hours. Absence from this
+# mapping is what makes a mode "ready to sweep", so a new mode must be classified here.
+CAUTIONS = {
+    "zero_attn": (
+        "the projector still adds its bias to the residual (x + gate * projector(0)), and the camera "
+        "embedding still shifts the values it was computed from, so the block perturbs the stream rather "
+        "than leaving it alone"
+    ),
+    "identity_attention": (
+        "the camera embedding still shifts the values and the projector and gate still add them to the "
+        "residual, so the block perturbs the stream instead of leaving it alone - an input the model never "
+        "saw in training, which a metric drop cannot distinguish from lost memory"
+    ),
+    "identity_attention_no_camera": (
+        "as identity_attention, the projector and gate still add the unmixed values to the residual, so this "
+        "is a perturbation of the stream rather than the absence of the branch"
+    ),
+    "skip_block": (
+        "removes cross-attention and the MLP as well, so an effect cannot be attributed to attention or to "
+        "memory; this is Stable Flow's own ablation and answers Stable Flow's question, not this project's"
+    ),
+    "zero_camera": (
+        "ablates camera control, not memory; it belongs in the results as a control, not as a memory finding"
+    ),
+    "mask_source_attention": (
+        "splits the kernel call in two per block per denoising pass, so the cost table in "
+        "docs/ablation_plan.md section 6 understates the sweep"
+    ),
+    "scale_source_attention": (
+        "splits the kernel call up to four ways per block per denoising pass (the cost table understates the "
+        "sweep), and scale > 1 amplifies the source instead of removing it, which is out of distribution"
+    ),
+}
+
+
+def caution_for(mode: str) -> str | None:
+    """The reason to be careful with ``mode``, or None when it is the plan's first sweep."""
+    return CAUTIONS.get(mode)
+
+
+def warn_if_cautioned(mode: str, context: str, stacklevel: int = 3) -> None:
+    """Warn once per call site when ``mode`` is not :data:`PRIMARY_MODE`. ``context`` names what is
+    about to use it (a condition, a sweep), so the warning says what would spend the GPU."""
+    reason = caution_for(mode)
+    if reason is None:
+        return
+    warnings.warn(
+        f"{context} uses mode {mode!r}: {reason}. {PRIMARY_MODE!r} is the plan's first sweep "
+        "(docs/ablation_plan.md).",
+        stacklevel=stacklevel,
+    )
+
+
+def check_mode(mode: str) -> str:
+    if mode not in MODES:
+        raise ValueError(f"ablation mode must be one of {MODES}, got {mode!r}")
+    return mode
+
+
+def resolve_variant(variant: str) -> str:
+    """A plan variant name (``5d``, ``5c5d``, ``5c5d5e``, ``block``) to its mode."""
+    if variant not in PLAN_VARIANTS:
+        raise ValueError(f"variant must be one of {tuple(PLAN_VARIANTS)}, got {variant!r}")
+    return PLAN_VARIANTS[variant]
+
+
+# ----------------------------------------------------------------- module stand-ins
+def _module_classes():
+    """Built lazily so this module imports without torch (configs are validated on a laptop)."""
+    import torch
+
+    class SourceScaledKernel(torch.nn.Module):
+        """Re-weights source keys for target queries; ``scale=0`` cuts source -> target entirely."""
+
+        def __init__(self, kernel, num_heads, scale, active):
+            super().__init__()
+            self.kernel = kernel
+            self.num_heads = num_heads
+            self.scale = float(scale)
+            self.active = active
+
+        def forward(self, q, k, v):
+            if not self.active():
+                return self.kernel(q, k, v)
+            return attention_with_source_scale(
+                self.kernel, q, k, v, target_tokens=q.shape[1] // 2, num_heads=self.num_heads, scale=self.scale
+            )
+
+    class IdentityKernel(torch.nn.Module):
+        """Attention map = identity: the output is the value input (or zeros, variant ``zero``)."""
+
+        def __init__(self, kernel, variant, active):
+            super().__init__()
+            self.kernel = kernel
+            self.variant = variant
+            self.active = active
+
+        def forward(self, q, k, v):
+            if not self.active():
+                return self.kernel(q, k, v)
+            return v if self.variant == "identity" else torch.zeros_like(v)
+
+    class ZeroCameraEncoder(torch.nn.Module):
+        def __init__(self, encoder, active):
+            super().__init__()
+            self.encoder = encoder
+            self.active = active
+
+        def forward(self, cam_emb):
+            out = self.encoder(cam_emb)
+            return torch.zeros_like(out) if self.active() else out
+
+    return SourceScaledKernel, IdentityKernel, ZeroCameraEncoder
+
+
+def _identity_block_forward(original: Callable, active: Callable[[], bool]) -> Callable:
+    """``skip_block``: the block becomes the identity while the ablation is active."""
+
+    def forward(x, context, cam_emb, t_mod, freqs, *args, **kwargs):
+        if active():
+            return x
+        return original(x, context, cam_emb, t_mod, freqs, *args, **kwargs)
+
+    return forward
+
+
+# ----------------------------------------------------------------- the ablation itself
+def ALWAYS() -> bool:
+    """The default ``active`` predicate: the ablation applies to every call."""
+    return True
+
+
+@contextmanager
+def ablated(
+    pipe: Any,
+    layers: Any,
+    mode: str,
+    *,
+    attention: str = "identity",
+    scale: float | None = None,
+    active: Callable[[], bool] = ALWAYS,
+    warn: bool = True,
+) -> Iterator[Any]:
+    """Apply a module-swap ablation (:data:`SWAP_MODES`) to ``layers`` for the duration of the block.
+
+    ``active`` is consulted at every call, so the same step window and CFG-branch selection the
+    hook modes use applies here too (``vmem.models.hooks.HookManager`` passes its own predicate).
+    Every patch is undone on exit, including on an exception: one pipeline object serves every clip
+    of a run.
+    """
+    check_mode(mode)
+    if mode in HOOK_MODES:
+        raise ValueError(
+            f"mode {mode!r} is a forward hook, not a module swap; HookManager applies it "
+            f"(see vmem.models.hooks). Module-swap modes are {SWAP_MODES}."
+        )
+    if attention not in ATTENTION_VARIANTS:
+        raise ValueError(f"attention must be one of {ATTENTION_VARIANTS}, got {attention!r}")
+    if scale is None:
+        scale = 0.0 if mode == "mask_source_attention" else 1.0
+    if float(scale) < 0:
+        raise ValueError("scale must be >= 0")
+    if warn:
+        warn_if_cautioned(mode, f"ablation mode {mode!r}", stacklevel=4)
+
+    blocks = seams.dit_blocks(pipe)
+    indices = parse_layers(layers, len(blocks))
+    SourceScaledKernel, IdentityKernel, ZeroCameraEncoder = _module_classes()
+    patcher = Patcher()
+
+    def zero_camera(block):
+        owner, attribute = seams.camera_encoder_owner(block)
+        patcher.set(owner, attribute, ZeroCameraEncoder(getattr(owner, attribute), active))
+
+    try:
+        for index in indices:
+            block = blocks[index]
+            if mode == "skip_block":
+                patcher.set(block, "forward", _identity_block_forward(block.forward, active))
+            elif mode == "zero_camera":
+                zero_camera(block)
+            elif mode in ("identity_attention", "identity_attention_no_camera"):
+                owner, attribute = seams.attention_kernel_owner(block)
+                patcher.set(owner, attribute, IdentityKernel(getattr(owner, attribute), attention, active))
+                if mode == "identity_attention_no_camera":
+                    zero_camera(block)
+            else:  # mask_source_attention / scale_source_attention
+                owner, attribute = seams.attention_kernel_owner(block)
+                effective = 0.0 if mode == "mask_source_attention" else float(scale)
+                patcher.set(
+                    owner,
+                    attribute,
+                    SourceScaledKernel(
+                        seams.attention_kernel(block), seams.attention_heads(block), effective, active
+                    ),
+                )
+        yield pipe
+    finally:
+        patcher.restore_all()

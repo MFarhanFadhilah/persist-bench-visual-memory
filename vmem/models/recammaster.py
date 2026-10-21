@@ -14,9 +14,15 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from vmem.data.tokens import (TokenGrid, grid_query_tokens, latent_frames_from_video_frames,
-                              mask_to_token_grid, parse_frame_ranges, select_query_tokens,
-                              source_object_key_mask)
+from vmem.data.tokens import (
+    TokenGrid,
+    grid_query_tokens,
+    latent_frames_from_video_frames,
+    mask_to_token_grid,
+    parse_frame_ranges,
+    select_query_tokens,
+    source_object_key_mask,
+)
 from vmem.models.hooks import EarlyStop, HookManager, TokenInfo
 
 # Default negative prompt from inference_recammaster.py (Wan's standard one).
@@ -33,6 +39,25 @@ def grid_from_cfg(cfg: dict) -> TokenGrid:
 
 
 def load_pipeline(cfg: dict):
+    """Load ReCamMaster, or whatever ``model.loader`` names instead.
+
+    ``model.loader`` is ``"<module>:<function>"`` and must have this same signature, returning
+    ``(pipe, info)``. It exists so the weightless stand-in
+    (``vmem.models.tiny_recammaster:load_pipeline``) can be put in the model's place and the rest of
+    the run - hooks, ablations, manifests, outputs - stays this code.
+    """
+    loader = (cfg.get("model") or {}).get("loader")
+    if loader:
+        import importlib
+
+        module_name, _, attribute = loader.partition(":")
+        if not attribute:
+            raise ValueError(f"model.loader must be '<module>:<function>', got {loader!r}")
+        return getattr(importlib.import_module(module_name), attribute)(cfg)
+    return _load_recammaster(cfg)
+
+
+def _load_recammaster(cfg: dict):
     paths, m = cfg["paths"], cfg["model"]
     repo = paths["recammaster_repo"]
     if repo not in sys.path:
@@ -152,6 +177,31 @@ def decode_latents(pipe, latents: torch.Tensor, cfg: dict):
 
 
 def save_video(frames, path: str | os.PathLike, cfg: dict):
-    from diffsynth import save_video as _save
+    """Write a clip with ReCamMaster's own writer, so a pod writes exactly what upstream writes.
+
+    Upstream's ``save_video`` is a thin wrapper over ``imageio.get_writer(fps=, quality=)``
+    (``diffsynth/data/video.py``), so when ``diffsynth`` is not installed - a laptop rehearsal with
+    the weightless stand-in - we call imageio with the same two arguments. The fallback says so
+    once, because a clip written without the model's own stack is a rehearsal artefact and must
+    never be mistaken for a result.
+    """
     s = cfg["sampling"]
-    _save(frames, str(path), fps=int(s.get("fps", 30)), quality=int(s.get("quality", 5)))
+    fps, quality = int(s.get("fps", 30)), int(s.get("quality", 5))
+    try:
+        from diffsynth import save_video as _save
+    except ImportError:
+        import imageio.v2 as imageio
+        import numpy as np
+
+        if not getattr(save_video, "_warned", False):
+            print("note: diffsynth is not installed; writing clips with imageio directly "
+                  "(a rehearsal, not a result)")
+            save_video._warned = True
+        writer = imageio.get_writer(str(path), fps=fps, quality=quality)
+        try:
+            for frame in frames:
+                writer.append_data(np.asarray(frame))
+        finally:
+            writer.close()
+        return
+    _save(frames, str(path), fps=fps, quality=quality)

@@ -1,0 +1,2 @@
+uid,subset,split,prompt,source_video,camera,source_mask,reference_mask,hidden_frames,pool
+rehearsal_case_0000,synthetic,smoke,"A bright square drifting across a gradient background.",synthetic/rehearsal_case_0000/source.mp4,synthetic/rehearsal_case_0000/target_c2w.npy,synthetic/rehearsal_case_0000/source_mask.npz,synthetic/rehearsal_case_0000/reference_mask.npz,41-80,positive

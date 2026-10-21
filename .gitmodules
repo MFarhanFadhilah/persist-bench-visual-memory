@@ -1,0 +1,12 @@
+[submodule "extern/PersistBench"]
+	path = extern/PersistBench
+	url = https://github.com/guangzhaohe/PersistBench.git
+[submodule "extern/ReCamMaster"]
+	path = extern/ReCamMaster
+	url = https://github.com/KwaiVGI/ReCamMaster.git
+[submodule "extern/sam2"]
+	path = extern/sam2
+	url = https://github.com/facebookresearch/sam2.git
+[submodule "extern/dinov3"]
+	path = extern/dinov3
+	url = https://github.com/facebookresearch/dinov3.git

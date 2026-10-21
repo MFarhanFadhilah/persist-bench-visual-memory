@@ -1,0 +1,6 @@
+# Guangzhao's judge (PersistBench's own), self-hosted: Qwen/Qwen3.8-27B at the pinned revision
+# behind an OpenAI-compatible vLLM endpoint (extern/PersistBench/serving/qwen; needs 2 x 48 GB GPUs).
+# Tier B: the final-test scorer (E4), the only one comparable with the paper.
+# Endpoint: PERSISTBENCH_VLM_BASE_URL or --vlm-url.
+tier: B
+upstream: self-hosted

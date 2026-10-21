@@ -22,9 +22,22 @@ pytest.importorskip("safetensors")
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-RCM = Path(os.environ.get("RECAMMASTER_REPO", "/root/ReCamMaster"))
-if not (RCM / "diffsynth/models/wan_video_dit.py").exists():
-    pytest.skip(f"no ReCamMaster checkout at {RCM}", allow_module_level=True)
+def _recammaster_repo() -> Path:
+    """$RECAMMASTER_REPO, the pod's clone, or our own pinned submodule (what CI and a laptop have)."""
+    candidates = [os.environ.get("RECAMMASTER_REPO"), "/root/ReCamMaster", ROOT / "extern/ReCamMaster"]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        try:  # /root is unreadable for a non-root user, which is not "absent"
+            if (Path(candidate) / "diffsynth/models/wan_video_dit.py").exists():
+                return Path(candidate)
+        except OSError:
+            continue
+    pytest.skip(f"no ReCamMaster checkout (tried {[str(c) for c in candidates if c]}); "
+                "run: git submodule update --init extern/ReCamMaster", allow_module_level=True)
+
+
+RCM = _recammaster_repo()
 
 if "diffsynth" not in sys.modules or not hasattr(sys.modules["diffsynth"], "ModelManager"):
     for name, sub in [("diffsynth", ""), ("diffsynth.models", "models"), ("diffsynth.schedulers", "schedulers")]:
@@ -79,7 +92,7 @@ class TinyPipe:
         return x
 
     def __call__(self, x, progress_bar_cmd=lambda it: it, cfg=True):
-        for pid, t in enumerate(progress_bar_cmd(self.scheduler.timesteps)):
+        for pid, _timestep in enumerate(progress_bar_cmd(self.scheduler.timesteps)):
             v = self.model(x, "c")
             if cfg:
                 v = 0.5 * v + 0.5 * self.model(x, "u")
@@ -123,9 +136,11 @@ def test_zero_branch_equals_removing_attention_residual():
     # reference: same block with the projector forced to output exactly 0
     with torch.no_grad():
         w, b = blk.projector.weight.clone(), blk.projector.bias.clone()
-        blk.projector.weight.zero_(); blk.projector.bias.zero_()
+        blk.projector.weight.zero_()
+        blk.projector.bias.zero_()
         ref = blk(x, pipe.ctx, pipe.cam, pipe.tmod, pipe.freqs)
-        blk.projector.weight.copy_(w); blk.projector.bias.copy_(b)
+        blk.projector.weight.copy_(w)
+        blk.projector.bias.copy_(b)
         normal = blk(x, pipe.ctx, pipe.cam, pipe.tmod, pipe.freqs)
     assert torch.allclose(got, ref, atol=1e-6)
     assert not torch.allclose(got, normal, atol=1e-3)
@@ -182,7 +197,8 @@ def test_attention_log_matches_actual_attention():
     sa = pipe.dit.blocks[1].self_attn
     h = sa.register_forward_hook(grab)
     pipe(x0_input(), hm.progress)
-    h.remove(); hm.remove()
+    h.remove()
+    hm.remove()
 
     x, out = captured[id(sa)]
     with torch.no_grad():

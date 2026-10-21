@@ -1,0 +1,5 @@
+# Guangzhao's judge (PersistBench's own) through Alibaba Cloud Model Studio (qwen3.8-27b), billed
+# per request outside RunPod. Needs DASHSCOPE_API_KEY in the environment. Tier B: final test only.
+# DashScope does not expose a checkpoint revision, so the revision is unverified.
+tier: B
+upstream: dashscope

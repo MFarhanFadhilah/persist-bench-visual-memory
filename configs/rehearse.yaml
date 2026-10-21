@@ -1,0 +1,58 @@
+# The whole sweep on a laptop: no GPU, no weights, no volume.
+#
+#   python scripts/make_synthetic_case.py --out /tmp/vmem-rehearsal
+#   python -m vmem.experiments.run --config configs/rehearse.yaml --yes
+#   python -m vmem.analysis.ablation --config configs/rehearse.yaml     # rank the blocks
+#
+# The model is the weightless stand-in (vmem/models/tiny_recammaster.py): a few thousand random
+# parameters with the shape of ReCamMaster's denoising loop. What this checks is that the machinery
+# runs and records correctly - configs reaching the model, every ablation mode, hook attachment and
+# removal, step and CFG-branch bookkeeping, the Tweedie estimate, logs.npz, meta.json, the manifest,
+# the sweep expansion, the disk pre-flight, run-diff and the block ranking.
+#
+# What it cannot tell you: anything about ReCamMaster. The blocks are random, so *which* block ranks
+# first here is meaningless. Never report a number from this config.
+inherit: base.yaml
+experiment: rehearsal
+
+paths:
+  # Everything on one filesystem; override on the command line, e.g.
+  #   --set paths.persist_root=/tmp/vmem-rehearsal paths.data_root=/tmp/vmem-rehearsal/data
+  recammaster_repo: /tmp/vmem-rehearsal/ReCamMaster
+  models_root: /tmp/vmem-rehearsal/models
+  data_root: /tmp/vmem-rehearsal/data
+  persist_root: /tmp/vmem-rehearsal
+  stage_root: /tmp/vmem-rehearsal/stage
+  metrics_root: /tmp/vmem-rehearsal/persistbench
+
+model:
+  loader: vmem.models.tiny_recammaster:load_pipeline
+  layers: 30          # the real block count, so block indices mean the same thing
+
+sampling:
+  steps: 4            # enough for two CFG passes, a step window and a Tweedie estimate
+  num_frames: 81      # the latent grid is what the token arithmetic is about; keep it real
+
+cases:
+  table: data/cases/synthetic.csv
+
+conditions:
+  - name: baseline
+
+sweep:
+  type: blocks
+  num_blocks: 30
+  blocks: 0-3         # four conditions is enough to rehearse; drop this line for all 30
+  prefix: ablate
+  variant: 5c5d5e
+
+hooks:
+  tweedie:
+    steps: [0, 3]
+    decode: [3]       # also writes tweedie_s03.mp4, which the scorer can replay
+
+compute:
+  gpu_usd_per_hour: 0.0
+  est_minutes_per_clip: 0.1
+  load_minutes: 0
+  max_usd: 0.01

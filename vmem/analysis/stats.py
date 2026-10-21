@@ -41,7 +41,7 @@ def cohen_kappa(a: list, b: list) -> dict:
     n = len(a)
     labels = sorted(set(a) | set(b), key=str)
     po = sum(x == y for x, y in zip(a, b)) / n
-    pe = sum((a.count(l) / n) * (b.count(l) / n) for l in labels)
+    pe = sum((a.count(label) / n) * (b.count(label) / n) for label in labels)
     kappa = 1.0 if pe == 1 else (po - pe) / (1 - pe)
     return {"n": n, "agreement": po, "kappa": kappa}
 
