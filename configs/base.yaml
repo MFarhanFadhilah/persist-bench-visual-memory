@@ -9,11 +9,24 @@ paths:
   data_root: /workspace/data/persistbench        # case media (videos, masks, trajectories)
   persist_root: /workspace                       # outputs/ and logs/ go under here
   stage_root: /root/stage                        # pod-disk scratch; clips written here first
+  # Scoring with PersistBench's own metrics (vmem/metrics/). Its run directories need POSIX locks
+  # the volume does not have, so they live on the pod disk; the small results are copied back to
+  # <persist_root>/metrics/ when a run is aggregated.
+  metrics_root: /root/stage/persistbench         # pod disk
+  dataset_root: /workspace/data/persistbench_dataset   # reconstructed PersistBench dataset
+  cases_db: null                                 # --db-path to restrict it to our cases
+  eval_python: null                              # interpreter of the eval env; null = this one
+  sam2_checkpoint: /workspace/models/sam2/sam2.1_hiera_large.pt
+  dinov3_repo: extern/dinov3                     # relative paths resolve against the repo root
+  dinov3_checkpoint: /workspace/models/dinov3/dinov3_vitl16_pretrain.pth
 
 model:
   wan_dir: Wan-AI/Wan2.1-T2V-1.3B
   ckpt: ReCamMaster/checkpoints/step20000.ckpt
   dtype: bfloat16
+  # "<module>:<function>" to put something else in the model's place; null = real ReCamMaster.
+  # vmem.models.tiny_recammaster:load_pipeline rehearses the whole run on a CPU (configs/rehearse.yaml).
+  loader: null
 
 # ReCamMaster script defaults at fcf98bc. VERIFY against Guangzhao's settings
 # before E0 (playbook §11): seed, steps, CFG, resolution, frame count.
@@ -45,7 +58,9 @@ hooks:
 compute:
   gpu: RTX 4090
   gpu_usd_per_hour: 0.89
-  est_minutes_per_clip: 12.3     # measured 15 Oct (50 steps, 81 frames)
+  est_minutes_per_clip: 12.3     # measured 15 Oct (81 frames, at est_steps below)
+  est_steps: 50                  # the step count that measurement was taken at; the estimate
+                                 # scales the denoising half of it by sampling.steps / est_steps
   vae_minutes: 0.5
   attention_log_factor: 1.125    # playbook assumption (9/8); measure in E0
   load_minutes: 7                # measured 5-9 min per process

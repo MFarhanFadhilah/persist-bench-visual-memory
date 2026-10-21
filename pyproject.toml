@@ -11,12 +11,40 @@ requires-python = ">=3.10"
 dependencies = ["numpy", "pandas", "pyyaml"]
 
 [project.optional-dependencies]
-dev = ["pytest", "imageio[ffmpeg]", "pyarrow"]
+# einops + safetensors: ReCamMaster's DiT needs them, and tests/test_hooks.py and
+# tests/test_ablation.py drive that real block code. Without them those tests skip, which is
+# the quietest way to lose the coverage that matters most.
+dev = ["pytest", "ruff>=0.4", "imageio[ffmpeg]", "pyarrow", "scikit-image", "einops", "safetensors"]
 # laptop-side case preparation (python -m vmem.data.prepare)
 data = ["imageio[ffmpeg]", "huggingface_hub", "pyarrow"]
+# Scoring with PersistBench's own metrics (vmem/metrics/). The pin must equal the
+# extern/PersistBench submodule's version (tests/test_extern_pins.py); installing the submodule
+# first (`pip install -e extern/PersistBench`) satisfies it from the pinned source.
+metrics = [
+  "persistbench==0.1.7",
+  "imageio[ffmpeg]",
+  "scikit-image",   # PSNR/SSIM for run-diff (vmem.analysis.frames)
+  "pyarrow",
+]
 
 [tool.setuptools.packages.find]
 include = ["vmem*"]
 
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+src = ["vmem", "tests"]
+extend-exclude = ["extern"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# B905 (zip without strict=) is left off on purpose: whether a zip should truncate or raise is a
+# per-call-site decision about the data, not something to sweep in with a linter.
+ignore = ["B905"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["vmem"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-ra"

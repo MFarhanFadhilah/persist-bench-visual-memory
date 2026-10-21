@@ -16,9 +16,15 @@ How the pieces attach (ReCamMaster @ fcf98bc):
 * Ablation ("disable the 3D attention of block i"): in DiTBlock.forward,
   ``x = x + gate_msa * self.projector(self.self_attn(input_x, freqs))``.
   mode ``zero_branch`` zeroes the projector output, removing the whole
-  self-attention residual (default). mode ``zero_attn`` zeroes self_attn's
-  output, which leaves the projector bias. Optional ``token_mask`` restricts
-  either mode to given query tokens (the "hidden target frames" refinement).
+  self-attention residual (default, and the plan's first sweep). mode
+  ``zero_attn`` zeroes self_attn's output, which leaves the projector bias.
+  Optional ``token_mask`` restricts either mode to given query tokens (the
+  "hidden target frames" refinement). The rest of the ladder in
+  ``docs/ablation_plan.md`` (``identity_attention``, ``skip_block``,
+  ``zero_camera``, ``mask_source_attention``, ...) changes what the block
+  *computes*, which an output hook cannot do, so those modes replace a
+  module instead; :mod:`vmem.models.ablation` owns them and this manager
+  applies them under the same ``blocks`` / ``steps`` / ``branches`` selection.
 * Attention logging: a forward hook on ``block.self_attn`` re-computes
   q (selected query rows only) and k (all tokens, in chunks) from the same
   inputs, with the module's own norms and RoPE, and stores small summaries.
@@ -26,16 +32,24 @@ How the pieces attach (ReCamMaster @ fcf98bc):
 * Tweedie: the scheduler is flow matching with a velocity target
   (``prev = sample + v * (sigma_next - sigma)``), so the clean-video
   estimate is ``x0 = x_t - sigma * v``. We wrap ``pipe.scheduler.step`` on
-  the instance. ``stop_after`` raises EarlyStop after that step.
+  the instance. ``stop_after`` raises EarlyStop after that step. The
+  estimate is formed at *every* step, because the relative change of x0
+  from one step to the next is what says when it settles
+  (``docs/ablation_plan.md`` section 5.3) and a norm costs nothing next to
+  a DiT forward; only the selected steps are kept as latents.
 """
 from __future__ import annotations
 
+import contextlib
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Iterable
 
 import numpy as np
 import torch
+
+from vmem.models import ablation as ablation_modes
+from vmem.models import seams
 
 
 class EarlyStop(Exception):
@@ -116,9 +130,15 @@ class HookManager:
         self.step = -1
         self.call_in_step = -1
         self._handles = []
+        self._stack = contextlib.ExitStack()   # module-swap ablations (vmem.models.ablation)
         self._orig_step = None
         self.tweedie: dict[int, torch.Tensor] = {}
+        # One entry per step taken: how far x0 moved since the previous step, and the step's sigma.
+        self.x0_change: list[float | None] = []
+        self.x0_sigmas: list[float] = []
         self.attn: _AttnStore | None = None
+        # Replaced by _attach_ablation; "no ablation configured" is never active.
+        self.ablation_active = (lambda: False)
         self._attach()
 
     # ------------------------------------------------------------ plumbing
@@ -154,6 +174,7 @@ class HookManager:
         for h in self._handles:
             h.remove()
         self._handles.clear()
+        self._stack.close()   # undoes every module swap, in reverse order
         if self._orig_step is not None:
             try:
                 del self.pipe.scheduler.step  # drop instance attr, class method returns
@@ -175,7 +196,34 @@ class HookManager:
             raise ValueError(f"ablation configured with no blocks ({blocks}) or no steps; "
                              "that would silently be a baseline run")
         branches = set(a.get("branches", ["cond", "uncond"]))
-        mode = a.get("mode", "zero_branch")
+        unknown = sorted(branches - {"cond", "uncond"})
+        if unknown:
+            raise ValueError(f"ablation.branches must be cond and/or uncond, got {unknown}")
+        mode = ablation_modes.check_mode(a.get("mode", ablation_modes.PRIMARY_MODE))
+        ablation_modes.warn_if_cautioned(mode, f"hooks.ablation on block(s) {blocks}", stacklevel=5)
+
+        def is_active() -> bool:
+            """The one selection every mode obeys: inside the step window, in a chosen CFG branch.
+            ``step`` is -1 until the denoising loop starts, so nothing fires during VAE work."""
+            return self.step in steps and self.branch in branches
+
+        self.ablation_active = is_active
+        if mode in ablation_modes.SWAP_MODES:
+            if a.get("token_mask"):
+                raise ValueError(
+                    f"ablation.token_mask does not apply to mode {mode!r}: that mode changes what the "
+                    "block computes for every token, not the output of selected ones. Use one of "
+                    f"{ablation_modes.HOOK_MODES} for a token-restricted ablation."
+                )
+            self._stack.enter_context(
+                ablation_modes.ablated(
+                    self.pipe, blocks, mode,
+                    attention=a.get("attention", "identity"), scale=a.get("scale"),
+                    active=is_active, warn=False,
+                )
+            )
+            return
+
         tok = None
         if a.get("token_mask"):
             if self.tokens is None or self.tokens.ablation_tokens is None:
@@ -183,7 +231,7 @@ class HookManager:
             tok = torch.as_tensor(self.tokens.ablation_tokens, dtype=torch.long)
 
         def hook(module, inputs, output):
-            if self.step not in steps or self.branch not in branches:
+            if not is_active():
                 return None
             if tok is None:
                 return torch.zeros_like(output)
@@ -194,8 +242,6 @@ class HookManager:
         for b in blocks:
             blk = self.dit.blocks[b]
             target = blk.projector if mode == "zero_branch" else blk.self_attn
-            if mode not in ("zero_branch", "zero_attn"):
-                raise ValueError(f"unknown ablation mode {mode}")
             self._handles.append(target.register_forward_hook(hook))
 
     # ------------------------------------------------------------ attention
@@ -214,7 +260,7 @@ class HookManager:
         onehot /= onehot.sum(0, keepdims=True)
         dev_cache = {}
 
-        from diffsynth.models.wan_video_dit import rope_apply  # ReCamMaster's own RoPE
+        rope_apply = seams.rope_apply(self.pipe)  # ReCamMaster's own RoPE, or a stand-in's
 
         def hook(module, inputs, output):
             if self.step not in steps or self.branch != branch:
@@ -264,21 +310,59 @@ class HookManager:
         orig = sched.step
         self._orig_step = orig
 
+        previous = {"x0": None}
+
         def step(model_output, timestep, sample, **kw):
             i = self.step
-            x0 = None
-            if i in steps or i == stop_after:
-                tid = torch.argmin((sched.timesteps - timestep.to(sched.timesteps.device)).abs())
-                sigma = sched.sigmas[tid].to(sample.device, torch.float32)
-                x0 = (sample.float() - sigma * model_output.float())
-                if i in steps:
-                    self.tweedie[i] = x0.half().cpu()
+            tid = torch.argmin((sched.timesteps - timestep.to(sched.timesteps.device)).abs())
+            sigma = sched.sigmas[tid].to(sample.device, torch.float32)
+            x0 = (sample.float() - sigma * model_output.float()).detach()
+            # Relative change since the previous step: free next to a DiT forward, and it is what
+            # says when the estimate settles (and so whether an early stop is safe). x0 is
+            # detached before it is kept, or 50 steps would accumulate 50 autograd graphs.
+            last = previous["x0"]
+            change = None if last is None else float((x0 - last).norm() / (x0.norm() + 1e-8))
+            previous["x0"] = x0
+            self.x0_change.append(change)
+            self.x0_sigmas.append(float(sigma))
+            if i in steps:
+                self.tweedie[i] = x0.half().cpu()
             out = orig(model_output, timestep, sample, **kw)
             if stop_after is not None and i == int(stop_after):
                 raise EarlyStop(i, x0.to(sample.dtype))
             return out
 
         sched.step = step
+
+    # ------------------------------------------------------------ provenance
+    def describe(self) -> dict:
+        """What was actually attached, with every default resolved.
+
+        The config records what someone wrote; this records what ran. They differ whenever a
+        default fills something in, and a number has to be attributable to the second
+        (AGENTS.md rule 10).
+        """
+        ablation = self.cfg.get("ablation")
+        out: dict = {"num_steps": self.num_steps, "steps_taken": self.step + 1}
+        if ablation:
+            steps = sorted(resolve_steps(ablation.get("steps", "all"), self.num_steps))
+            out["ablation"] = {
+                "mode": ablation.get("mode", ablation_modes.PRIMARY_MODE),
+                "blocks": resolve_blocks(ablation.get("blocks"), self.num_blocks),
+                "steps": steps,
+                "branches": sorted(set(ablation.get("branches", ["cond", "uncond"]))),
+                "token_mask": ablation.get("token_mask"),
+                "num_ablated_tokens": (None if self.tokens is None or self.tokens.ablation_tokens is None
+                                       else int(len(self.tokens.ablation_tokens))),
+            }
+        if self.attn is not None:
+            out["attention_log"] = {"blocks": self.attn.blocks, "steps": self.attn.steps,
+                                    "num_query_tokens": int(len(self.tokens.query_idx)),
+                                    "query_source": getattr(self.tokens, "query_source", None)}
+        if self.cfg.get("tweedie"):
+            out["tweedie"] = {"kept_steps": sorted(self.tweedie),
+                              "stop_after": self.cfg["tweedie"].get("stop_after")}
+        return out
 
     # ------------------------------------------------------------ export
     def export_arrays(self) -> dict[str, np.ndarray]:
@@ -288,6 +372,12 @@ class HookManager:
             ks = sorted(self.tweedie)
             out["tweedie_steps"] = np.array(ks)
             out["tweedie_x0"] = np.stack([self.tweedie[k][0].numpy() for k in ks])  # (n, 16, F, H/8, W/8)
+        if self.x0_change:
+            # One value per step taken; the first is NaN (nothing to compare the first estimate to).
+            out["x0_relative_change"] = np.array(
+                [np.nan if c is None else c for c in self.x0_change], dtype=np.float32
+            )
+            out["x0_sigmas"] = np.array(self.x0_sigmas, dtype=np.float32)
         if self.attn is not None and self.attn.frame_mass:
             A = self.attn
             steps = sorted({s for s, _ in A.frame_mass})

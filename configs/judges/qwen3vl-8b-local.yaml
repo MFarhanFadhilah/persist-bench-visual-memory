@@ -1,0 +1,20 @@
+# Tier A, the local development scorer: a small judge that can share one 24 GB GPU with the metric
+# models (SAM2 + DINOv3 + DINOv2) on any OpenAI-compatible endpoint serving `model` (e.g. vLLM).
+# Not Guangzhao's judge: tier A permanence scores must never be compared with tier B (27B) or with
+# the paper's numbers. The profile below replaces PersistBench's own judge profile for the run
+# (vmem.metrics.launcher), so its manifests and summary.json name this model, not the 27B.
+#
+# TODO: verify on the 4090 that it fits next to SAM2 + DINOv3 + DINOv2, e.g.
+#   vllm serve Qwen/Qwen3-VL-8B-Instruct --max-model-len 16384 --gpu-memory-utilization 0.55
+# (bf16 weights are ~17 GB; an FP8 checkpoint or --quantization fp8 roughly halves that).
+tier: A
+profile:
+  profile: vmem-qwen3vl-8b-local-v1
+  model: Qwen/Qwen3-VL-8B-Instruct
+  revision: null
+  temperature: 0.0
+  max_tokens: 2048
+  enable_thinking: false
+  serving:
+    engine: any OpenAI-compatible server (vLLM recommended)
+    dtype: as served (record it in the run notes)

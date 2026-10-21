@@ -1,0 +1,278 @@
+"""The ablation mode ladder, against ReCamMaster's real DiTBlock.
+
+Every mode is checked for the two things that can silently ruin a sweep: that it removes *exactly*
+the sub-block terms ``docs/ablation_plan.md`` section 3 says it removes, and that it leaves the
+block byte-identical afterwards (one pipeline object serves every clip of a run, so a patch that
+does not undo itself contaminates every later clip).
+
+The block, module stubs and RoPE come from the pinned checkout, as in ``tests/test_hooks.py``.
+"""
+import os
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+torch = pytest.importorskip("torch")
+pytest.importorskip("einops")
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def _recammaster_repo() -> Path:
+    candidates = [os.environ.get("RECAMMASTER_REPO"), "/root/ReCamMaster", ROOT / "extern/ReCamMaster"]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        try:
+            if (Path(candidate) / "diffsynth/models/wan_video_dit.py").exists():
+                return Path(candidate)
+        except OSError:
+            continue
+    pytest.skip("no ReCamMaster checkout; run: git submodule update --init extern/ReCamMaster",
+                allow_module_level=True)
+
+
+RCM = _recammaster_repo()
+if "diffsynth" not in sys.modules or not hasattr(sys.modules["diffsynth"], "ModelManager"):
+    for name, sub in [("diffsynth", ""), ("diffsynth.models", "models"), ("diffsynth.schedulers", "schedulers")]:
+        if name not in sys.modules:
+            module = types.ModuleType(name)
+            module.__path__ = [str(RCM / "diffsynth" / sub)]
+            sys.modules[name] = module
+import importlib  # noqa: E402
+
+wan = importlib.import_module("diffsynth.models.wan_video_dit")
+
+from vmem.models import ablation, seams  # noqa: E402
+
+DIM, HEADS, F = 24, 2, 2
+H, W = 30, 52                 # hard-coded in DiTBlock's cam_emb repeat
+PER = H * W
+S = 2 * F * PER
+
+
+class Pipe:
+    """Just enough pipeline for the seams: ``dit.blocks`` and a scheduler."""
+
+    def __init__(self, n_blocks=2):
+        torch.manual_seed(0)
+        blocks = []
+        for _ in range(n_blocks):
+            block = wan.DiTBlock(False, DIM, HEADS, 2 * DIM)
+            block.cam_encoder = torch.nn.Linear(12, DIM)
+            block.projector = torch.nn.Linear(DIM, DIM)
+            blocks.append(block)
+        self.dit = types.SimpleNamespace(blocks=torch.nn.ModuleList(blocks))
+        self.scheduler = types.SimpleNamespace()
+        d = wan.precompute_freqs_cis_3d(DIM // HEADS)
+        f = 2 * F
+        self.freqs = torch.cat([
+            d[0][:f].view(f, 1, 1, -1).expand(f, H, W, -1),
+            d[1][:H].view(1, H, 1, -1).expand(f, H, W, -1),
+            d[2][:W].view(1, 1, W, -1).expand(f, H, W, -1)], dim=-1).reshape(f * H * W, 1, -1)
+        self.ctx = torch.randn(1, 4, DIM)
+        self.cam = torch.randn(1, F, 12)
+        self.tmod = torch.randn(1, 6, DIM) * 0.1
+
+    def forward(self, index=0, x=None):
+        block = self.dit.blocks[index]
+        with torch.no_grad():
+            return block(x, self.ctx, self.cam, self.tmod, self.freqs)
+
+
+@pytest.fixture
+def pipe():
+    return Pipe()
+
+
+@pytest.fixture
+def x():
+    torch.manual_seed(1)
+    return torch.randn(1, S, DIM)
+
+
+def snapshot(block):
+    """Everything a patch could replace, so a leak is caught by identity, not by output.
+
+    ``forward`` is read out of the instance dict, not as ``block.forward``: accessing the attribute
+    builds a fresh bound method every time, so ``is`` would never hold. None here means "not
+    shadowed", which is what restoring ``skip_block`` has to get back to.
+    """
+    return {
+        "forward": vars(block).get("forward"),
+        "self_attn": block.self_attn,
+        "projector": block.projector,
+        "cam_encoder": block.cam_encoder,
+        "kernel": block.self_attn.attn,
+    }
+
+
+# ----------------------------------------------------------------- bookkeeping
+def test_every_mode_is_classified():
+    """A new mode must be either the primary one or carry a documented caution."""
+    unclassified = [m for m in ablation.MODES if m != ablation.PRIMARY_MODE and not ablation.caution_for(m)]
+    assert unclassified == [], f"modes with neither a caution nor primary status: {unclassified}"
+    assert ablation.caution_for(ablation.PRIMARY_MODE) is None
+    assert set(ablation.PLAN_VARIANTS.values()) <= set(ablation.MODES)
+    assert ablation.PLAN_VARIANTS["5c5d5e"] == ablation.PRIMARY_MODE
+
+
+def test_unknown_mode_is_rejected():
+    with pytest.raises(ValueError, match="ablation mode must be one of"):
+        ablation.check_mode("zero_everything")
+    with pytest.raises(ValueError, match="variant must be one of"):
+        ablation.resolve_variant("5x")
+
+
+def test_hook_modes_are_not_module_swaps(pipe):
+    with pytest.raises(ValueError, match="is a forward hook"):
+        with ablation.ablated(pipe, [0], "zero_branch"):
+            pass
+
+
+def test_cautioned_modes_warn_and_the_primary_one_does_not(pipe):
+    with pytest.warns(UserWarning, match="skip_block"):
+        with ablation.ablated(pipe, [0], "skip_block"):
+            pass
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # the primary mode must not warn
+        ablation.warn_if_cautioned(ablation.PRIMARY_MODE, "a sweep")
+
+
+# ----------------------------------------------------------------- what each mode removes
+def test_skip_block_is_the_identity(pipe, x):
+    with ablation.ablated(pipe, [0], "skip_block", warn=False):
+        got = pipe.forward(0, x)
+    assert torch.equal(got, x)
+
+
+def test_identity_attention_makes_the_kernel_return_its_values(pipe, x):
+    block = pipe.dit.blocks[0]
+    with ablation.ablated(pipe, [0], "identity_attention", warn=False):
+        q = torch.randn(1, S, DIM)
+        v = torch.randn(1, S, DIM)
+        assert torch.equal(block.self_attn.attn(q, q, v), v)
+    with ablation.ablated(pipe, [0], "identity_attention", attention="zero", warn=False):
+        v = torch.randn(1, S, DIM)
+        assert torch.equal(block.self_attn.attn(v, v, v), torch.zeros_like(v))
+
+
+def test_no_camera_zeroes_only_the_camera_encoder(pipe, x):
+    block = pipe.dit.blocks[0]
+    with ablation.ablated(pipe, [0], "zero_camera", warn=False):
+        out = block.cam_encoder(pipe.cam)
+        assert torch.equal(out, torch.zeros_like(out))
+        # the kernel is untouched: zero_camera removes 5c and nothing else
+        q = torch.randn(1, S, DIM)
+        v = torch.randn(1, S, DIM)
+        assert not torch.equal(block.self_attn.attn(q, q, v), v)
+
+
+def test_the_ladder_is_strictly_nested(pipe, x):
+    """5d, then 5c+5d, then 5c+5d+5e must each change the block further, and in that order."""
+    plain = pipe.forward(0, x)
+    with ablation.ablated(pipe, [0], "identity_attention", warn=False):
+        only_5d = pipe.forward(0, x)
+    with ablation.ablated(pipe, [0], "identity_attention_no_camera", warn=False):
+        with_5c = pipe.forward(0, x)
+    # 5c5d5e is a hook mode, so build its reference the way the hook does: projector output = 0
+    block = pipe.dit.blocks[0]
+    with torch.no_grad():
+        weight, bias = block.projector.weight.clone(), block.projector.bias.clone()
+        block.projector.weight.zero_()
+        block.projector.bias.zero_()
+        branch_removed = pipe.forward(0, x)
+        block.projector.weight.copy_(weight)
+        block.projector.bias.copy_(bias)
+    for name, out in (("5d", only_5d), ("5c5d", with_5c), ("5c5d5e", branch_removed)):
+        assert not torch.allclose(out, plain, atol=1e-4), f"{name} changed nothing"
+    assert not torch.allclose(only_5d, with_5c, atol=1e-5), "the camera at 5c did nothing"
+    assert not torch.allclose(with_5c, branch_removed, atol=1e-5), "the projector bias and gate did nothing"
+
+
+def test_mask_source_attention_cuts_source_keys_for_target_queries(pipe):
+    """With source keys masked, a target query's output must equal attention over target keys only."""
+    block = pipe.dit.blocks[0]
+    kernel = seams.attention_kernel(block)
+    torch.manual_seed(3)
+    q = torch.randn(1, S, DIM)
+    k = torch.randn(1, S, DIM)
+    v = torch.randn(1, S, DIM)
+    target = S // 2
+    with torch.no_grad():
+        reference = kernel(q[:, :target], k[:, :target], v[:, :target])
+        with ablation.ablated(pipe, [0], "mask_source_attention", warn=False):
+            got = block.self_attn.attn(q, k, v)
+    torch.testing.assert_close(got[:, :target], reference, atol=1e-4, rtol=1e-3)
+
+
+def test_scale_one_is_a_no_op(pipe):
+    """scale_source_attention with scale 1 re-derives the same attention through a different path."""
+    block = pipe.dit.blocks[0]
+    kernel = seams.attention_kernel(block)
+    torch.manual_seed(4)
+    q, k, v = (torch.randn(1, S, DIM) for _ in range(3))
+    with torch.no_grad():
+        reference = kernel(q, k, v)
+        with ablation.ablated(pipe, [0], "scale_source_attention", scale=1.0, warn=False):
+            got = block.self_attn.attn(q, k, v)
+    torch.testing.assert_close(got, reference, atol=2e-3, rtol=2e-2)
+
+
+# ----------------------------------------------------------------- restore and selection
+@pytest.mark.parametrize("mode", ablation.SWAP_MODES)
+def test_every_swap_mode_restores_the_block_exactly(pipe, x, mode):
+    before = snapshot(pipe.dit.blocks[0])
+    plain = pipe.forward(0, x)
+    with ablation.ablated(pipe, [0], mode, warn=False):
+        pass
+    after = snapshot(pipe.dit.blocks[0])
+    for key, value in before.items():
+        assert after[key] is value, f"{mode} left {key} replaced"
+    torch.testing.assert_close(pipe.forward(0, x), plain)
+
+
+@pytest.mark.parametrize("mode", ablation.SWAP_MODES)
+def test_an_exception_still_restores(pipe, mode):
+    before = snapshot(pipe.dit.blocks[0])
+    with pytest.raises(RuntimeError, match="boom"), ablation.ablated(pipe, [0], mode, warn=False):
+        raise RuntimeError("boom")
+    after = snapshot(pipe.dit.blocks[0])
+    for key, value in before.items():
+        assert after[key] is value, f"{mode} leaked {key} after an exception"
+
+
+def test_inactive_means_the_block_runs_normally(pipe, x):
+    """`active()` is how a step window and a CFG-branch choice reach the swap modes."""
+    plain = pipe.forward(0, x)
+    with ablation.ablated(pipe, [0], "identity_attention", active=lambda: False, warn=False):
+        torch.testing.assert_close(pipe.forward(0, x), plain)
+    gate = {"on": False}
+    with ablation.ablated(pipe, [0], "skip_block", active=lambda: gate["on"], warn=False):
+        torch.testing.assert_close(pipe.forward(0, x), plain)
+        gate["on"] = True
+        assert torch.equal(pipe.forward(0, x), x)
+
+
+def test_only_the_named_blocks_are_touched(pipe, x):
+    plain_other = pipe.forward(1, x)
+    with ablation.ablated(pipe, [0], "skip_block", warn=False):
+        assert torch.equal(pipe.forward(0, x), x)
+        torch.testing.assert_close(pipe.forward(1, x), plain_other)
+
+
+def test_bad_arguments_are_rejected(pipe):
+    with pytest.raises(ValueError, match="attention must be one of"):
+        with ablation.ablated(pipe, [0], "identity_attention", attention="random", warn=False):
+            pass
+    with pytest.raises(ValueError, match="scale must be"):
+        with ablation.ablated(pipe, [0], "scale_source_attention", scale=-1, warn=False):
+            pass
+    with pytest.raises(ValueError, match="out of range"):
+        with ablation.ablated(pipe, [99], "skip_block", warn=False):
+            pass

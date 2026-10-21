@@ -116,7 +116,8 @@ def main(argv=None):
     ap.add_argument("--visibility", type=Path, help="folder of <subset>/<uid>/visibility_dict.npy "
                     "(official labels; scripts/rebuild_visibility.py writes one)")
     ap.add_argument("--mask-visibility", action="store_true",
-                    help="no official labels: use the mask-based window for hidden_frames (not what PersistBench scores)")
+                    help="no official labels: use the mask-based window for hidden_frames "
+                         "(not what PersistBench scores)")
     ap.add_argument("--check", action="store_true", help="only report coverage and features")
     a = ap.parse_args(argv)
     if a.visibility is None and not a.mask_visibility:

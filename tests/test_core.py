@@ -1,5 +1,4 @@
 """Fast tests that need no GPU and no torch."""
-import json
 import sys
 from pathlib import Path
 
@@ -12,9 +11,15 @@ sys.path.insert(0, str(ROOT))
 from vmem import runlog  # noqa: E402
 from vmem.analysis.stats import binom_two_sided, cohen_kappa, mcnemar_exact, sign_test  # noqa: E402
 from vmem.config import apply_overrides, config_hash, load_config  # noqa: E402
-from vmem.data.tokens import (TokenGrid, crop_resize_mask, latent_frames_from_video_frames,  # noqa: E402
-                              mask_to_token_grid, parse_frame_ranges, select_query_tokens,
-                              source_object_key_mask)
+from vmem.data.tokens import (  # noqa: E402
+    TokenGrid,
+    crop_resize_mask,
+    latent_frames_from_video_frames,
+    mask_to_token_grid,
+    parse_frame_ranges,
+    select_query_tokens,
+    source_object_key_mask,
+)
 from vmem.storage import write_json_to_volume  # noqa: E402
 
 
@@ -82,7 +87,8 @@ def test_manifest_merge_and_budget(tmp_path):
         rid = runlog.make_run_id("E0", "baseline", f"case{i}", 0)
         write_json_to_volume(runlog.manifest_dir(vol) / f"{rid}.json",
                              {"run_id": rid, "status": st, "minutes": 12.0, "started_at": f"t{i}"}, stage)
-    write_json_to_volume(runlog.spend_dir(vol) / "s1.json", {"session_id": "s1", "date": "2026-10-16", "usd": 5.5}, stage)
+    write_json_to_volume(runlog.spend_dir(vol) / "s1.json",
+                         {"session_id": "s1", "date": "2026-10-16", "usd": 5.5}, stage)
     assert runlog.is_done(vol, runlog.make_run_id("E0", "baseline", "case0", 0))
     assert not runlog.is_done(vol, runlog.make_run_id("E0", "baseline", "case1", 0))
     res = runlog.merge(vol, out)
@@ -110,7 +116,7 @@ def test_dry_run_smoke(capsys):
 
 def test_e1_expands_ten_groups(tmp_path):
     from vmem.data.cases import Case
-    from vmem.experiments.run import expand_jobs, estimate_minutes
+    from vmem.experiments.run import estimate_minutes, expand_jobs
     cfg = load_config(ROOT / "configs/e1_ablation.yaml")
     cases = [Case(f"u{i}", "static", "dev", "p", "v.mp4", "preset:1") for i in range(8)]
     jobs = expand_jobs(cfg, cases)
@@ -137,3 +143,15 @@ def test_e0_waits_for_case_media():
     from vmem.experiments.run import main
     assert main(["--config", str(ROOT / "configs/e0_baseline.yaml"), "--dry-run"]) == 0
     assert main(["--config", str(ROOT / "configs/e0_baseline.yaml"), "--yes"]) == 2
+
+
+def test_an_unidentifiable_commit_is_unknown_not_empty(tmp_path):
+    """A clip that cannot name the code that produced it must say so (AGENTS.md rule 10).
+
+    subprocess.run does not raise on a non-zero exit, so this used to record "".
+    """
+    from vmem.experiments.run import git_commit
+
+    assert git_commit(tmp_path) == "unknown"          # a directory that is not a repo
+    assert git_commit(tmp_path / "nope") == "unknown"  # a path that does not exist
+    assert git_commit(ROOT).startswith(("unknown",)) or len(git_commit(ROOT)) >= 12

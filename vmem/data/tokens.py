@@ -145,7 +145,8 @@ def select_query_tokens(ref_grid: np.ndarray, grid: TokenGrid, frames: list[int]
     return idx.astype(np.int64), fr.astype(np.int64)
 
 
-def grid_query_tokens(grid: TokenGrid, frames: list[int] | None = None, stride: int = 8) -> tuple[np.ndarray, np.ndarray]:
+def grid_query_tokens(grid: TokenGrid, frames: list[int] | None = None,
+                      stride: int = 8) -> tuple[np.ndarray, np.ndarray]:
     """Fallback queries when no reference mask is available: a sparse grid."""
     frames = list(range(grid.f)) if frames is None else list(frames)
     idx, fr = [], []
