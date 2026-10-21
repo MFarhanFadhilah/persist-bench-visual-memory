@@ -79,17 +79,27 @@ def expand_jobs(cfg: dict, cases: list[Case]) -> list[Job]:
 
 
 def estimate_minutes(job: Job) -> float:
+    """Minutes for one clip, from the measured cost of one clip at ``compute.est_steps``.
+
+    Denoising scales with the number of steps; the VAE decode at the end does not. Without that
+    split a 20-step sweep was priced like a 50-step one - 2.5x too high - and refused against
+    ``compute.max_usd``, which matters because running the sweep at 20 steps is one of the options
+    in ``docs/ablation_plan.md`` section 6. At ``steps == est_steps`` this returns the measured
+    number unchanged.
+    """
     c = job.cfg["compute"]
-    full = float(c["est_minutes_per_clip"])
+    vae = float(c.get("vae_minutes", 0.5))
+    measured_steps = int(c.get("est_steps", 50))
+    steps = int(job.cfg["sampling"]["steps"])
+    sampling = (float(c["est_minutes_per_clip"]) - vae) * steps / measured_steps
     hooks = job.cfg.get("hooks") or {}
     if hooks.get("attention_log"):
-        full *= float(c.get("attention_log_factor", 9 / 8))
+        # Logging happens inside the denoising loop, so it scales the sampling half, not the decode.
+        sampling *= float(c.get("attention_log_factor", 9 / 8))
     stop = (hooks.get("tweedie") or {}).get("stop_after")
     if stop is not None:
-        steps = int(job.cfg["sampling"]["steps"])
-        sampling = full - float(c.get("vae_minutes", 0.5))
-        full = sampling * (int(stop) + 1) / steps + float(c.get("vae_minutes", 0.5))
-    return full
+        sampling *= (int(stop) + 1) / steps   # an early stop does stop_after+1 steps of work
+    return sampling + vae
 
 
 # ------------------------------------------------------------- helpers

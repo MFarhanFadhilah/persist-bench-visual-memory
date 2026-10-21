@@ -202,3 +202,51 @@ def test_the_measured_directory_is_the_nearest_existing_ancestor(tmp_path):
 
     assert measurable_ancestor(tmp_path / "a" / "b" / "c") == tmp_path
     assert measurable_ancestor(tmp_path) == tmp_path
+
+
+# ----------------------------------------------------------------- cost estimate
+def _job(**over):
+    from vmem.data.cases import Case
+    from vmem.experiments.run import Job
+
+    cfg = load_config(ROOT / "configs/base.yaml")
+    for dotted, value in over.items():
+        node = cfg
+        keys = dotted.split(".")
+        for k in keys[:-1]:
+            node = node.setdefault(k, {}) if node.get(k) is None else node[k]
+        node[keys[-1]] = value
+    case = Case(uid="u", subset="static", split="dev", prompt="", source_video="v", camera="preset:1")
+    return Job("r", "E", "c", 0, case, cfg, "h")
+
+
+def test_the_estimate_is_the_measured_number_at_the_measured_step_count():
+    from vmem.experiments.run import estimate_minutes
+
+    assert estimate_minutes(_job()) == pytest.approx(12.3)
+
+
+def test_fewer_steps_cost_less():
+    """Running the sweep at 20 steps is an option in docs/ablation_plan.md section 6. It used to be
+    priced like 50 steps and refused against compute.max_usd."""
+    from vmem.experiments.run import estimate_minutes
+
+    full = estimate_minutes(_job())
+    short = estimate_minutes(_job(**{"sampling.steps": 20}))
+    assert short < full
+    # the VAE decode does not scale, so the saving is on the denoising half only
+    assert short == pytest.approx((12.3 - 0.5) * 20 / 50 + 0.5)
+
+
+def test_an_early_stop_costs_what_it_runs():
+    from vmem.experiments.run import estimate_minutes
+
+    stopped = estimate_minutes(_job(**{"hooks.tweedie": {"steps": [10], "stop_after": 19}}))
+    twenty = estimate_minutes(_job(**{"sampling.steps": 20}))
+    assert stopped == pytest.approx(twenty), "stopping after step 19 of 50 is 20 steps of work"
+
+
+def test_attention_logging_makes_a_clip_dearer():
+    from vmem.experiments.run import estimate_minutes
+
+    assert estimate_minutes(_job(**{"hooks.attention_log": {"blocks": "all"}})) > estimate_minutes(_job())
