@@ -55,13 +55,31 @@ Rules for humans and coding agents: `AGENTS.md`.
 ## Every pod
 
 ```bash
-bash /workspace/setup.sh            # ~3 min: clones this repo + ReCamMaster @ fcf98bc, installs, links weights
+bash /workspace/setup.sh                           # ~3 min: this repo + ReCamMaster @ fcf98bc, weights linked
 cd /root/vmem
+bash scripts/first_ablation.sh                     # plan: cost + disk + inputs, no GPU work
+bash scripts/first_ablation.sh --go --auto-stop    # generate, rank the blocks, stop the pod
+```
+
+That is the whole ablation sweep. It is **resumable** — re-run the same command and finished clips
+are skipped — so a stopped pod costs at most the clip in progress. `--auto-stop` needs
+`VMEM_STOP_COMMAND=runpodctl stop pod $RUNPOD_POD_ID` in the pod's environment; without it the pod
+is left running and says so rather than guessing which pod to stop.
+
+One config at a time, if you prefer:
+
+```bash
 python -m vmem.experiments.run --config configs/smoke.yaml --dry-run    # plan + cost + disk, no GPU
 python -m vmem.experiments.run --config configs/smoke.yaml --yes        # run
 bash scripts/end_session.sh --hours <billed hours> --what "<what ran>"  # spend record, merge logs, push
 # then STOP THE POD in the console (or pass --auto-stop, or run the idle watchdog)
 ```
+
+**What the sweep needs on the volume:** the Wan2.1 + ReCamMaster weights, and the case media for the
+uids in the config (`python -m vmem.data.prepare`, see `data/cases/README.md`). The pre-flight
+refuses and names whichever is missing before any GPU time is spent. Scoring is a separate, heavier
+step with its own prerequisites — `VMEM_WITH_METRICS=1 bash /workspace/setup.sh` installs it, and
+`docs/evaluation.md` lists what it still needs.
 
 Before any of that, the whole thing rehearses on a laptop with no GPU and no weights:
 

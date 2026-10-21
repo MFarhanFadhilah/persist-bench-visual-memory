@@ -24,7 +24,7 @@ import pandas as pd
 
 from vmem.analysis.frames import frame_scores
 from vmem.data.tokens import parse_frame_ranges
-from vmem.metrics.replay import clip_dir, read_video
+from vmem.experiments.clips import clips, read_video
 
 COLUMNS = ("uid", "start_frame", "frames", "psnr_mean", "ssim_mean", "psnr_min", "ssim_min")
 
@@ -44,16 +44,6 @@ def exit_frames(cases) -> dict[str, int]:
         if frames:
             out[str(row["uid"])] = int(min(frames))
     return out
-
-
-def clips(outputs_root: str | Path, experiment: str, condition: str, uids, seed: int) -> dict[str, Path]:
-    """``{uid: video path}`` for the clips of one condition that exist."""
-    found = {}
-    for uid in uids:
-        path = clip_dir(outputs_root, experiment, condition, uid, seed) / "video.mp4"
-        if path.is_file():
-            found[str(uid)] = path
-    return found
 
 
 def compare_videos(

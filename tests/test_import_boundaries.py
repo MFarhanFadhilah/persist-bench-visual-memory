@@ -85,3 +85,29 @@ def test_the_package_imports_without_torch_or_any_extern():
 def test_no_module_imports_a_test():
     for path in source_files():
         assert "tests" not in imported_roots(path), f"{path} imports from tests/"
+
+
+def test_ranking_a_sweep_does_not_need_the_metric_stack():
+    """Generate, then rank: the cheap half of docs/ablation_plan.md must work with nothing but the
+    pod's existing packages. The pod installs pandas and pyyaml, not persistbench, so importing it
+    at module level in the analysis path would make the ranking unrunnable where it is needed.
+    """
+    import subprocess
+
+    probe = (
+        "import builtins\n"
+        "real = builtins.__import__\n"
+        "def blocked(name, *a, **k):\n"
+        "    if name.split('.')[0] == 'persistbench':\n"
+        "        raise ImportError('not installed on the pod')\n"
+        "    return real(name, *a, **k)\n"
+        "builtins.__import__ = blocked\n"
+        "real('vmem.analysis.run_diff')\n"
+        "real('vmem.analysis.ablation')\n"
+        "real('vmem.experiments.clips')\n"
+        "real('vmem.experiments.sweep')\n"
+        "print('clean')\n"
+    )
+    done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, cwd=ROOT)
+    assert done.returncode == 0, done.stderr
+    assert "clean" in done.stdout

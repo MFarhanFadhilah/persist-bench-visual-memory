@@ -20,14 +20,24 @@ from pathlib import Path
 
 import pandas as pd
 
-from vmem.analysis.run_diff import clips, compare_videos
-from vmem.metrics.persistbench import SCORE_KEYS
+from vmem.analysis.run_diff import compare_videos
+from vmem.experiments.clips import clips
 
 RANK_COLUMNS = ["condition", "blocks", "cases", "frames", "psnr_mean", "ssim_mean"]
-# The three invisible-segment scores are the memory measurement; the visible ones are the
-# within-case control (docs/ablation_plan.md section 5.1).
-INVISIBLE_KEYS = tuple(key for key in SCORE_KEYS if key.endswith("_invisible"))
-VISIBLE_KEYS = tuple(key for key in SCORE_KEYS if key.endswith("_visible"))
+
+
+def _score_keys() -> tuple[tuple[str, ...], tuple[str, ...], list[str]]:
+    """(invisible, visible, all) score keys, imported on use.
+
+    PersistBench is only needed to read *scores*; :func:`rank_blocks` reads clips. Importing it at
+    module level would make the cheap half of the plan - generate, then rank - depend on the whole
+    metric stack being installed, which on a pod it is not.
+    """
+    from vmem.metrics.persistbench import SCORE_KEYS
+
+    invisible = tuple(k for k in SCORE_KEYS if k.endswith("_invisible"))
+    visible = tuple(k for k in SCORE_KEYS if k.endswith("_visible"))
+    return invisible, visible, list(SCORE_KEYS)
 
 
 def _blocks_of(condition: str, prefix: str) -> list[int]:
@@ -126,15 +136,16 @@ def rank_by_metrics(
     """
     from vmem.metrics.results import compare_runs
 
+    invisible_keys, visible_keys, score_keys = _score_keys()
     root = Path(results_root)
     rows = []
     for condition, run in sweep_runs.items():
         table = compare_runs(root / baseline_run, root / run)
         row: dict = {"condition": condition, "run": run, "cases": int(len(table))}
-        for key in SCORE_KEYS:
+        for key in score_keys:
             row[f"delta_{key}"] = float(table[f"delta_{key}"].mean())
-        invisible = sum(row[f"delta_{key}"] for key in INVISIBLE_KEYS) / len(INVISIBLE_KEYS)
-        visible = sum(row[f"delta_{key}"] for key in VISIBLE_KEYS) / len(VISIBLE_KEYS)
+        invisible = sum(row[f"delta_{key}"] for key in invisible_keys) / len(invisible_keys)
+        visible = sum(row[f"delta_{key}"] for key in visible_keys) / len(visible_keys)
         row["delta_invisible_mean"] = invisible
         row["delta_visible_mean"] = visible
         row["memory_gap"] = visible - invisible  # invisible dropped further -> positive

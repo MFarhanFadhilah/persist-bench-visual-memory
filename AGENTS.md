@@ -97,6 +97,9 @@ make setup                 # local dev env (no GPU): vmem + PersistBench + lint/
 make lint test             # what CI runs
 make rehearse              # the whole sweep on this machine with the weightless stand-in
 
+bash scripts/first_ablation.sh                      # on a pod: plan the whole sweep, no GPU work
+bash scripts/first_ablation.sh --go --auto-stop     # generate + rank + stop the pod (resumable)
+
 python -m vmem.experiments.run --config configs/smoke.yaml --dry-run        # plan + cost, no GPU
 python -m vmem.experiments.run --config configs/e1_blocks.yaml --yes        # the per-block sweep
 python -m vmem.experiments.run --config configs/e1_blocks.yaml --dry-run --plan-scoring   # + disk
