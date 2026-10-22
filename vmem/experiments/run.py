@@ -253,35 +253,38 @@ def main(argv=None):
     if not args.yes and input("Start? [y/N] ").strip().lower() != "y":
         return 1
 
-    import torch
-
     from vmem.cloud.autostop import stop_when_done
-    from vmem.models.hooks import HookManager
-    from vmem.models.recammaster import (
-        build_token_info,
-        decode_latents,
-        generate,
-        grid_from_cfg,
-        load_pipeline,
-        save_video,
-    )
 
-    session_id = f"{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}_{runlog.pod_id()}"
-    gpu = gpu_name()
-    repo_commit = git_commit(REPO_ROOT)
-    rcm_commit = git_commit(Path(paths["recammaster_repo"]))
-    stage_root = Path(paths["stage_root"])
-
-    print("Loading model ...")
-    pipe, model_info = load_pipeline(cfg)
-    print(f"Loaded in {model_info['load_minutes']} min: {model_info}")
-    session = {"session_id": session_id, "config": args.config, "overrides": args.set, "gpu_type": gpu,
-               "pod_id": runlog.pod_id(), "person": runlog.person(), "git_commit": repo_commit,
-               "recammaster_commit": rcm_commit, "model": model_info, "started_at": runlog.now_iso(),
-               "torch": torch.__version__, "runs": []}
-
+    # Everything from here on runs on the GPU machine and can fail there - the imports, loading the
+    # weights, any clip - so all of it is inside the block that stops the machine afterwards.
     queue = stop_when_done(f"queue of {len(todo)} clip(s)", paths, enabled=args.auto_stop)
     with queue as queue_state:
+        import torch
+
+        from vmem.models.hooks import HookManager
+        from vmem.models.recammaster import (
+            build_token_info,
+            decode_latents,
+            generate,
+            grid_from_cfg,
+            load_pipeline,
+            save_video,
+        )
+
+        session_id = f"{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}_{runlog.pod_id()}"
+        gpu = gpu_name()
+        repo_commit = git_commit(REPO_ROOT)
+        rcm_commit = git_commit(Path(paths["recammaster_repo"]))
+        stage_root = Path(paths["stage_root"])
+
+        print("Loading model ...")
+        pipe, model_info = load_pipeline(cfg)
+        print(f"Loaded in {model_info['load_minutes']} min: {model_info}")
+        session = {"session_id": session_id, "config": args.config, "overrides": args.set, "gpu_type": gpu,
+                   "pod_id": runlog.pod_id(), "person": runlog.person(), "git_commit": repo_commit,
+                   "recammaster_commit": rcm_commit, "model": model_info, "started_at": runlog.now_iso(),
+                   "torch": torch.__version__, "runs": []}
+
         fails_in_row = 0
         for n, job in enumerate(todo, 1):
             print(f"\n[{n}/{len(todo)}] {job.run_id}")

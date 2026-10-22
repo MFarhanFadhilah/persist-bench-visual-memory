@@ -45,6 +45,7 @@ Rules for humans and coding agents: `AGENTS.md`.
    - `GITHUB_TOKEN={{ RUNPOD_SECRET_github_token }}` — a fine-grained token, *Contents: read & write* on this repo only
    - `VMEM_PERSON=<your name>`
    - `VMEM_GIT_EMAIL=<id>+<username>@users.noreply.github.com` — your own GitHub email (Settings → Emails); commits are shown under whoever owns it
+   - `VMEM_STOP_COMMAND=runpodctl stop pod $RUNPOD_POD_ID` — lets `--auto-stop` and the idle watchdog stop the pod; without it nothing can
 2. **Install the bootstrap on the volume** (from any pod, once):
    ```bash
    git clone https://x-access-token:$GITHUB_TOKEN@github.com/$VMEM_REPO.git /root/vmem
@@ -62,9 +63,11 @@ bash scripts/first_ablation.sh --go --auto-stop    # generate, rank the blocks, 
 ```
 
 That is the whole ablation sweep. It is **resumable** — re-run the same command and finished clips
-are skipped — so a stopped pod costs at most the clip in progress. `--auto-stop` needs
-`VMEM_STOP_COMMAND=runpodctl stop pod $RUNPOD_POD_ID` in the pod's environment; without it the pod
-is left running and says so rather than guessing which pod to stop.
+are skipped — so a stopped pod costs at most the clip in progress. `--auto-stop` starts the idle
+watchdog and stops the pod 10 minutes (`VMEM_IDLE_MINUTES`) after the script ends, whether it
+finished, failed or was killed with its terminal; ranking and the volume copy of the ranking come
+first. It needs `VMEM_STOP_COMMAND` in the pod's environment and refuses to start without it, rather
+than guessing which pod to stop. To keep a finished pod up, `touch /root/stage/watchdog.pause`.
 
 One config at a time, if you prefer:
 

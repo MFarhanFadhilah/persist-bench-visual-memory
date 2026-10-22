@@ -15,12 +15,15 @@ sys.path.insert(0, str(ROOT))
 from vmem.cloud.autostop import (  # noqa: E402
     STOP_COMMAND_VAR,
     busy_dir,
+    check,
+    hold,
     queue_running,
     stop_command,
     stop_machine,
     stop_when_done,
     unsaved_results,
 )
+from vmem.cloud.autostop import main as autostop_main  # noqa: E402
 from vmem.cloud.watchdog import IdleTimer, gpu_utilization, run_watchdog  # noqa: E402
 
 
@@ -87,6 +90,31 @@ def test_an_unconfigured_machine_says_so(tmp_path, capsys):
     assert STOP_COMMAND_VAR in capsys.readouterr().out
 
 
+# ----------------------------------------------------------------- checking before a long queue
+def test_check_passes_when_the_command_resolves_to_an_installed_program():
+    env = {STOP_COMMAND_VAR: "true $RUNPOD_POD_ID", "RUNPOD_POD_ID": "abc123", "PATH": os.environ["PATH"]}
+    assert check(env) is None
+
+
+def test_check_names_the_missing_variable():
+    assert STOP_COMMAND_VAR in check({"PATH": os.environ["PATH"]})
+
+
+def test_check_refuses_a_command_that_names_an_unset_variable():
+    assert "RUNPOD_POD_ID" in check({STOP_COMMAND_VAR: "runpodctl stop pod $RUNPOD_POD_ID"})
+
+
+def test_check_refuses_a_program_that_is_not_installed(tmp_path):
+    env = {STOP_COMMAND_VAR: "runpodctl stop pod abc123", "PATH": str(tmp_path)}   # nothing on PATH
+    assert "not on PATH" in check(env)
+
+
+def test_the_check_command_exits_1_on_an_unconfigured_machine(monkeypatch, capsys):
+    monkeypatch.delenv(STOP_COMMAND_VAR, raising=False)
+    assert autostop_main(["check"]) == 1
+    assert "cannot stop itself" in capsys.readouterr().out
+
+
 # ----------------------------------------------------------------- never lose a scored run
 def test_an_aggregated_run_only_on_the_pod_disk_blocks_the_stop(tmp_path, capsys):
     p = paths(tmp_path)
@@ -143,6 +171,20 @@ def test_a_dead_process_marker_is_cleaned_up(tmp_path):
     assert not stale.exists()
 
 
+def test_a_held_script_keeps_the_machine_busy_while_it_lives(tmp_path):
+    p = paths(tmp_path)
+    marker = hold(p, os.getpid(), "first_ablation.sh")
+    assert marker.read_text() == "first_ablation.sh"
+    assert queue_running(p) is True
+
+
+def test_a_held_script_that_died_no_longer_keeps_the_machine_up(tmp_path):
+    """A script killed with its terminal leaves its marker behind; the watchdog must still stop."""
+    p = paths(tmp_path)
+    hold(p, 999999, "first_ablation.sh")      # a pid that does not exist
+    assert queue_running(p) is False
+
+
 def test_the_queue_stops_the_machine_when_it_finishes(tmp_path, monkeypatch):
     stopped = []
     monkeypatch.setattr("vmem.cloud.autostop.stop_machine",
@@ -176,6 +218,26 @@ def test_disabled_means_the_marker_is_kept_but_nothing_stops(tmp_path, monkeypat
     with stop_when_done("queue", paths(tmp_path), enabled=False):
         pass
     assert stopped == []
+
+
+def test_a_model_that_fails_to_load_still_stops_the_machine(tmp_path, monkeypatch):
+    """The weights load inside the queue's stop block, so a pod whose model never loads does not idle."""
+    pytest.importorskip("torch")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import make_synthetic_case
+
+    from vmem.experiments import run
+
+    make_synthetic_case.main(["--out", str(tmp_path)])
+    stopped = []
+    monkeypatch.setattr("vmem.cloud.autostop.stop_machine",
+                        lambda reason, **kw: stopped.append(reason) or True)
+    with pytest.raises(AttributeError):
+        run.main(["--config", str(ROOT / "configs" / "rehearse.yaml"), "--yes", "--auto-stop", "--limit", "1",
+                  "--set", f"paths.persist_root={tmp_path}", f"paths.data_root={tmp_path / 'data'}",
+                  f"paths.stage_root={tmp_path / 'stage'}", f"paths.metrics_root={tmp_path / 'persistbench'}",
+                  "model.loader=vmem.models.tiny_recammaster:no_such_loader"])
+    assert stopped == ["queue of 1 clip(s) failed"]
 
 
 # ----------------------------------------------------------------- the idle timer

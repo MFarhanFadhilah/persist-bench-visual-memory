@@ -14,14 +14,23 @@ copies each one to the volume as soon as it is written.
 
 A queue marks itself busy while it runs (:func:`stop_when_done` writes ``<stage>/vmem-busy/<pid>``)
 so the idle watchdog (:mod:`vmem.cloud.watchdog`) never stops a machine in the middle of a queue's
-CPU-only phases: loading the model, writing videos, waiting for a hosted judge.
+CPU-only phases: loading the model, writing videos, waiting for a hosted judge. A shell script that
+drives several steps holds the same kind of marker for its own pid (:func:`hold`), and the watchdog
+then stops the machine once the script is gone, however it went.
+
+From a shell (``scripts/first_ablation.sh`` does both):
+
+    python -m vmem.cloud.autostop check                   # exit 1 unless this machine can stop itself
+    python -m vmem.cloud.autostop hold --config C --pid $$ --label "my script"
 """
 from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import string
 import subprocess
+import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
@@ -107,9 +116,38 @@ def stop_machine(
     return True
 
 
+def check(env: Mapping[str, str]) -> str | None:
+    """Why this machine could not stop itself, or None when it can.
+
+    Run before a long queue, so a missing variable or a missing ``runpodctl`` refuses at the start
+    instead of being discovered, as an idle GPU, at the end.
+    """
+    try:
+        argv = stop_command(env)
+    except ValueError as exc:
+        return str(exc)
+    if argv is None:
+        return (f"no {STOP_COMMAND_VAR} set. Set it in the pod's Environment Variables, e.g. "
+                f"{STOP_COMMAND_VAR}=runpodctl stop pod $RUNPOD_POD_ID")
+    if shutil.which(argv[0], path=env.get("PATH")) is None:
+        return f"{STOP_COMMAND_VAR} runs {argv[0]!r}, which is not on PATH"
+    return None
+
+
 # ----------------------------------------------------------------- busy markers
 def busy_dir(paths: Mapping[str, str]) -> Path:
     return Path(paths["stage_root"]) / BUSY_DIR
+
+
+def hold(paths: Mapping[str, str], pid: int, label: str) -> Path:
+    """Mark the machine busy for as long as process ``pid`` is alive.
+
+    Nothing has to remove the marker: :func:`queue_running` drops it once the process is gone.
+    """
+    marker = busy_dir(paths) / str(pid)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(label)
+    return marker
 
 
 def _alive(pid: int) -> bool:
@@ -143,9 +181,7 @@ def stop_when_done(label: str, paths: Mapping[str, str], *, enabled: bool) -> It
     Yields a dict whose ``status`` the caller may set (e.g. "2 of 5 failed"); an exception sets it to
     "failed". Ctrl-C does not stop the machine: someone is at the keyboard.
     """
-    marker = busy_dir(paths) / str(os.getpid())
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(label)
+    marker = hold(paths, os.getpid(), label)
     state = {"status": "finished"}
     try:
         yield state
@@ -159,3 +195,33 @@ def stop_when_done(label: str, paths: Mapping[str, str], *, enabled: bool) -> It
         marker.unlink(missing_ok=True)
         if enabled and state["status"]:
             stop_machine(f"{label} {state['status']}", paths=paths)
+
+
+def main(argv=None) -> int:
+    import argparse
+
+    from vmem.config import load_config
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="command", required=True)
+    sub.add_parser("check", help="exit 1 unless VMEM_STOP_COMMAND can stop this machine")
+    hold_ap = sub.add_parser("hold", help="mark the machine busy while process --pid is alive")
+    hold_ap.add_argument("--config", default="configs/base.yaml")
+    hold_ap.add_argument("--pid", type=int, required=True)
+    hold_ap.add_argument("--label", default="script")
+    args = ap.parse_args(argv)
+
+    if args.command == "check":
+        problem = check(os.environ)
+        if problem:
+            print(f"auto-stop: this machine cannot stop itself: {problem}")
+            return 1
+        print(f"auto-stop: will run {shlex.join(stop_command(os.environ))}")
+        return 0
+    marker = hold(load_config(args.config)["paths"], args.pid, args.label)
+    print(f"auto-stop: busy while pid {args.pid} runs ({marker})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
