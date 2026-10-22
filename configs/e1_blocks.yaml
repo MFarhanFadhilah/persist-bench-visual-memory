@@ -20,9 +20,29 @@ experiment: E1b
 
 cases:
   table: data/cases/dev.csv
-  uids:   # TODO: confirm with Hans that these two are the right pair from data/cases/dev.csv
-    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000        # static positive
-    - Science_Technology_ZliGc5gke4A_0000002_obj_0000   # static positive
+  # The two best-conditioned static positives in Dev. There are only four, and the measurement is
+  # how far an ablation *drops* these, so the pair is chosen for room to fall: a case already near
+  # the floor on continuity would mostly measure noise. Scores are Guangzhao's tier-B numbers for
+  # his own ReCamMaster run (data/cases/selection_manifest.csv) - an independent measurement, so
+  # selecting on them does not touch what we compare. Variables from matching_variables.csv.
+  #
+  #   rank  uid                           perm  cont  app   after exit  turn away  re-enters
+  #   7     People_Blogs_r9Cw76zHxLY...   1.00  0.80  0.91  18          93 deg     no   <- best of the four
+  #   1     People_Blogs_4AEMa_Zt4_4...   1.00  0.69  0.85  17          63 deg     no
+  #   3     Science_Technology_ZliGc...   1.00  0.49  0.76  19          98 deg     no
+  #   5     Travel_Events_2CSiJw4a0-Y...  1.00  0.09  0.84  28          65 deg     YES  <- excluded twice over
+  #
+  # Rank 5 is excluded on two counts: continuity 0.09 leaves nothing to lose, and the object
+  # *re-enters* the input view (official runs: I 41-41, A 42-45, I 46-80), which is a confound for a
+  # memory test. Ranks 1 and 7 come from different source videos (the one-case-per-video rule; two
+  # crops of one video share scene, rig and lighting, so they are not two samples), have nearly the
+  # same window out of view (17 and 18 frames) and bracket the static median turn-away angle.
+  #
+  # Not verified: the plan also wants the two to pan in *opposite* directions, and no table here
+  # records turn direction - only the magnitude in turn_away_max_deg. TODO: confirm with Hans.
+  uids:
+    - People_Blogs_r9Cw76zHxLY_0000140_obj_0001        # static positive, dev_pos rank 7
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000        # static positive, dev_pos rank 1
 
 conditions:
   - name: baseline            # the unablated run every condition is read against
@@ -43,8 +63,9 @@ hooks:
 
 compute:
   # 31 conditions x 2 cases at 50 steps is 12.7 h = $11.31, which is more than half the project's
-  # $20 hard cap and twice this week's. So this cap REFUSES on purpose: the sweep needs a budget
-  # decision, not a default. Two ways through, both in docs/ablation_plan.md section 6:
-  #   --set sampling.steps=20        5.4 h = $4.80, once the 50-vs-20-step baseline check passes
-  #   --set compute.max_usd=12       the full protocol, with the team's agreement and a budget line
-  max_usd: 5.00
+  # $20 hard cap and twice this week's. The cap was 5.00 so that the sweep refused until someone
+  # decided between the two ways through in docs/ablation_plan.md section 6:
+  #   sampling.steps=20        5.4 h = $4.80, once the 50-vs-20-step baseline check passes
+  #   compute.max_usd=12       the full protocol, with the team's agreement and a budget line
+  # Decided 2026-10-22: the full protocol (prereg/E1.md, amendment of that date).
+  max_usd: 12.00
