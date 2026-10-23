@@ -14,14 +14,15 @@ Per case, under <out>/<subset>/<uid>/ (all media stay on the volume, never in gi
     source.mp4           input view, 81 frames, 30 fps, H.264 CRF 0 (no extra quality loss)
     reference.mp4        reference view, same frames (for viewing and human labelling)
     target_c2w.npy       reference camera poses, (81, 4, 4), OpenCV camera-to-world
-    input_c2w.npy        input camera poses, (81, 4, 4) (if the camera reference changes)
+    input_c2w.npy        input camera poses, (81, 4, 4): the case table's camera_reference
     source_mask.npz      input-view object masks, (81, 768, 1024) bool, key "masks"
     reference_mask.npz   reference-view object masks, same shape
     visibility_dict.npy  the official labels, copied as is (source-frame numbering; for scoring)
     case.json            source frame indices, frame counts, visibility runs, intrinsics
 
 Then, in data/cases/:
-    dev.csv, test_candidates.csv   media columns filled (paths relative to paths.data_root)
+    dev.csv, test_candidates.csv   media columns filled (paths relative to paths.data_root),
+                                   including camera_reference = input_c2w.npy
     matching_variables.csv         one row per prepared case (vmem.data.matching.case_features);
                                    hidden_frames follows the official labels, out_of_view_frames the masks
     e3_pairs.csv                   6 matched pairs with residual differences
@@ -52,7 +53,10 @@ from vmem.data.matching import case_features, match_pairs, model_indices
 CASES = Path("data/cases")
 TABLES = ("dev.csv", "test_candidates.csv")
 MEDIA = {"source_video": "source.mp4", "camera": "target_c2w.npy",
-         "source_mask": "source_mask.npz", "reference_mask": "reference_mask.npz"}
+         "source_mask": "source_mask.npz", "reference_mask": "reference_mask.npz",
+         # target poses relative to the input camera's first pose (training convention, H1;
+         # vmem/data/cameras.py). Blank this column to use the target's own first pose instead.
+         "camera_reference": "input_c2w.npy"}
 
 
 def write_video(path: Path, frames: np.ndarray, fps: float) -> None:
