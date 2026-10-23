@@ -27,7 +27,8 @@ Then, in data/cases/:
                                    hidden_frames follows the official labels, out_of_view_frames the masks
     e3_pairs.csv                   6 matched pairs with residual differences
     experiment_uids.yaml           gains `e3` (6 positives + 6 matched negatives)
-`prompt` stays blank: which captions to use is still open (Jiwon / Guangzhao).
+`prompt` comes from the reviewed captions in data/cases/captions.csv (vmem.data.captions); it stays
+blank for a case whose caption is not reviewed yet.
 
 Camera note for whoever runs the model: target_c2w.npy is the raw reference trajectory.
 inputs.load_camera treats an (81,4,4) array as already in ReCamMaster's convention and
@@ -46,6 +47,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from vmem.data import captions as caps
 from vmem.data import visibility as official_vis
 from vmem.data.archive import ArchiveCase, missing_files
 from vmem.data.matching import case_features, match_pairs, model_indices
@@ -81,7 +83,8 @@ def official_for(vis_root: Path | None, subset: str, uid: str):
     return official_vis.view0(p), p
 
 
-def prepare_case(case: ArchiveCase, out: Path, overwrite: bool = False, vis_root: Path | None = None) -> dict:
+def prepare_case(case: ArchiveCase, out: Path, overwrite: bool = False, vis_root: Path | None = None,
+                 caption: dict | None = None) -> dict:
     """Write one case's model inputs (videos skipped if present) and case.json; returns its features."""
     d = out / case.subset / case.uid
     m_in, m_ref = case.masks("input"), case.masks("reference")
@@ -107,7 +110,8 @@ def prepare_case(case: ArchiveCase, out: Path, overwrite: bool = False, vis_root
         shutil.copyfile(off_path, d / "visibility_dict.npy")
     # case.json is cheap and always rewritten, so a change to the features never leaves it stale
     info = {"subset": case.subset, "uid": case.uid, "source_frames": n,
-            "model_frame_indices": idx.tolist(), "intrinsic": c_ref["cam_intrinsic"].tolist(), **feats}
+            "model_frame_indices": idx.tolist(), "intrinsic": c_ref["cam_intrinsic"].tolist(), **feats,
+            "caption": caption}  # vmem.data.captions; None until the case's caption is reviewed
     (d / "case.json").write_text(json.dumps(info, indent=1, default=float))
     return feats
 
@@ -137,13 +141,14 @@ def main(argv=None):
             print(f"  missing {s}/{u}: {files}")
         raise SystemExit("fix coverage first (redraw the missing cases with vmem.data.splits)")
 
+    captions = caps.read_captions(CASES / "captions.csv")
     rows = []
     for i, (s, u) in enumerate(zip(wanted.subset, wanted.uid), 1):
         case = ArchiveCase.open(a.archive, s, u)
         feats = (case_features(case.masks("input"), case.camera("input")["cam_poses"],
                                case.camera("reference")["cam_poses"],
                                official=official_for(a.visibility, s, u)[0]) if a.check
-                 else prepare_case(case, a.out, a.overwrite, a.visibility))
+                 else prepare_case(case, a.out, a.overwrite, a.visibility, caps.caption_record(captions, s, u)))
         rows.append({"subset": s, "uid": u, **feats})
         print(f"[{i}/{len(wanted)}] {s}/{u}: hidden {feats['hidden_frames']} ({feats['visibility_source']}), "
               f"out of view {feats['out_of_view_frames']}, turn {feats['turn_away_max_deg']} deg")
@@ -172,7 +177,12 @@ def main(argv=None):
         for col, fname in MEDIA.items():
             t[col] = [f"{s}/{u}/{fname}" for s, u in zip(t.subset, t.uid)]
         t["hidden_frames"] = [hidden[(s, u)] for s, u in zip(t.subset, t.uid)]
+        # prompt = the reviewed caption (data/cases/captions.csv); blank until reviewed, and
+        # vmem.experiments.run refuses a case with a blank prompt
+        t["prompt"] = [(caps.caption_record(captions, s, u) or {}).get("final", "") for s, u in zip(t.subset, t.uid)]
         t.to_csv(CASES / name, index=False)
+    n_prompt = sum(int((t.prompt != "").sum()) for t in tables.values())
+    print(f"prompts filled for {n_prompt} of {sum(len(t) for t in tables.values())} cases (data/cases/captions.csv)")
     print(f"media in {a.out}; copy it to paths.data_root (/workspace/data/persistbench) on the volume")
     return 0
 
