@@ -23,7 +23,9 @@ __pycache__/
 .DS_Store
 
 # Secrets
-.env*
+.env
+.env.*
+!.env.example
 .git-credentials
 
 # Guangzhao's per-case CSV: his data, not ours to publish; tables are rebuilt from it

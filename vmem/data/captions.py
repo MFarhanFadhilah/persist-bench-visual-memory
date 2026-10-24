@@ -47,6 +47,7 @@ CASES = Path("data/cases")
 SETTINGS = CASES / "caption_settings.yaml"
 CAPTIONS = CASES / "captions.csv"
 SHEET = CASES / "captions_recheck.csv"
+SYNONYMS = CASES / "object_synonyms.yaml"
 TABLES = ("dev.csv", "test_candidates.csv")
 COLUMNS = ["subset", "uid", "tool", "model", "model_version", "temperature", "instruction_file",
            "instruction_sha256", "generated_at", "caption_raw", "caption_final", "edited", "edit_reason",
@@ -204,13 +205,26 @@ def generate(media: Path, captioner: Captioner, settings: Settings, *, force: bo
 
 
 # ------------------------------------------------------------------ stage 2: recheck sheet
-def mentions(text: str, object_name: str) -> bool:
-    """Whether ``text`` names the object: whole-word match on the name or its simple plural."""
+def load_synonyms(path: Path = SYNONYMS) -> dict[str, list[str]]:
+    """object_name -> words that count as mentioning it (data/cases/object_synonyms.yaml)."""
+    if not Path(path).is_file():
+        return {}
+    d = yaml.safe_load(Path(path).read_text()) or {}
+    return {str(k).strip().lower(): [str(w).strip().lower() for w in v] for k, v in d.items()}
+
+
+def mentions(text: str, object_name: str, synonyms: dict[str, list[str]] | None = None) -> bool:
+    """Whether ``text`` names the object: whole-word match on any of its words in
+    object_synonyms.yaml, or, for a name not listed there, on the name or its simple plural."""
     name = (object_name or "").strip().lower()
     if not name:
         return False
-    forms = {name, name + "s", name + "es"} | ({name[:-1] + "ies"} if name.endswith("y") else set())
-    return any(re.search(rf"\b{re.escape(f)}\b", text.lower()) for f in forms)
+    synonyms = load_synonyms() if synonyms is None else synonyms
+    forms = set(synonyms.get(name, ())) or (
+        {name, name + "s", name + "es"} | ({name[:-1] + "ies"} if name.endswith("y") else set()))
+    # a space in a listed phrase also matches a hyphen ("street light" ~ "street-light")
+    pats = [r"[\s-]+".join(map(re.escape, f.split())) for f in forms]
+    return any(re.search(rf"\b{p}\b", text.lower()) for p in pats)
 
 
 def object_names(metadata: Path) -> pd.Series:
@@ -233,7 +247,8 @@ def make_sheet(names: pd.Series, reviewers: list[str], captions: Path = CAPTIONS
         raise SystemExit("no captions yet: run `generate` first")
     sheet = c[["subset", "uid", "caption_raw"]].copy()
     sheet.insert(2, "object_name", [names.get((s, u), "") for s, u in zip(c.subset, c.uid)])
-    sheet["object_mentioned_auto"] = ["y" if mentions(t, n) else "n"
+    syn = load_synonyms()
+    sheet["object_mentioned_auto"] = ["y" if mentions(t, n, syn) else "n"
                                       for t, n in zip(sheet.caption_raw, sheet.object_name)]
     sheet["object_mentioned"] = ""          # y / n, confirmed by a reviewer
     for r in reviewers:
@@ -252,6 +267,7 @@ def apply_sheet(sheet: Path = SHEET, captions: Path = CAPTIONS) -> pd.DataFrame:
     c = read_captions(captions)
     reviewers = [col[: -len("_factual_error")] for col in s.columns if col.endswith("_factual_error")]
     problems = []
+    syn = load_synonyms()
     for i, r in c.iterrows():
         k = (r.subset, r.uid)
         if k not in s.index:
@@ -270,7 +286,7 @@ def apply_sheet(sheet: Path = SHEET, captions: Path = CAPTIONS) -> pd.DataFrame:
         edited = bool(fix) and fix != r.caption_raw
         if edited and not row.edit_reason.strip():
             problems.append(f"{k}: edited without an edit_reason")
-        if edited and mentions(fix, row.object_name) != mentions(r.caption_raw, row.object_name):
+        if edited and mentions(fix, row.object_name, syn) != mentions(r.caption_raw, row.object_name, syn):
             problems.append(f"{k}: the edit changes whether '{row.object_name}' is mentioned; not allowed")
         if edited and "y" not in votes.values():
             problems.append(f"{k}: edited although no reviewer marked a factual error")

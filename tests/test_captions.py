@@ -165,11 +165,30 @@ def test_mentions():
     assert caps.mentions("three puppies", "puppy")
 
 
-def _filled_sheet(work, edit=None):
+def test_mentions_uses_the_synonym_file():
+    syn = caps.load_synonyms()
+    assert {"person", "man", "women", "pedestrians", "children"} <= set(syn["person"])
+    assert caps.mentions("A woman walks her dog.", "person") and caps.mentions("Pedestrians cross.", "person")
+    assert not caps.mentions("A dog walks alone.", "person")
+    assert caps.mentions("Snow-draped pine trees fill the ridge.", "snow-covered pine tree")
+    assert caps.mentions("Black metal streetlights line it.", "street light")
+    assert caps.mentions("A street-light flickers.", "street light")         # a space matches a hyphen
+    assert caps.mentions("A man walks.", "Person")                            # names are case-insensitive
+    assert caps.mentions("three puppies", "puppy", syn)                       # not listed: old rule
+    custom = {"car": ["automobile"]}
+    assert caps.mentions("an automobile", "car", custom) and not caps.mentions("a car", "car", custom)
+
+
+def test_every_object_in_the_sheet_has_synonyms():
+    names = set(pd.read_csv(ROOT / "data/cases/captions_recheck.csv", keep_default_na=False).object_name)
+    assert names <= set(caps.load_synonyms(ROOT / "data/cases/object_synonyms.yaml"))
+
+
+def _filled_sheet(work, edit=None, object_name="car"):
     _, media = work
     caps.generate(media, FakeCaptioner(), caps.load_settings())
     c = caps.read_captions()
-    names = pd.Series(["car"] * len(c), index=pd.MultiIndex.from_frame(c[["subset", "uid"]]))
+    names = pd.Series([object_name] * len(c), index=pd.MultiIndex.from_frame(c[["subset", "uid"]]))
     sheet = caps.make_sheet(names, ["farhan", "jiwon", "shifeng"])
     assert set(sheet.object_mentioned_auto) == {"y"}
     sheet["object_mentioned"] = "y"
@@ -206,12 +225,30 @@ def test_apply_refuses_bad_edits(work, bad):
             return
         s.loc[0, "farhan_factual_error"] = "n" if bad == "no_error_marked" else "y"
         txt = s.loc[0, "caption_raw"]
-        s.loc[0, "fix_text"] = txt.replace("a red car", "a parked vehicle") if bad == "removes_object" \
+        # "vehicle" counts as mentioning a car (object_synonyms.yaml), so remove the car outright
+        s.loc[0, "fix_text"] = txt.replace(" past a red car", "") if bad == "removes_object" \
             else txt.replace("sunny", "cloudy")
         s.loc[0, "edit_reason"] = "" if bad == "no_reason" else "fix"
     _filled_sheet(work, edit)
     with pytest.raises(SystemExit):
         caps.apply_sheet()
+
+
+@pytest.mark.parametrize("old, new, refused", [
+    ("A man walks", "Leaves blow", True),          # removing "a man" from a person case
+    ("A man walks", "Pedestrians walk", False),    # a synonym swap keeps the mention: allowed
+])
+def test_apply_guards_person_mentions_by_synonym(work, old, new, refused):
+    def edit(s):
+        s.loc[0, "farhan_factual_error"] = "y"
+        s.loc[0, "fix_text"] = s.loc[0, "caption_raw"].replace(old, new)
+        s.loc[0, "edit_reason"] = "fix"
+    _filled_sheet(work, edit, object_name="person")                 # asserts "a man" counts as mentioned
+    if refused:
+        with pytest.raises(SystemExit, match="changes whether 'person' is mentioned"):
+            caps.apply_sheet()
+    else:
+        assert caps.apply_sheet().edited.eq("yes").sum() == 1
 
 
 def test_api_key_from_env_file_never_required_in_code(tmp_path, monkeypatch):
