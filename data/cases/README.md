@@ -34,3 +34,16 @@ It also writes `matching_variables.csv` and `e3_pairs.csv`, and adds the `e3` li
 - `out_of_view_frames` (in `matching_variables.csv`) is the mask-based window: when the model can no longer see the object. It starts 0–38 frames earlier across the 34 Dev and Test cases (median 8), because the official labels call the end of the camera's turn "transition" even after the object has left the frame.
 - `prompt` stays blank until the caption question is settled.
 - Archive coverage, checked 17 Oct: all 34 Dev and Test cases are present. 8 scored cases are missing, and 8 cases in the archive have no scores; none of them are ours.
+
+## Scoring dataset (H8)
+
+- **What it is:** PersistBench's evaluator reads reference frames, masks and visibility from its own dataset, in its own layout. `python -m vmem.data.scoring_dataset` builds that dataset for our 34 Dev and Test cases at `paths.dataset_root`.
+- **Contents:**
+  - the release's `data.db`, filtered to our rows;
+  - `<subset>/<uid>/{view_0,center}/{frames,masks}` as PNG at each case's own frame count;
+  - `camera_params.npy` and `visibility_dict.npy`.
+- **Where each case comes from:**
+  - **6 E0 cases:** copied from Guangzhao's second archive (original PNGs).
+  - **The other 28:** converted from the first archive. `input` is `view_0` and `reference` is `center`, checked 19 Oct.
+- **One caveat:** the converted cases' frames are decoded from mp4, so slightly compressed. That can shift appearance scores a little and doesn't affect permanence. `sources.csv` in the output says which cases are which.
+- **Check:** the build ends with a check through PersistBench's own loader.
