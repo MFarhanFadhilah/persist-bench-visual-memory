@@ -21,7 +21,7 @@ change a result is fixed and recorded:
   ``vmem.experiments.run`` refuses the case.
 
     python -m vmem.data.captions generate --media ~/pb_prepared      # API; needs GEMINI_API_KEY
-    python -m vmem.data.captions sheet --metadata ~/pb_hf_meta --reviewers farhan jiwon shifeng
+    python -m vmem.data.captions sheet --metadata ~/pb_hf_meta --reviewers hans jiwon shifeng
     python -m vmem.data.captions apply                                # after the sheet is filled in
 
 The API key comes from the environment (``GEMINI_API_KEY``), or from a ``.env`` file in the repo

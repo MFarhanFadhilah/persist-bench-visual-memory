@@ -189,10 +189,10 @@ def _filled_sheet(work, edit=None, object_name="car"):
     caps.generate(media, FakeCaptioner(), caps.load_settings())
     c = caps.read_captions()
     names = pd.Series([object_name] * len(c), index=pd.MultiIndex.from_frame(c[["subset", "uid"]]))
-    sheet = caps.make_sheet(names, ["farhan", "jiwon", "shifeng"])
+    sheet = caps.make_sheet(names, ["hans", "jiwon", "shifeng"])
     assert set(sheet.object_mentioned_auto) == {"y"}
     sheet["object_mentioned"] = "y"
-    for r in ("farhan", "jiwon", "shifeng"):
+    for r in ("hans", "jiwon", "shifeng"):
         sheet[f"{r}_factual_error"] = "n"
     if edit:
         edit(sheet)
@@ -208,7 +208,7 @@ def test_apply_without_edits_finalises_raw_text(work):
 
 def test_apply_accepts_a_factual_fix(work):
     def fix(s):
-        s.loc[0, "farhan_factual_error"] = "y"
+        s.loc[0, "hans_factual_error"] = "y"
         s.loc[0, "fix_text"] = s.loc[0, "caption_raw"].replace("sunny", "cloudy")
         s.loc[0, "edit_reason"] = "the sky is overcast"
     _filled_sheet(work, fix)
@@ -223,7 +223,7 @@ def test_apply_refuses_bad_edits(work, bad):
         if bad == "missing_vote":
             s.loc[0, "jiwon_factual_error"] = ""
             return
-        s.loc[0, "farhan_factual_error"] = "n" if bad == "no_error_marked" else "y"
+        s.loc[0, "hans_factual_error"] = "n" if bad == "no_error_marked" else "y"
         txt = s.loc[0, "caption_raw"]
         # "vehicle" counts as mentioning a car (object_synonyms.yaml), so remove the car outright
         s.loc[0, "fix_text"] = txt.replace(" past a red car", "") if bad == "removes_object" \
@@ -240,7 +240,7 @@ def test_apply_refuses_bad_edits(work, bad):
 ])
 def test_apply_guards_person_mentions_by_synonym(work, old, new, refused):
     def edit(s):
-        s.loc[0, "farhan_factual_error"] = "y"
+        s.loc[0, "hans_factual_error"] = "y"
         s.loc[0, "fix_text"] = s.loc[0, "caption_raw"].replace(old, new)
         s.loc[0, "edit_reason"] = "fix"
     _filled_sheet(work, edit, object_name="person")                 # asserts "a man" counts as mentioned
