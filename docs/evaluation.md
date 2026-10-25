@@ -117,8 +117,13 @@ never "significant".
 The stage/evaluate/aggregate argv is unit-tested, and the replay model and the results readers are
 tested on synthetic files. The stack itself has **not** been executed. It needs:
 
-- a reconstructed PersistBench dataset at `paths.dataset_root`, restricted to our cases with
-  `paths.cases_db` (`data/cases/rebuild_list.csv` is the list of 74 to rebuild);
+- a reconstructed PersistBench dataset at `paths.dataset_root`. `python -m vmem.data.scoring_dataset`
+  builds it on a laptop for our 34 Dev and Test cases, with its own `data.db` holding only those rows,
+  so `paths.cases_db` can stay null. Upload it to the volume and register it on the pod once per
+  session (`persistbench dataset register <dataset_root>`, in the eval env).
+  **TODO: verify** that PersistBench can read `data.db` from the volume, which has no POSIX locks. If
+  it can't, copy `data.db` to the pod disk and set `paths.cases_db` to that copy; the frames can stay
+  on the volume;
 - the SAM2 and DINOv3 checkpoints at `paths.sam2_checkpoint` / `paths.dinov3_checkpoint` and the
   `extern/dinov3` submodule — `vmem.metrics.pipeline` refuses the evaluate stage and names whichever
   is missing, before a GPU is asked for;

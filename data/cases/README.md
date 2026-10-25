@@ -69,3 +69,16 @@ which). `shortlist` ranks 4 static + 4 dynamic, one per video: Dev cases already
 first (our baseline clip comes free), then other Dev cases, then spare cases, each by how many of
 the other ten models also succeed. Rerunning reproduces the file byte for byte. A case is shown
 only if our own baseline fails it too, and only with a GEN3C clip (`TODO: verify` where one comes from).
+
+## Scoring dataset (H8)
+
+- **What it is:** PersistBench's evaluator reads reference frames, masks and visibility from its own dataset, in its own layout. `python -m vmem.data.scoring_dataset` builds that dataset for our 34 Dev and Test cases at `paths.dataset_root`.
+- **Contents:**
+  - the release's `data.db`, filtered to our rows;
+  - `<subset>/<uid>/{view_0,center}/{frames,masks}` as PNG at each case's own frame count;
+  - `camera_params.npy` and `visibility_dict.npy`.
+- **Where each case comes from:**
+  - **6 E0 cases:** copied from Guangzhao's second archive (original PNGs).
+  - **The other 28:** converted from the first archive. `input` is `view_0` and `reference` is `center`, checked 19 Oct.
+- **One caveat:** the converted cases' frames are decoded from mp4, so slightly compressed. That can shift appearance scores a little and doesn't affect permanence. `sources.csv` in the output says which cases are which.
+- **Check:** the build ends with a check through PersistBench's own loader.
