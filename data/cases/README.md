@@ -34,3 +34,14 @@ It also writes `matching_variables.csv` and `e3_pairs.csv`, and adds the `e3` li
 - `out_of_view_frames` (in `matching_variables.csv`) is the mask-based window: when the model can no longer see the object. It starts 0–38 frames earlier across the 34 Dev and Test cases (median 8), because the official labels call the end of the camera's turn "transition" even after the object has left the frame.
 - `prompt` stays blank until the caption question is settled.
 - Archive coverage, checked 17 Oct: all 34 Dev and Test cases are present. 8 scored cases are missing, and 8 cases in the archive have no scores; none of them are ours.
+
+## Contrast cases (H7)
+
+`python -m vmem.data.contrast --csv data/raw/per_case_scores.csv` writes `contrast_cases.csv`: the
+410 cases where ReCamMaster scores invisible permanence 0.0 and GEN3C 1.0 in Guangzhao's CSV, for
+side-by-side qualitative panels. A case is eligible unless its source video is a Test video, either
+model's visible permanence is < 0.8, or ReCamMaster's 0 is "tracked but rejected" (`why_not` says
+which). `shortlist` ranks 4 static + 4 dynamic, one per video: Dev cases already in a run list
+first (our baseline clip comes free), then other Dev cases, then spare cases, each by how many of
+the other ten models also succeed. Rerunning reproduces the file byte for byte. A case is shown
+only if our own baseline fails it too, and only with a GEN3C clip (`TODO: verify` where one comes from).
