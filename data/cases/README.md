@@ -10,7 +10,7 @@ code and rerun. Guangzhao's CSV lives in `data/raw/` and is not committed.
 | `test_candidates.csv` | 14 untouched cases for E4: 10 negative/partial + 4 positive, 7 static / 7 dynamic. Never used for tuning. |
 | `selection_manifest.csv` | Per selected case: role, rank, source video and the CSV scores. |
 | `experiment_uids.yaml` | uid lists per experiment, in rank order: a budget cut takes a prefix (E1→6, E2→4) and stays balanced. `scripts/fill_configs.py` copies them into `configs/`. |
-| `human_check_40.csv` | **Superseded (22 Oct).** Drawn for labelling 40 of Guangzhao's ReCamMaster outputs (§6.4), but he did not keep them. Agreed with him on 22 Oct: we label our own first 14 clips (E0 + E0-S) instead. Kept only as a record. |
+| `human_check_40.csv` | **Replaced (22 Oct).** Drawn for labelling 40 of Guangzhao's ReCamMaster outputs (§6.4), but he did not keep them (17 Oct); one of the 40 is also missing from his archive. Kept as a record. Agreed with him on 22 Oct: the human check now labels our own 14 E0/E0-S clips (see *Human check (H5)* below). |
 | `request_46.csv` | What we asked Guangzhao for on 16 Oct (6 first-check cases + the 40). |
 | `rebuild_list.csv` | All 74 cases to rebuild from the PersistBench dataset (Dev + Test + human check). |
 | `smoke.csv` | ReCamMaster's own example, for the wrapper check. |
@@ -59,3 +59,30 @@ It also writes `matching_variables.csv` and `e3_pairs.csv`, and adds the `e3` li
 - `out_of_view_frames` (in `matching_variables.csv`) is the mask-based window: when the model can no longer see the object. It starts 0–38 frames earlier across the 34 Dev and Test cases (median 8), because the official labels call the end of the camera's turn "transition" even after the object has left the frame.
 - `prompt` stays blank until the caption question is settled.
 - Archive coverage, checked 17 Oct: all 34 Dev and Test cases are present. 8 scored cases are missing, and 8 cases in the archive have no scores; none of them are ours.
+
+## Human check (H5)
+
+Three of us label the same 14 generated clips, blind: E0 (6 cases, seed 0) and E0-S (4 cases,
+seeds 1 and 2), listed from the configs by the run machinery, so the sheet names exactly the clips
+`vmem.experiments.run` writes. After E0 and E0-S have run:
+
+    python -m vmem.analysis.human_check sheets \
+        --config configs/e0_baseline.yaml configs/e0s_seed_noise.yaml --annotators hans jiwon shifeng
+    # each fills data/human_check/labels_<name>.csv alone: present (y/n), identity (y/n if present)
+    python -m vmem.analysis.human_check score \
+        --metric E0:0:<results dir> --metric E0S:1:<results dir> --metric E0S:2:<results dir>
+
+`score` writes `agreement.csv` (kappa with % agreement: every pair, each of us vs the metric, the
+2-of-3 majority vs the metric; overall and per subset) and `per_clip.csv`. The questions and the
+rules are in the module docstring. n = 14, so the numbers are descriptive.
+
+## Contrast cases (H7)
+
+`python -m vmem.data.contrast --csv data/raw/per_case_scores.csv` writes `contrast_cases.csv`: the
+410 cases where ReCamMaster scores invisible permanence 0.0 and GEN3C 1.0 in Guangzhao's CSV, for
+side-by-side qualitative panels. A case is eligible unless its source video is a Test video, either
+model's visible permanence is < 0.8, or ReCamMaster's 0 is "tracked but rejected" (`why_not` says
+which). `shortlist` ranks 4 static + 4 dynamic, one per video: Dev cases already in a run list
+first (our baseline clip comes free), then other Dev cases, then spare cases, each by how many of
+the other ten models also succeed. Rerunning reproduces the file byte for byte. A case is shown
+only if our own baseline fails it too, and only with a GEN3C clip (`TODO: verify` where one comes from).

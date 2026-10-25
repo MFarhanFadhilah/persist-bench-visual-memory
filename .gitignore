@@ -30,6 +30,7 @@ __pycache__/
 
 # Guangzhao's per-case CSV: his data, not ours to publish; tables are rebuilt from it
 data/raw/
+data/request_guangzhao/per_case_scores.csv
 # Derived subset database for persistbench --db-path
 data/cases/subset.db
 # PersistBench scoring directories: the frames staged on the pod disk, and the results copied back
