@@ -21,6 +21,14 @@ Rules (playbook §10):
 - **Balance:** every block is half static, half dynamic.
 - **Key:** join to Guangzhao's CSV on (subset, uid), because 5 uids appear in both subsets.
 
+## Camera convention (H1)
+
+- `camera` is the target trajectory (`target_c2w.npy`). `camera_reference` is the input trajectory (`input_c2w.npy`), filled by `vmem.data.prepare`.
+- When `camera_reference` is set, ReCamMaster gets target poses relative to the input camera's first pose. That is the convention it was trained with (`train_recammaster.py`), so the embedding carries where the target camera starts relative to the input camera.
+- When it's blank, poses are relative to the target's own first pose, as in the inference script.
+- `python -m vmem.data.cameras --media <prepared media>` reports, per case, how far apart the two first poses are. That gap is the entire difference between the two conventions.
+- `vmem.experiments.run` refuses a case with an empty `prompt` or a missing `camera_reference` file before any GPU time is spent.
+
 ## Case media (from Guangzhao's archive)
 
 `python -m vmem.data.prepare --archive <motion_persistence_v7_sampled_2k> --out <local folder>` converts
