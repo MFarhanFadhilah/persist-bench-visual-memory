@@ -58,3 +58,14 @@ seeds 1 and 2), listed from the configs by the run machinery, so the sheet names
 `score` writes `agreement.csv` (kappa with % agreement: every pair, each of us vs the metric, the
 2-of-3 majority vs the metric; overall and per subset) and `per_clip.csv`. The questions and the
 rules are in the module docstring. n = 14, so the numbers are descriptive.
+
+## Contrast cases (H7)
+
+`python -m vmem.data.contrast --csv data/raw/per_case_scores.csv` writes `contrast_cases.csv`: the
+410 cases where ReCamMaster scores invisible permanence 0.0 and GEN3C 1.0 in Guangzhao's CSV, for
+side-by-side qualitative panels. A case is eligible unless its source video is a Test video, either
+model's visible permanence is < 0.8, or ReCamMaster's 0 is "tracked but rejected" (`why_not` says
+which). `shortlist` ranks 4 static + 4 dynamic, one per video: Dev cases already in a run list
+first (our baseline clip comes free), then other Dev cases, then spare cases, each by how many of
+the other ten models also succeed. Rerunning reproduces the file byte for byte. A case is shown
+only if our own baseline fails it too, and only with a GEN3C clip (`TODO: verify` where one comes from).
