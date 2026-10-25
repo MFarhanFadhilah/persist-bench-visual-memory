@@ -11,6 +11,8 @@ A case table is a CSV committed under ``data/cases/``. One row per case:
     source_mask     optional: object mask in the source video (.npy/.npz/dir of PNGs)
     reference_mask  optional: object mask in the reference (target-view) video
     hidden_frames   optional: video frames where the object is hidden, e.g. "20-60"
+    camera_reference optional: c2w trajectory whose first pose the target poses are relative
+                    to (the input camera, input_c2w.npy); blank = the target's own first pose
     pool            optional: positive | negative | partial (from the CSV)
 
 Media live on the volume (``/workspace/data/persistbench``); only the table
@@ -25,7 +27,7 @@ from pathlib import Path
 import pandas as pd
 
 REQUIRED = ["uid", "subset", "split", "prompt", "source_video", "camera"]
-OPTIONAL = ["source_mask", "reference_mask", "hidden_frames", "pool"]
+OPTIONAL = ["source_mask", "reference_mask", "hidden_frames", "pool", "camera_reference"]
 
 
 @dataclass
@@ -40,6 +42,7 @@ class Case:
     reference_mask: str | None = None
     hidden_frames: str | None = None
     pool: str | None = None
+    camera_reference: str | None = None
     extra: dict = field(default_factory=dict)
 
 
@@ -75,7 +78,7 @@ def load_cases(table: str | Path, data_root: str | Path, uids: list[str] | None 
         kw = {c: row.pop(c) for c in REQUIRED}
         for c in OPTIONAL:
             kw[c] = row.pop(c, None) or None
-        for c in ("source_video", "camera", "source_mask", "reference_mask"):
+        for c in ("source_video", "camera", "source_mask", "reference_mask", "camera_reference"):
             kw[c] = _resolve(kw[c], root)
         cases.append(Case(**kw, extra=row))
     return cases
