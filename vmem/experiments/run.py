@@ -29,6 +29,7 @@ from vmem import runlog
 from vmem.config import config_hash, deep_merge, load_config
 from vmem.data.cases import Case, load_cases
 from vmem.experiments.sweep import disk_shortfalls, projected_output_bytes, sweep_conditions
+from vmem.models import attention_maps
 from vmem.storage import ensure_dir, finalize_dir, write_json, write_json_to_volume
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -93,13 +94,30 @@ def estimate_minutes(job: Job) -> float:
     steps = int(job.cfg["sampling"]["steps"])
     sampling = (float(c["est_minutes_per_clip"]) - vae) * steps / measured_steps
     hooks = job.cfg.get("hooks") or {}
-    if hooks.get("attention_log"):
+    if hooks.get("attention_log") or hooks.get("attention_maps"):
         # Logging happens inside the denoising loop, so it scales the sampling half, not the decode.
+        # One factor for both kinds of logging: neither overhead is measured yet.
         sampling *= float(c.get("attention_log_factor", 9 / 8))
     stop = (hooks.get("tweedie") or {}).get("stop_after")
     if stop is not None:
         sampling *= (int(stop) + 1) / steps   # an early stop does stop_after+1 steps of work
-    return sampling + vae
+    # Attention maps are disk-bound, not compute-bound: written to the pod disk while sampling, then
+    # copied to the volume. Neither rate is measured yet; both are settings to replace after a clip.
+    maps_mb = clip_map_bytes(job.cfg) / 1e6
+    disk = (maps_mb / float(c.get("stage_write_mb_per_s", 500))
+            + maps_mb / float(c.get("volume_copy_mb_per_s", 200))) / 60
+    return sampling + vae + disk
+
+
+def clip_map_bytes(cfg: dict) -> int:
+    """Bytes of attention maps one clip with this (merged) config writes; 0 without them."""
+    maps = (cfg.get("hooks") or {}).get("attention_maps")
+    if not maps:
+        return 0
+    s = cfg["sampling"]
+    return attention_maps.projected_bytes(
+        maps, int(s["steps"]), latent_frames=(int(s["num_frames"]) - 1) // 4 + 1,
+        per_frame=(int(s["height"]) // 16) * (int(s["width"]) // 16))
 
 
 # ------------------------------------------------------------- helpers
@@ -155,20 +173,26 @@ def print_disk_plan(cfg: dict, todo: list[Job], *, score: bool = False) -> bool:
     the container disk when the clips are scored (:mod:`vmem.metrics.pipeline`).
     """
     paths, sampling = cfg["paths"], cfg["sampling"]
-    tweedie = ((cfg.get("hooks") or {}).get("tweedie") or {}).get("steps") or []
+    hooks = cfg.get("hooks") or {}
+    tweedie = (hooks.get("tweedie") or {}).get("steps") or []
     kept = len(tweedie) if isinstance(tweedie, (list, tuple)) else int(sampling["steps"])
+    latent_frames = (int(sampling["num_frames"]) - 1) // 4 + 1
+    height, width = int(sampling["height"]), int(sampling["width"])
+    map_bytes = [clip_map_bytes(job.cfg) for job in todo]   # per job: a condition can add maps
     projected = projected_output_bytes(
-        len(todo), kept,
-        latent_frames=(int(sampling["num_frames"]) - 1) // 4 + 1,
-        height=int(sampling["height"]), width=int(sampling["width"]), score=score,
+        len(todo), kept, latent_frames=latent_frames, height=height, width=width, score=score,
+        attention_map_bytes=map_bytes,
     )
     roots = {
         "clips": Path(paths["persist_root"]) / "outputs",
+        "staging": Path(paths["stage_root"]),
         "scoring": Path(paths.get("metrics_root") or Path(paths["stage_root"]) / "persistbench"),
     }
     total = sum(projected.values())
     print(f"Disk: {total / 1024**3:.1f} GiB over {len(todo)} clips "
           f"({projected['clips'] / 1024**3:.1f} GiB of clips"
+          + (f", of which {sum(map_bytes) / 1024**3:.1f} GiB attention maps, plus "
+             f"{projected['staging'] / 1024**3:.1f} GiB to stage one clip on the pod disk" if any(map_bytes) else "")
           + (f" + {projected['scoring'] / 1024**3:.1f} GiB of scoring frames" if score else "") + ")")
     short = disk_shortfalls(roots, len(todo), projected)
     for entry in short:
@@ -303,7 +327,8 @@ def main(argv=None):
                     torch.cuda.reset_peak_memory_stats()
                 grid = grid_from_cfg(job.cfg)
                 tokens = build_token_info(job.case, job.cfg, grid)
-                hooks = HookManager(pipe, job.cfg.get("hooks"), int(job.cfg["sampling"]["steps"]), tokens)
+                hooks = HookManager(pipe, job.cfg.get("hooks"), int(job.cfg["sampling"]["steps"]), tokens,
+                                    out_dir=local)
                 frames, early = generate(pipe, job.case, job.cfg, hooks)
                 save_video(frames, local / "video.mp4", job.cfg)
                 arrays = hooks.export_arrays()
@@ -329,6 +354,8 @@ def main(argv=None):
                            error=f"{type(e).__name__}: {e}")
                 traceback.print_exc()
                 fails_in_row += 1
+                if hooks is not None:
+                    hooks.discard_outputs()   # a failed clip's attention maps must not fill the pod disk
             finally:
                 if hooks is not None:
                     hooks.remove()

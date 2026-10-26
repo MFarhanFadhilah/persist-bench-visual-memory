@@ -1,0 +1,32 @@
+# E3M - the 3D self-attention between the input video and the video being denoised, saved in full for
+# single tokens, on a case ReCamMaster keeps and one it loses. Normal sampling: no ablation.
+# Pre-registration: prereg/E3M.md. What is saved and how: vmem/models/attention_maps.py.
+#
+# Size: 50 steps x 30 blocks x 128 tokens x 12 heads x 21 x 30 x 52 float16 = ~151 GB per clip
+# (`--dry-run` prints it). The pre-flight refuses unless the volume holds every clip and the pod disk
+# holds one clip while it is staged.
+inherit: base.yaml
+experiment: E3M
+
+cases:
+  table: data/cases/dev.csv
+  uids:
+    # Scores are Guangzhao's tier-B for his own ReCamMaster run (data/cases/selection_manifest.csv);
+    # ours are scored after generation and can differ.
+    - People_Blogs_r9Cw76zHxLY_0000140_obj_0001   # kept: permanence 1.0, continuity 0.80, appearance 0.91
+    # TODO(Jiwon): the case it loses. Candidates in prereg/E3M.md; not chosen yet (22 Oct).
+
+hooks:
+  attention_maps:
+    blocks: all
+    steps: all              # every denoising step
+    branch: cond            # the conditional CFG pass
+    heads: all              # every head; "mean" averages them (12x smaller)
+    directions: [generated_to_input, input_to_generated]
+    tokens:                 # per direction. TODO(Jiwon): confirm (22 Oct: undecided)
+      object: 48            # at the object: reference mask (generated side), input mask (input side)
+      background: 16        # away from the object, on a grid: the baseline the object tokens are read against
+      frames: all           # generated side: all 21 latent frames, or "hidden" (only where the object is
+                            # out of the input's view). With "all", r9Cw76zHxLY's 5 hidden latent frames
+                            # get ~11 object and ~4 background tokens; prereg/E3M.md's R is read there.
+      seed: 0

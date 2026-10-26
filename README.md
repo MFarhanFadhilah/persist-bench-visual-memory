@@ -109,8 +109,14 @@ make setup && make rehearse   # synthetic case -> sweep -> block ranking, all re
     ablation:      {blocks: [0, 1, 2], steps: all | early_third | late_third | [..] | {start, end},
                     mode: zero_branch | zero_attn, branches: [cond, uncond], token_mask: hidden_target}
     attention_log: {blocks: all, steps: [0, 5, 10], branch: cond, max_query_tokens: 64}
+    attention_maps: {blocks: all, steps: all, branch: cond, heads: all | mean,
+                     directions: [generated_to_input, input_to_generated],
+                     tokens: {object: 48, background: 16, seed: 0}}
     tweedie:       {steps: [10, 20], decode: [20], stop_after: null}
   ```
+  `attention_maps` keeps, for single tokens, the whole attention row over the *other* video as a
+  21 x 30 x 52 map, in `attn_map_<direction>.npy` next to `logs.npz` (index in `logs.npz`). It is
+  large: ~151 GB per clip as configured in `configs/e3_maps.yaml`; `--dry-run` prints the size.
 - One-off changes without editing YAML: `--set sampling.steps=30 hooks.tweedie=null`.
 
 ## How a clip is scored

@@ -30,6 +30,7 @@ from contextlib import contextmanager
 from typing import Any
 
 NUM_BLOCKS = 30  # DiT blocks of the 1.3B model, confirmed from the code 15 Oct
+NUM_HEADS = 12   # self-attention heads per block (wan_video_dit.py, 1.3B config: dim 1536), 22 Oct
 
 
 def dit_blocks(pipe: Any) -> list:
