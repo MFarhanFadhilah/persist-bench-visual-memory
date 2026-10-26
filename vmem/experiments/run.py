@@ -255,8 +255,15 @@ def main(argv=None):
                 return 2
             print(f"NOTE: {msg}")
             continue
+        if not (j.case.prompt or "").strip():
+            msg = f"{j.case.uid}: empty prompt in {cases_cfg['table']} (captions not filled in yet)"
+            if not args.dry_run:
+                print(f"REFUSING: {msg}")
+                return 2
+            print(f"NOTE: {msg}")
         cam = None if j.case.camera.startswith("preset:") else j.case.camera
-        for p in (j.case.source_video, j.case.source_mask, j.case.reference_mask, cam):
+        for p in (j.case.source_video, j.case.source_mask, j.case.reference_mask, cam,
+                  j.case.camera_reference):
             if p and not args.dry_run and not Path(p).exists():
                 print(f"REFUSING: {j.case.uid}: missing input {p}")
                 return 2
