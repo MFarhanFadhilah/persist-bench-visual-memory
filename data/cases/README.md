@@ -10,7 +10,7 @@ code and rerun. Guangzhao's CSV lives in `data/raw/` and is not committed.
 | `test_candidates.csv` | 14 untouched cases for E4: 10 negative/partial + 4 positive, 7 static / 7 dynamic. Never used for tuning. |
 | `selection_manifest.csv` | Per selected case: role, rank, source video and the CSV scores. |
 | `experiment_uids.yaml` | uid lists per experiment, in rank order: a budget cut takes a prefix (E1→6, E2→4) and stays balanced. `scripts/fill_configs.py` copies them into `configs/`. |
-| `human_check_40.csv` | **On hold.** Drawn for labelling 40 of Guangzhao's ReCamMaster outputs (§6.4), but he did not keep them (17 Oct). One of the 40 (`static/People_Blogs_p5g7R15lp9M_0000007_obj_0067`) is also missing from his archive. Kept as a record until the team picks the replacement plan. |
+| `human_check_40.csv` | **Replaced.** Drawn for labelling 40 of Guangzhao's ReCamMaster outputs (§6.4), but he did not keep them (17 Oct); one of the 40 is also missing from his archive. Kept as a record. The human check now labels our own 14 E0/E0-S clips (see *Human check (H5)* below). |
 | `request_46.csv` | What we asked Guangzhao for on 16 Oct (6 first-check cases + the 40). |
 | `rebuild_list.csv` | All 74 cases to rebuild from the PersistBench dataset (Dev + Test + human check). |
 | `smoke.csv` | ReCamMaster's own example, for the wrapper check. |
@@ -20,6 +20,14 @@ Rules (playbook §10):
 - **One video, one split:** a video is in exactly one split, with at most one case per video per split.
 - **Balance:** every block is half static, half dynamic.
 - **Key:** join to Guangzhao's CSV on (subset, uid), because 5 uids appear in both subsets.
+
+## Camera convention (H1)
+
+- `camera` is the target trajectory (`target_c2w.npy`). `camera_reference` is the input trajectory (`input_c2w.npy`), filled by `vmem.data.prepare`.
+- When `camera_reference` is set, ReCamMaster gets target poses relative to the input camera's first pose. That is the convention it was trained with (`train_recammaster.py`), so the embedding carries where the target camera starts relative to the input camera.
+- When it's blank, poses are relative to the target's own first pose, as in the inference script.
+- `python -m vmem.data.cameras --media <prepared media>` reports, per case, how far apart the two first poses are. That gap is the entire difference between the two conventions.
+- `vmem.experiments.run` refuses a case with an empty `prompt` or a missing `camera_reference` file before any GPU time is spent.
 
 ## Case media (from Guangzhao's archive)
 
@@ -34,3 +42,43 @@ It also writes `matching_variables.csv` and `e3_pairs.csv`, and adds the `e3` li
 - `out_of_view_frames` (in `matching_variables.csv`) is the mask-based window: when the model can no longer see the object. It starts 0–38 frames earlier across the 34 Dev and Test cases (median 8), because the official labels call the end of the camera's turn "transition" even after the object has left the frame.
 - `prompt` stays blank until the caption question is settled.
 - Archive coverage, checked 17 Oct: all 34 Dev and Test cases are present. 8 scored cases are missing, and 8 cases in the archive have no scores; none of them are ours.
+
+## Human check (H5)
+
+Three of us label the same 14 generated clips, blind: E0 (6 cases, seed 0) and E0-S (4 cases,
+seeds 1 and 2), listed from the configs by the run machinery, so the sheet names exactly the clips
+`vmem.experiments.run` writes. After E0 and E0-S have run:
+
+    python -m vmem.analysis.human_check sheets \
+        --config configs/e0_baseline.yaml configs/e0s_seed_noise.yaml --annotators hans jiwon shifeng
+    # each fills data/human_check/labels_<name>.csv alone: present (y/n), identity (y/n if present)
+    python -m vmem.analysis.human_check score \
+        --metric E0:0:<results dir> --metric E0S:1:<results dir> --metric E0S:2:<results dir>
+
+`score` writes `agreement.csv` (kappa with % agreement: every pair, each of us vs the metric, the
+2-of-3 majority vs the metric; overall and per subset) and `per_clip.csv`. The questions and the
+rules are in the module docstring. n = 14, so the numbers are descriptive.
+
+## Contrast cases (H7)
+
+`python -m vmem.data.contrast --csv data/raw/per_case_scores.csv` writes `contrast_cases.csv`: the
+410 cases where ReCamMaster scores invisible permanence 0.0 and GEN3C 1.0 in Guangzhao's CSV, for
+side-by-side qualitative panels. A case is eligible unless its source video is a Test video, either
+model's visible permanence is < 0.8, or ReCamMaster's 0 is "tracked but rejected" (`why_not` says
+which). `shortlist` ranks 4 static + 4 dynamic, one per video: Dev cases already in a run list
+first (our baseline clip comes free), then other Dev cases, then spare cases, each by how many of
+the other ten models also succeed. Rerunning reproduces the file byte for byte. A case is shown
+only if our own baseline fails it too, and only with a GEN3C clip (`TODO: verify` where one comes from).
+
+## Scoring dataset (H8)
+
+- **What it is:** PersistBench's evaluator reads reference frames, masks and visibility from its own dataset, in its own layout. `python -m vmem.data.scoring_dataset` builds that dataset for our 34 Dev and Test cases at `paths.dataset_root`.
+- **Contents:**
+  - the release's `data.db`, filtered to our rows;
+  - `<subset>/<uid>/{view_0,center}/{frames,masks}` as PNG at each case's own frame count;
+  - `camera_params.npy` and `visibility_dict.npy`.
+- **Where each case comes from:**
+  - **6 E0 cases:** copied from Guangzhao's second archive (original PNGs).
+  - **The other 28:** converted from the first archive. `input` is `view_0` and `reference` is `center`, checked 19 Oct.
+- **One caveat:** the converted cases' frames are decoded from mp4, so slightly compressed. That can shift appearance scores a little and doesn't affect permanence. `sources.csv` in the output says which cases are which.
+- **Check:** the build ends with a check through PersistBench's own loader.
