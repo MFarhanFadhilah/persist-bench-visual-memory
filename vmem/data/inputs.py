@@ -5,9 +5,8 @@ Mirrors ``TextVideoCameraDataset`` at ReCamMaster commit fcf98bc:
 * resize to cover 480x832, CenterCrop, normalise to [-1, 1];
 * target camera = 21 relative 3x4 poses (every 4th frame), flattened to 12.
 
-Custom trajectories (PersistBench) are an OPEN ISSUE: ReCamMaster's script
-only reads its 10 presets. ``load_camera`` accepts a trajectory file, but the
-convention below is our assumption until Guangzhao confirms his method.
+Custom trajectories (PersistBench): ``load_camera`` accepts a trajectory file. Which pose the
+target poses are relative to is set per case by ``camera_reference`` (vmem/data/cameras.py).
 """
 from __future__ import annotations
 
@@ -18,6 +17,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from vmem.data.cameras import relative_poses
 from vmem.data.tokens import TokenGrid, crop_resize_mask
 
 
@@ -81,13 +81,15 @@ def _parse_matrix(s: str) -> np.ndarray:
     return np.array([list(map(float, r.replace("[", "").replace("]", "").split())) for r in rows])
 
 
-def _relative_embedding(c2ws: list[np.ndarray]) -> torch.Tensor:
-    """c2w list (one per latent frame) -> (21, 12), as get_relative_pose does."""
-    # The script takes element [1] of get_relative_pose([cam0, cam_i]),
-    # i.e. I @ inv(c2w_0) @ c2w_i, for every i including 0 (numerically ~I).
-    w2c0 = np.linalg.inv(c2ws[0])
-    rel = [np.eye(4) @ w2c0 @ c for c in c2ws]
-    emb = torch.as_tensor(np.stack([r[:3, :] for r in rel]).astype(np.float32))
+def _relative_embedding(c2ws: list[np.ndarray], reference: np.ndarray | None = None) -> torch.Tensor:
+    """c2w list (one per latent frame) -> (21, 12), as get_relative_pose does.
+
+    The script takes element [1] of get_relative_pose([cam0, cam_i]), i.e. inv(cam0) @ c2w_i.
+    cam0 is the first target pose by default (inference script; frame 0 is then ~I), or the first
+    pose of ``reference`` (training convention: the input camera; see vmem/data/cameras.py).
+    """
+    rel = relative_poses(np.stack(c2ws), reference)
+    emb = torch.as_tensor(rel[:, :3, :].astype(np.float32))
     return emb.reshape(len(rel), 12)
 
 
@@ -106,7 +108,18 @@ def preset_camera(cam_type: int, recammaster_repo: str, grid: TokenGrid) -> torc
     return _relative_embedding(c2ws)
 
 
-def load_camera(spec: str, recammaster_repo: str, grid: TokenGrid) -> torch.Tensor:
+def _poses(path: str, grid: TokenGrid) -> np.ndarray:
+    arr = np.load(path)
+    if not (arr.ndim == 3 and arr.shape[1:] == (4, 4)):
+        raise ValueError(f"{path}: expected (N, 4, 4) camera-to-world poses, got {arr.shape}")
+    if arr.shape[0] == grid.num_video_frames:
+        arr = arr[:: grid.temporal_stride]
+    if arr.shape[0] != grid.f:
+        raise ValueError(f"{path}: expected {grid.f} or {grid.num_video_frames} poses, got {arr.shape[0]}")
+    return arr.astype(np.float64)
+
+
+def load_camera(spec: str, recammaster_repo: str, grid: TokenGrid, reference: str | None = None) -> torch.Tensor:
     """Returns (21, 12) float32.
 
     * ``preset:<n>``: ReCamMaster preset n (1-10), identical to --cam_type n.
@@ -114,16 +127,16 @@ def load_camera(spec: str, recammaster_repo: str, grid: TokenGrid) -> torch.Tens
     * ``*.npy`` of shape (81 or 21, 4, 4): c2w matrices, ASSUMED to be in
       ReCamMaster's convention already (no axis swap, metres/100 already
       applied). Confirm with Guangzhao before relying on it.
+
+    ``reference`` (the case table's ``camera_reference``, an (N, 4, 4) c2w file, normally the
+    input trajectory): poses become relative to its first pose instead of the target's own first
+    pose. Only valid with a c2w ``spec``.
     """
-    if spec.startswith("preset:"):
-        return preset_camera(int(spec.split(":")[1]), recammaster_repo, grid)
-    arr = np.load(spec)
-    if arr.shape == (grid.f, 12):
-        return torch.as_tensor(arr.astype(np.float32))
-    if arr.ndim == 3 and arr.shape[1:] == (4, 4):
-        if arr.shape[0] == grid.num_video_frames:
-            arr = arr[:: grid.temporal_stride]
-        if arr.shape[0] != grid.f:
-            raise ValueError(f"{spec}: expected {grid.f} or {grid.num_video_frames} poses, got {arr.shape[0]}")
-        return _relative_embedding(list(arr.astype(np.float64)))
-    raise ValueError(f"{spec}: unsupported camera array shape {arr.shape}")
+    if spec.startswith("preset:") or np.load(spec).shape == (grid.f, 12):
+        if reference:
+            raise ValueError(f"{spec}: camera_reference needs a c2w trajectory, not a preset or embedding")
+        if spec.startswith("preset:"):
+            return preset_camera(int(spec.split(":")[1]), recammaster_repo, grid)
+        return torch.as_tensor(np.load(spec).astype(np.float32))
+    ref = _poses(reference, grid) if reference else None
+    return _relative_embedding(list(_poses(spec, grid)), ref)
