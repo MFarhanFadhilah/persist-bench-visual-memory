@@ -14,7 +14,7 @@ cases:
     # Scores are Guangzhao's tier-B for his own ReCamMaster run (data/cases/selection_manifest.csv);
     # ours are scored after generation and can differ.
     - People_Blogs_r9Cw76zHxLY_0000140_obj_0001   # kept: permanence 1.0, continuity 0.80, appearance 0.91
-    # TODO(Jiwon): the case it loses. Candidates in prereg/E3M.md; not chosen yet (22 Oct).
+    # TODO(Jiwon): the case it loses. Candidates in prereg/E3M.md (H7's cj9lsW8a3RA first); not chosen yet.
 
 hooks:
   attention_maps:

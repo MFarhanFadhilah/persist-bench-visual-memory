@@ -5,16 +5,23 @@ rule's thresholds. All three must be settled in this file before the first clip.
 
 - **Owner:** Jiwon
 - **Config:** `configs/e3_maps.yaml` (commit: `<hash>`); what is saved: `vmem/models/attention_maps.py`
-- **Run:** normal sampling, no ablation: 50 steps, CFG 5.0, 81 frames at 480x832, ReCamMaster @ `fcf98bc`.
+- **Run:** normal sampling, no ablation: 50 steps, CFG 5.0, 81 frames at 480x832, ReCamMaster @ `fcf98bc`,
+  target poses relative to the input camera (H1, `camera_reference`). Needs the cases' captions:
+  `run.py` refuses empty prompts, and Dev's are filled in on `data/captions` (not merged, 25 Oct).
 - **Cases:** `data/cases/dev.csv`, static, one per source video:
   - kept: `People_Blogs_r9Cw76zHxLY_0000140_obj_0001` (Guangzhao tier-B: permanence 1.0, continuity
     0.80, appearance 0.91; out of view after 18 frames, turn-away 93°)
   - lost: **TODO(Jiwon)**, one of
-    - `Travel_Events_6qYUTQMay3Q_0000132_obj_0002`: permanence 0.0, continuity 0.24, appearance 0.48;
-      23 frames, 58°
-    - `Film_Animation_vwTFMeeFads_0000017_obj_0003`: 0.0 / 0.21 / 0.53; 21 frames, 52°
+    - `People_Blogs_cj9lsW8a3RA_0000060_obj_0012`: permanence 0.0 and the object not tracked -
+      ReCamMaster loses it outright while GEN3C and 6 other models keep it. The first static case on
+      the H7 contrast shortlist (`data/cases/contrast_cases.csv`), so its clip also serves the H7
+      panels; 16 frames, 51°.
     - `Science_Technology_ZliGc5gke4A_0000002_obj_0000`: kept but degraded, 1.0 / 0.49 / 0.76; 19
-      frames, 98° (the closest match to the kept case)
+      frames, 98° (the closest match to the kept case).
+    - Not clean "lost" cases: `Travel_Events_6qYUTQMay3Q_0000132_obj_0002` (0.0 / 0.24 / 0.48; 23
+      frames, 58°) and `Film_Animation_vwTFMeeFads_0000017_obj_0003` (0.0 / 0.21 / 0.53; 21 frames,
+      52°). H7 marks both "tracked but rejected": the object was tracked in the hidden frames and the
+      judge rejected it.
 
   The scores are Guangzhao's for his own run. Ours are scored after generation (tier and judge stated
   with every number); if they disagree on which case is kept, that is reported, not re-selected.
