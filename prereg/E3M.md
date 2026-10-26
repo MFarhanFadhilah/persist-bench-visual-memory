@@ -1,33 +1,35 @@
 # E3M — input ↔ generated attention maps, a kept case and a lost case — DRAFT, commit before first run
 
-Three items are open and marked **TODO(Jiwon)**: the lost case, the token counts, and the decision
-rule's thresholds. All three must be settled in this file before the first clip.
+Two items are open and marked **TODO(Jiwon)**: the token counts and the decision rule's thresholds.
+Both must be settled in this file before the first clip.
 
 - **Owner:** Jiwon
 - **Config:** `configs/e3_maps.yaml` (commit: `<hash>`); what is saved: `vmem/models/attention_maps.py`
 - **Run:** normal sampling, no ablation: 50 steps, CFG 5.0, 81 frames at 480x832, ReCamMaster @ `fcf98bc`,
-  target poses relative to the input camera (H1, `camera_reference`). Needs the cases' captions:
-  `run.py` refuses empty prompts, and Dev's are filled in on `data/captions` (not merged, 25 Oct).
+  target poses relative to the input camera (H1, `camera_reference`). On Google Colab, one NVIDIA L4,
+  through `notebooks/e3m_colab.ipynb` (every clip still from `vmem.experiments.run`; the notebook
+  only sets paths and the case table).
+- **Prompts:** the team's Gemini captions (H2): `caption_raw` from `data/cases/captions.csv` at
+  `ca63fa0` (`data/captions`, 24 Oct; `gemini-3.6-flash`, temperature 0, input video only). They are
+  used before H2's review is complete: Hans found no factual errors in either, Jiwon's and Shifeng's
+  checks were pending (26 Oct). The prompt each clip used is in its `meta.json`. Guangzhao's run used
+  his own VLM captioner, which is not public, so prompts differ from his.
 - **Cases:** `data/cases/dev.csv`, static, one per source video:
   - kept: `People_Blogs_r9Cw76zHxLY_0000140_obj_0001` (Guangzhao tier-B: permanence 1.0, continuity
     0.80, appearance 0.91; out of view after 18 frames, turn-away 93°)
-  - lost: **TODO(Jiwon)**, one of
-    - `People_Blogs_cj9lsW8a3RA_0000060_obj_0012`: permanence 0.0 and the object not tracked -
-      ReCamMaster loses it outright while GEN3C and 6 other models keep it. The first static case on
-      the H7 contrast shortlist (`data/cases/contrast_cases.csv`), so its clip also serves the H7
-      panels; 16 frames, 51°.
-    - `Science_Technology_ZliGc5gke4A_0000002_obj_0000`: kept but degraded, 1.0 / 0.49 / 0.76; 19
-      frames, 98° (the closest match to the kept case).
-    - Not clean "lost" cases: `Travel_Events_6qYUTQMay3Q_0000132_obj_0002` (0.0 / 0.24 / 0.48; 23
-      frames, 58°) and `Film_Animation_vwTFMeeFads_0000017_obj_0003` (0.0 / 0.21 / 0.53; 21 frames,
-      52°). H7 marks both "tracked but rejected": the object was tracked in the hidden frames and the
-      judge rejected it.
+  - lost: `Travel_Events_6qYUTQMay3Q_0000132_obj_0002` (permanence 0.0, continuity 0.24, appearance
+    0.48; out of view after 23 frames, turn-away 58°). Chosen 26 Oct as a *degraded* failure, close to
+    a 0.3 score rather than a total loss: H7 marks it "tracked but rejected" - the object was still
+    tracked in the hidden frames and the judge rejected it. The alternatives were
+    `People_Blogs_cj9lsW8a3RA_0000060_obj_0012` (a total loss: permanence 0.0, not tracked) and
+    `Science_Technology_ZliGc5gke4A_0000002_obj_0000` (kept but degraded, 1.0 / 0.49 / 0.76).
 
   The scores are Guangzhao's for his own run. Ours are scored after generation (tier and judge stated
   with every number); if they disagree on which case is kept, that is reported, not re-selected.
 - **Seed:** 0 (`configs/base.yaml`), one per case.
 - **What is saved:** for single tokens, their whole softmax row over the *other* video, as a 21 x 30 x
-  52 map, at every step (50), block (30) and head (12) of the conditional pass, both directions:
+  52 map, at steps 0, 5, ..., 45 and 49 (11 of 50), every block (30) and head (12) of the conditional
+  pass, both directions:
   generated → input and input → generated. Per direction **TODO(Jiwon): confirm** 48 object tokens
   (reference mask on the generated side, input mask on the input side) + 16 background tokens, and
   `tokens.frames` on the generated side: `all` spreads them over the 21 latent frames, which leaves
@@ -51,13 +53,12 @@ rule's thresholds. All three must be settled in this file before the first clip.
 - **Secondary outcomes (exploratory):** the same ratio per head; the input → generated direction;
   which input frames the hidden-frame object tokens read from (the temporal profile); how *R* changes
   over the steps.
-- **Budget line (§7) and estimate:** `python -m vmem.experiments.run --config configs/e3_maps.yaml
-  --dry-run`. The run is disk-bound: per clip ~14 min of sampling plus writing and then copying
-  ~151 GB, which the estimate prices at an assumed 500 MB/s (pod disk) and 200 MB/s (volume) - all
-  three unmeasured - plus a 7 min model load. Disk: 140.6 GiB of maps per clip on the volume, plus the
-  same on the pod disk while the clip is staged.
-- **Stop conditions:** out of GPU memory in logging → lower `key_chunk` and rerun that clip; the disk
-  pre-flight refuses → a bigger volume or pod disk, not fewer steps, unless amended here; logging
-  overhead above 2x on the first clip → reported here before the second clip runs.
+- **Budget line (§7) and estimate:** Colab compute units, not dollars; `--dry-run` prices it at the
+  4090's measured 12.3 min/clip, which the L4 will not match (unmeasured). Disk: ~33 GB of maps per
+  clip (31 GiB), ~66 GB for both on Google Drive, plus one clip staged on the Colab VM's disk.
+- **Stop conditions:** out of GPU memory → lower `key_chunk`, then the token counts, and rerun that
+  clip (the L4 has ~1 GiB less than the 4090 our runs used); the disk pre-flight refuses → more Drive
+  or VM space, not fewer steps, unless amended here; logging overhead above 2x on the first clip →
+  reported here before the second clip runs.
 
 ## Amendments

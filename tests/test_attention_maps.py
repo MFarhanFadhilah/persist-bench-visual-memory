@@ -48,10 +48,10 @@ def test_settings_refuse_what_they_cannot_do(bad, match):
 
 
 def test_the_shipped_config_projects_its_size():
-    """50 steps x 30 blocks x 128 tokens x 12 heads x 21 x 1,560 keys x 2 bytes: ~151 GB a clip."""
+    """11 steps x 30 blocks x 128 tokens x 12 heads x 21 x 1,560 keys x 2 bytes: ~33 GB a clip."""
     cfg = load_config(ROOT / "configs" / "e3_maps.yaml")
     size = attention_maps.projected_bytes(cfg["hooks"]["attention_maps"], cfg["sampling"]["steps"])
-    assert size == 50 * 30 * 128 * 12 * 21 * 1560 * 2
+    assert size == 11 * 30 * 128 * 12 * 21 * 1560 * 2
     mean = attention_maps.projected_bytes({**cfg["hooks"]["attention_maps"], "heads": "mean"}, 50)
     assert mean * 12 == size
 

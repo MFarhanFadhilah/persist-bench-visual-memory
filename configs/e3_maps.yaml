@@ -2,9 +2,10 @@
 # single tokens, on a case ReCamMaster keeps and one it loses. Normal sampling: no ablation.
 # Pre-registration: prereg/E3M.md. What is saved and how: vmem/models/attention_maps.py.
 #
-# Size: 50 steps x 30 blocks x 128 tokens x 12 heads x 21 x 30 x 52 float16 = ~151 GB per clip
-# (`--dry-run` prints it). The pre-flight refuses unless the volume holds every clip and the pod disk
-# holds one clip while it is staged.
+# Size: 11 steps x 30 blocks x 128 tokens x 12 heads x 21 x 30 x 52 float16 = ~33 GB per clip
+# (`--dry-run` prints it; all 50 steps would be ~151 GB). The pre-flight refuses unless the output
+# root holds every clip and the stage root holds one clip while it is staged. Run on Colab with
+# notebooks/e3m_colab.ipynb, which sets the paths.
 inherit: base.yaml
 experiment: E3M
 
@@ -14,12 +15,12 @@ cases:
     # Scores are Guangzhao's tier-B for his own ReCamMaster run (data/cases/selection_manifest.csv);
     # ours are scored after generation and can differ.
     - People_Blogs_r9Cw76zHxLY_0000140_obj_0001   # kept: permanence 1.0, continuity 0.80, appearance 0.91
-    # TODO(Jiwon): the case it loses. Candidates in prereg/E3M.md (H7's cj9lsW8a3RA first); not chosen yet.
+    - Travel_Events_6qYUTQMay3Q_0000132_obj_0002  # lost: permanence 0.0, continuity 0.24, appearance 0.48
 
 hooks:
   attention_maps:
     blocks: all
-    steps: all              # every denoising step
+    steps: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 49]   # every 5th step and the last
     branch: cond            # the conditional CFG pass
     heads: all              # every head; "mean" averages them (12x smaller)
     directions: [generated_to_input, input_to_generated]

@@ -69,6 +69,9 @@ finished, failed or was killed with its terminal; ranking and the volume copy of
 first. It needs `VMEM_STOP_COMMAND` in the pod's environment and refuses to start without it, rather
 than guessing which pod to stop. To keep a finished pod up, `touch /root/stage/watchdog.pause`.
 
+On Google Colab instead of a pod, `notebooks/e3m_colab.ipynb` prepares the machine (an L4 or A100),
+fetches the weights and runs E3M through the same entry point, with Colab paths set by `--set`.
+
 One config at a time, if you prefer:
 
 ```bash
