@@ -104,7 +104,49 @@ def _reserve(path: Path) -> None:
             # a filesystem without fallocate: the file stays sparse, as on macOS
 
 
-class MapWriter:
+class ReservedFiles:
+    """Arrays a clip writes as it runs, as ``.npy`` memmaps in its folder: space reserved when they are
+    created, flushed by :meth:`_flush` when the clip finishes, deleted by :meth:`close` if it never
+    did and by :meth:`discard` if it failed afterwards. ``paths`` and ``arrays`` share their keys."""
+
+    def _open(self, specs: Mapping[str, tuple[Path, tuple, type]]) -> None:
+        self.paths = {key: path for key, (path, _, _) in specs.items()}
+        self.arrays = {}
+        self.finished = False
+        try:
+            for key, (path, shape, dtype) in specs.items():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                self.arrays[key] = np.lib.format.open_memmap(path, mode="w+", dtype=dtype, shape=shape)
+                _reserve(path)
+        except BaseException:
+            self.discard()
+            raise
+
+    def _flush(self) -> None:
+        for array in self.arrays.values():
+            array.flush()
+        self.arrays.clear()
+        self.finished = True
+
+    def close(self) -> None:
+        """Delete the files of a clip that never finished: on the pod disk they can be tens of GB, and
+        a failed clip's partial arrays would only fill the disk the next clip needs."""
+        if not self.finished:
+            self.discard()
+        self.arrays.clear()
+
+    def discard(self) -> None:
+        """Delete the files, finished or not: for a clip that failed after export (writing
+        ``meta.json``, copying to the volume), whose folder is not cleaned up for it."""
+        self.arrays.clear()
+        for path in self.paths.values():
+            path.unlink(missing_ok=True)
+
+    def nbytes(self) -> int:
+        return int(sum(p.stat().st_size for p in self.paths.values() if p.exists()))
+
+
+class MapWriter(ReservedFiles):
     """Owns the map files of one clip: creates them, fills one (step, block) cell per call, and
     either finishes them (index for ``logs.npz``) or deletes them if the clip never finished."""
 
@@ -120,20 +162,11 @@ class MapWriter:
         if self.scale > FLOAT16_MAX:
             raise ValueError(f"{int(self.scale)} keys per video: probability x keys would overflow float16")
         stored_heads = num_heads if head_mode == "all" else 1
-        self.out_dir.mkdir(parents=True, exist_ok=True)
-        self.paths = {d: self.out_dir / file_name(d) for d in self.tokens}
-        self.arrays = {}
         self.written = np.zeros((len(self.steps), len(self.blocks)), dtype=bool)
-        self.finished = False
-        try:
-            for d, (idx, _, _) in self.tokens.items():
-                self.arrays[d] = np.lib.format.open_memmap(
-                    self.paths[d], mode="w+", dtype=np.float16,
-                    shape=(len(self.steps), len(self.blocks), len(idx), stored_heads, num_frames, height, width))
-                _reserve(self.paths[d])
-        except BaseException:
-            self.discard()
-            raise
+        self._open({d: (self.out_dir / file_name(d),
+                        (len(self.steps), len(self.blocks), len(idx), stored_heads, num_frames, height, width),
+                        np.float16)
+                    for d, (idx, _, _) in self.tokens.items()})
 
     def query_index(self) -> np.ndarray:
         """Every query token, all directions concatenated in ``self.tokens`` order."""
@@ -164,10 +197,7 @@ class MapWriter:
         if not self.written.any():
             raise ValueError("attention_maps wrote nothing: no selected step reached the selected blocks "
                              "in the selected CFG branch (branch 'uncond' with cfg_scale 1?)")
-        for array in self.arrays.values():
-            array.flush()
-        self.arrays.clear()
-        self.finished = True
+        self._flush()
         out = {"attn_map_steps": np.array(self.steps), "attn_map_blocks": np.array(self.blocks),
                "attn_map_written": self.written, "attn_map_scale": np.array(self.scale),
                "attn_map_heads": np.array(self.head_mode), "attn_map_directions": np.array(list(self.tokens))}
@@ -177,20 +207,6 @@ class MapWriter:
             out[f"attn_map_{direction}_kinds"] = kind
         return out
 
-    def close(self) -> None:
-        """Delete the files of a clip that never finished: on the pod disk they are up to ~150 GB each,
-        and a failed clip's partial maps would only fill the disk the next clip needs."""
-        if not self.finished:
-            self.discard()
-        self.arrays.clear()
-
-    def discard(self) -> None:
-        """Delete the files, finished or not: for a clip that failed after its maps were exported
-        (writing ``meta.json``, copying to the volume), whose folder is not cleaned up for it."""
-        self.arrays.clear()
-        for path in self.paths.values():
-            path.unlink(missing_ok=True)
-
     def describe(self) -> dict:
         return {
             "directions": {d: {"tokens": int(len(idx)),
@@ -199,5 +215,5 @@ class MapWriter:
                            for d, (idx, _, kind) in self.tokens.items()},
             "steps": self.steps, "blocks": self.blocks, "heads": self.head_mode,
             "num_heads": self.num_heads, "scale": self.scale, "dtype": "float16",
-            "bytes": int(sum(p.stat().st_size for p in self.paths.values() if p.exists())),
+            "bytes": self.nbytes(),
         }

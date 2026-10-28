@@ -28,8 +28,9 @@ from pathlib import Path
 from vmem import runlog
 from vmem.config import config_hash, deep_merge, load_config
 from vmem.data.cases import Case, load_cases
+from vmem.data.tokens import TokenGrid, latent_frames_from_video_frames, parse_frame_ranges
 from vmem.experiments.sweep import disk_shortfalls, projected_output_bytes, sweep_conditions
-from vmem.models import attention_maps
+from vmem.models import attention_groups, attention_maps
 from vmem.storage import ensure_dir, finalize_dir, write_json, write_json_to_volume
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -98,26 +99,40 @@ def estimate_minutes(job: Job) -> float:
         # Logging happens inside the denoising loop, so it scales the sampling half, not the decode.
         # One factor for both kinds of logging: neither overhead is measured yet.
         sampling *= float(c.get("attention_log_factor", 9 / 8))
+    if hooks.get("attention_groups"):
+        # Group attention recomputes ~17k sampled queries against all 65,520 keys at every logged block and
+        # step: ~300 GB of memory traffic per call, ~1 s on an L4, x1,500 calls with masses at every step.
+        # Roughly doubles a clip; unmeasured until the first clip is timed.
+        sampling *= float(c.get("attention_groups_factor", 2.0))
     stop = (hooks.get("tweedie") or {}).get("stop_after")
     if stop is not None:
         sampling *= (int(stop) + 1) / steps   # an early stop does stop_after+1 steps of work
-    # Attention maps are disk-bound, not compute-bound: written to the pod disk while sampling, then
+    # Attention logs are disk-bound, not compute-bound: written to the pod disk while sampling, then
     # copied to the volume. Neither rate is measured yet; both are settings to replace after a clip.
-    maps_mb = clip_map_bytes(job.cfg) / 1e6
-    disk = (maps_mb / float(c.get("stage_write_mb_per_s", 500))
-            + maps_mb / float(c.get("volume_copy_mb_per_s", 200))) / 60
+    logs_mb = clip_log_bytes(job.cfg, job.case) / 1e6
+    disk = (logs_mb / float(c.get("stage_write_mb_per_s", 500))
+            + logs_mb / float(c.get("volume_copy_mb_per_s", 200))) / 60
     return sampling + vae + disk
 
 
-def clip_map_bytes(cfg: dict) -> int:
-    """Bytes of attention maps one clip with this (merged) config writes; 0 without them."""
-    maps = (cfg.get("hooks") or {}).get("attention_maps")
-    if not maps:
-        return 0
+def clip_log_bytes(cfg: dict, case: Case | None = None) -> int:
+    """Bytes of attention maps and group logs one clip with this (merged) config writes; 0 without them.
+    With the case, per-head group maps are sized by its hidden frames; without it, by every frame."""
+    hooks = cfg.get("hooks") or {}
     s = cfg["sampling"]
-    return attention_maps.projected_bytes(
-        maps, int(s["steps"]), latent_frames=(int(s["num_frames"]) - 1) // 4 + 1,
-        per_frame=(int(s["height"]) // 16) * (int(s["width"]) // 16))
+    grid = TokenGrid(num_video_frames=int(s["num_frames"]), height=int(s["height"]), width=int(s["width"]))
+    total = 0
+    if hooks.get("attention_maps"):
+        total += attention_maps.projected_bytes(hooks["attention_maps"], int(s["steps"]),
+                                                latent_frames=grid.f, per_frame=grid.per_frame)
+    if hooks.get("attention_groups"):
+        hidden = None
+        if case is not None and case.hidden_frames:
+            hidden = len(latent_frames_from_video_frames(parse_frame_ranges(case.hidden_frames), grid))
+        total += attention_groups.projected_bytes(hooks["attention_groups"], int(s["steps"]),
+                                                  latent_frames=grid.f, per_frame=grid.per_frame,
+                                                  head_map_groups=hidden)
+    return total
 
 
 # ------------------------------------------------------------- helpers
@@ -178,7 +193,7 @@ def print_disk_plan(cfg: dict, todo: list[Job], *, score: bool = False) -> bool:
     kept = len(tweedie) if isinstance(tweedie, (list, tuple)) else int(sampling["steps"])
     latent_frames = (int(sampling["num_frames"]) - 1) // 4 + 1
     height, width = int(sampling["height"]), int(sampling["width"])
-    map_bytes = [clip_map_bytes(job.cfg) for job in todo]   # per job: a condition can add maps
+    map_bytes = [clip_log_bytes(job.cfg, job.case) for job in todo]   # per job: a condition can add logs
     projected = projected_output_bytes(
         len(todo), kept, latent_frames=latent_frames, height=height, width=width, score=score,
         attention_map_bytes=map_bytes,
@@ -191,7 +206,7 @@ def print_disk_plan(cfg: dict, todo: list[Job], *, score: bool = False) -> bool:
     total = sum(projected.values())
     print(f"Disk: {total / 1024**3:.1f} GiB over {len(todo)} clips "
           f"({projected['clips'] / 1024**3:.1f} GiB of clips"
-          + (f", of which {sum(map_bytes) / 1024**3:.1f} GiB attention maps, plus "
+          + (f", of which {sum(map_bytes) / 1024**3:.1f} GiB attention logs, plus "
              f"{projected['staging'] / 1024**3:.1f} GiB to stage one clip on the pod disk" if any(map_bytes) else "")
           + (f" + {projected['scoring'] / 1024**3:.1f} GiB of scoring frames" if score else "") + ")")
     short = disk_shortfalls(roots, len(todo), projected)

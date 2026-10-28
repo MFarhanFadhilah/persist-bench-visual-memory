@@ -248,3 +248,57 @@ def source_object_key_mask(src_grid: np.ndarray, grid: TokenGrid) -> np.ndarray:
     full = np.zeros(grid.seq_len, dtype=bool)
     full[grid.f * grid.per_frame:] = src_grid.reshape(-1)
     return full
+
+
+# ----------------------------------------------------------------- token groups
+GROUP_KINDS = ("object", "near", "background")
+VIDEOS = ("generated", "input")
+
+
+def dilate(mask: np.ndarray, radius: int) -> np.ndarray:
+    """(F, h, w) bool -> the mask grown by ``radius`` tokens within each frame (a square neighbourhood)."""
+    if radius <= 0:
+        return mask.copy()
+    F, h, w = mask.shape
+    padded = np.pad(mask, ((0, 0), (radius, radius), (radius, radius)))
+    out = np.zeros_like(mask)
+    for di in range(2 * radius + 1):
+        for dj in range(2 * radius + 1):
+            out |= padded[:, di:di + h, dj:dj + w]
+    return out
+
+
+def token_groups(gen_object: np.ndarray | None, input_object: np.ndarray | None, grid: TokenGrid,
+                 near_radius: int = 2) -> np.ndarray:
+    """The group of every token in the sequence (generated video first, then input), as one id:
+    ``video * F * 3 + frame * 3 + kind``, kind 0 ``object``, 1 ``near`` (within ``near_radius`` tokens of
+    the object, not on it), 2 ``background``. A missing mask makes that video's tokens background."""
+    F = grid.f
+    out = np.empty(grid.seq_len, dtype=np.int16)
+    for video, obj in enumerate((gen_object, input_object)):
+        obj = np.zeros((F, grid.h, grid.w), dtype=bool) if obj is None else obj.astype(bool)
+        kind = np.full(obj.shape, 2, dtype=np.int16)
+        kind[dilate(obj, near_radius) & ~obj] = 1
+        kind[obj] = 0
+        ids = video * F * 3 + np.arange(F, dtype=np.int16)[:, None, None] * 3 + kind
+        out[video * F * grid.per_frame:(video + 1) * F * grid.per_frame] = ids.reshape(-1)
+    return out
+
+
+def group_labels(num_frames: int) -> list[str]:
+    """``video/fNN/kind`` for every group id of :func:`token_groups`, in id order."""
+    return [f"{video}/f{frame:02d}/{kind}" for video in VIDEOS for frame in range(num_frames)
+            for kind in GROUP_KINDS]
+
+
+def sample_group_queries(groups: np.ndarray, max_per_group: int, seed: int = 0) -> np.ndarray:
+    """Query tokens for group-level attention: all of a group's tokens up to ``max_per_group``, a seeded
+    random subset beyond that (a big background group needs no more to have a stable mean). Sorted."""
+    rng = np.random.default_rng(seed)
+    picks = []
+    for group in np.unique(groups):
+        members = np.flatnonzero(groups == group)
+        if len(members) > max_per_group:
+            members = rng.choice(members, max_per_group, replace=False)
+        picks.append(members)
+    return np.sort(np.concatenate(picks)).astype(np.int64)

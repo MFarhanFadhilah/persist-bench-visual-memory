@@ -52,7 +52,7 @@ import numpy as np
 import torch
 
 from vmem.models import ablation as ablation_modes
-from vmem.models import attention_maps, seams
+from vmem.models import attention_groups, attention_maps, seams
 from vmem.models.specs import resolve_blocks, resolve_steps  # noqa: F401  (re-exported; callers import them here)
 
 
@@ -77,6 +77,11 @@ class TokenInfo:
     width: int | None = None          # token grid columns per latent frame (52)
     # direction -> (token_idx, latent_frame, kind), for attention maps (vmem.models.attention_maps)
     map_tokens: dict | None = None
+    # for group-level attention (vmem.models.attention_groups): every token's group, the sampled query
+    # tokens, and the latent frames where the object is out of the input's view
+    groups: np.ndarray | None = None
+    group_queries: np.ndarray | None = None
+    hidden_latent: list | None = None
 
 
 @dataclass
@@ -118,6 +123,7 @@ class HookManager:
         self.tokens = token_info
         self.out_dir = out_dir          # the clip's folder: where attention maps are written
         self.maps: attention_maps.MapWriter | None = None
+        self.group_log: attention_groups.GroupWriter | None = None
         self.step = -1
         self.call_in_step = -1
         self._handles = []
@@ -166,6 +172,8 @@ class HookManager:
             self._attach_attention(self.cfg["attention_log"])
         if self.cfg.get("attention_maps"):
             self._attach_attention_maps(self.cfg["attention_maps"])
+        if self.cfg.get("attention_groups"):
+            self._attach_attention_groups(self.cfg["attention_groups"])
         if self.cfg.get("tweedie"):
             self._attach_tweedie(self.cfg["tweedie"])
 
@@ -174,8 +182,9 @@ class HookManager:
             h.remove()
         self._handles.clear()
         self._stack.close()   # undoes every module swap, in reverse order
-        if self.maps is not None:
-            self.maps.close()   # deletes the files of a clip that never reached export_arrays
+        for writer in (self.maps, self.group_log):
+            if writer is not None:
+                writer.close()   # deletes the files of a clip that never reached export_arrays
         if self._orig_step is not None:
             try:
                 del self.pipe.scheduler.step  # drop instance attr, class method returns
@@ -186,8 +195,9 @@ class HookManager:
     def discard_outputs(self):
         """Delete what this clip wrote to its folder (attention maps), finished or not. For a clip that
         failed after export_arrays: its folder is not cleaned up, and the maps are ~150 GB."""
-        if self.maps is not None:
-            self.maps.discard()
+        for writer in (self.maps, self.group_log):
+            if writer is not None:
+                writer.discard()
 
     def __enter__(self):
         return self
@@ -339,6 +349,108 @@ class HookManager:
         for b in blocks:
             self._handles.append(self.dit.blocks[b].self_attn.register_forward_hook(hook))
 
+    # ------------------------------------------------------------ group-level attention and states
+    def _attach_attention_groups(self, a: dict):
+        s = attention_groups.settings(a)
+        T = self.tokens
+        if self.out_dir is None:
+            raise ValueError("attention_groups writes into the clip's folder: HookManager needs out_dir")
+        if T is None or T.groups is None or T.group_queries is None or T.height is None or T.width is None:
+            raise ValueError("attention_groups needs TokenInfo with groups, group_queries, height and width "
+                             "(vmem.models.recammaster.build_token_info)")
+        chosen = attention_groups.selections(s, self.num_steps, self.num_blocks)
+        F, num_groups = T.num_frames, 6 * T.num_frames
+        sizes = np.bincount(T.groups, minlength=num_groups)
+        hidden_objects = [f * 3 for f in (T.hidden_latent or []) if sizes[f * 3] > 0]   # generated/fNN/object
+        block0 = self.dit.blocks[0]
+        log = attention_groups.GroupWriter(
+            self.out_dir, s, chosen, groups=T.groups, queries=T.group_queries, head_map_groups=hidden_objects,
+            num_frames=F, height=T.height, width=T.width, num_heads=seams.attention_heads(block0),
+            model_dim=seams.residual_width(block0))
+        self.group_log = log
+        rope_apply = seams.rope_apply(self.pipe)
+        branch = s["branch"]
+        kind = np.eye(3, dtype=np.float32)[T.groups % 3].reshape(2 * F, T.per_frame, 3)
+        tensors = {}
+
+        def on(device):
+            if device not in tensors:
+                query_groups = T.groups[T.group_queries].astype(np.int64)
+                tensors[device] = {
+                    "queries": torch.as_tensor(T.group_queries, device=device),
+                    "query_groups": torch.as_tensor(query_groups, device=device),
+                    "key_kind": torch.as_tensor(kind, device=device),
+                    "groups": torch.as_tensor(T.groups.astype(np.int64), device=device),
+                    "sizes": torch.as_tensor(sizes, dtype=torch.float32, device=device),
+                }
+            return tensors[device]
+
+        def group_means(values, t):
+            """(1, S, dim) -> (groups, dim) means; empty groups are NaN."""
+            sums = torch.zeros(num_groups, values.shape[-1], device=values.device)
+            sums.index_add_(0, t["groups"], values[0].float())
+            means = sums / t["sizes"].clamp(min=1)[:, None]
+            means[t["sizes"] == 0] = float("nan")
+            return means
+
+        attention_blocks = sorted({b for name in ("masses", "maps", "head_maps") if name in chosen
+                                   for b in chosen[name][1]})
+        state_blocks = chosen["states"][1] if "states" in chosen else []
+        block_of = {id(self.dit.blocks[b].self_attn): b for b in attention_blocks}
+        block_of.update({id(self.dit.blocks[b]): b for b in state_blocks})
+        block_of.update({id(self.dit.blocks[b].projector): b for b in state_blocks})
+        pending = {}   # block -> (gate, attention write) of the call in progress
+
+        def attention_hook(module, inputs, output):
+            if self.branch != branch:
+                return None
+            b = block_of[id(module)]
+            want_mass = log.wants("masses", self.step, b)
+            want_rows = log.wants("maps", self.step, b) or log.wants("head_maps", self.step, b)
+            if not (want_mass or want_rows):
+                return None
+            x, freqs = inputs[0], inputs[1]
+            t = on(x.device)
+            with torch.no_grad():
+                write = seams.attention_write_matrix(self.dit.blocks[b]) if want_mass else None
+                mass, value_mass, rows = attention_groups.group_attention(
+                    module, x, freqs, query_idx=t["queries"], query_group=t["query_groups"],
+                    key_kind=t["key_kind"], num_groups=num_groups, gen_groups=3 * F, rope_apply=rope_apply,
+                    write_matrix=write, want_mass=want_mass, want_rows=want_rows,
+                    query_chunk=s["query_chunk"], key_chunk=s["key_chunk"])
+                log.write_attention(self.step, b, mass=mass, value_mass=value_mass, rows=rows)
+            return None   # observes only (AGENTS.md rule 12)
+
+        def wants_states(module) -> bool:
+            return self.branch == branch and log.wants("states", self.step, block_of[id(module)])
+
+        def gate_hook(block, args):
+            if wants_states(block):
+                pending[block_of[id(block)]] = {"gate": seams.attention_gate(block, args)}
+            return None
+
+        def write_hook(projector, inputs, output):
+            if wants_states(projector):
+                b = block_of[id(projector)]
+                with torch.no_grad():
+                    pending[b]["write"] = group_means(output * pending[b]["gate"], on(output.device))
+            return None
+
+        def residual_hook(block, inputs, output):
+            if wants_states(block):
+                b = block_of[id(block)]
+                with torch.no_grad():
+                    log.write_states(self.step, b, group_means(output, on(output.device)), pending.pop(b)["write"])
+            return None
+
+        for b in attention_blocks:
+            self._handles.append(self.dit.blocks[b].self_attn.register_forward_hook(attention_hook))
+        for b in state_blocks:
+            blk = self.dit.blocks[b]
+            self._handles.append(blk.register_forward_pre_hook(gate_hook))
+            self._handles.append(blk.projector.register_forward_hook(write_hook))
+            self._handles.append(blk.register_forward_hook(residual_hook))
+
     # ------------------------------------------------------------ tweedie
     def _attach_tweedie(self, t: dict):
         steps = resolve_steps(t.get("steps"), self.num_steps)
@@ -401,6 +513,8 @@ class HookManager:
                               "stop_after": self.cfg["tweedie"].get("stop_after")}
         if self.maps is not None:
             out["attention_maps"] = self.maps.describe()
+        if self.group_log is not None:
+            out["attention_groups"] = self.group_log.describe()
         return out
 
     # ------------------------------------------------------------ export
@@ -410,6 +524,8 @@ class HookManager:
         out: dict[str, np.ndarray] = {}
         if self.maps is not None:
             out.update(self.maps.finish())
+        if self.group_log is not None:
+            out.update(self.group_log.finish())
         if self.tweedie:
             ks = sorted(self.tweedie)
             out["tweedie_steps"] = np.array(ks)

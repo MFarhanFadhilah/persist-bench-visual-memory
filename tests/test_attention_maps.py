@@ -47,13 +47,12 @@ def test_settings_refuse_what_they_cannot_do(bad, match):
         attention_maps.settings(bad)
 
 
-def test_the_shipped_config_projects_its_size():
+def test_the_projected_size_is_the_file_size():
     """11 steps x 30 blocks x 128 tokens x 12 heads x 21 x 1,560 keys x 2 bytes: ~33 GB a clip."""
-    cfg = load_config(ROOT / "configs" / "e3_maps.yaml")
-    size = attention_maps.projected_bytes(cfg["hooks"]["attention_maps"], cfg["sampling"]["steps"])
+    maps = {"steps": [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 49], "tokens": {"object": 48, "background": 16}}
+    size = attention_maps.projected_bytes(maps, 50)
     assert size == 11 * 30 * 128 * 12 * 21 * 1560 * 2
-    mean = attention_maps.projected_bytes({**cfg["hooks"]["attention_maps"], "heads": "mean"}, 50)
-    assert mean * 12 == size
+    assert attention_maps.projected_bytes({**maps, "heads": "mean"}, 50) * 12 == size
 
 
 def test_maps_count_on_the_volume_and_once_on_the_pod_disk():
@@ -67,15 +66,15 @@ def test_maps_count_on_the_volume_and_once_on_the_pod_disk():
 
 
 def test_a_clip_is_priced_with_its_disk_time():
-    """The maps are disk-bound: ~151 GB written while sampling and then copied to the volume."""
-    from vmem.experiments.run import Job, clip_map_bytes, estimate_minutes
+    """Attention logs are disk-bound: written while sampling and then copied to the volume."""
+    from vmem.experiments.run import Job, clip_log_bytes, estimate_minutes
 
     cfg = load_config(ROOT / "configs" / "e3_maps.yaml")
     plain = {**cfg, "hooks": {}}
     job = Job("r", "E3M", "baseline", 0, None, cfg, "h")
-    size_mb = clip_map_bytes(cfg) / 1e6
-    assert clip_map_bytes(plain) == 0
-    sampling = (12.3 - 0.5) * 9 / 8 + 0.5                      # measured clip x logging factor
+    size_mb = clip_log_bytes(cfg) / 1e6
+    assert clip_log_bytes(plain) == 0
+    sampling = (12.3 - 0.5) * 2.0 + 0.5                        # measured clip x group-attention factor
     disk = size_mb / 500 / 60 + size_mb / 200 / 60              # the assumed rates
     assert estimate_minutes(job) == pytest.approx(sampling + disk)
     assert estimate_minutes(Job("r", "E3M", "baseline", 0, None, plain, "h")) == pytest.approx(12.3)
@@ -90,7 +89,7 @@ def test_the_dry_run_needs_no_torch():
             "sys.exit(run.main(['--config', 'configs/e3_maps.yaml', '--dry-run']))")
     done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "attention maps" in done.stdout
+    assert "attention logs" in done.stdout
 
 
 # ----------------------------------------------------------------- which tokens

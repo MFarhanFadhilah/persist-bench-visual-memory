@@ -404,3 +404,165 @@ def test_maps_that_never_fired_are_a_failure_not_a_clip(tmp_path):
         hm.export_arrays()
     hm.remove()
     assert not list(tmp_path.glob("attn_map_*.npy"))
+
+
+# ----------------------------------------------------------------- group-level attention and states
+def group_tokens(max_queries=12):
+    """Object in both generated frames; in the input only in frame 0, so latent frame 1 is hidden."""
+    from vmem.data.tokens import TokenGrid, sample_group_queries, token_groups
+
+    grid = TokenGrid(num_video_frames=4 * F - 3)                # F latent frames at 480x832: 30 x 52
+    generated = np.zeros((F, H, W), bool)
+    generated[:, 5:9, 10:16] = True
+    source = np.zeros((F, H, W), bool)
+    source[0, 5:9, 12:18] = True
+    t = tokens()
+    t.height, t.width = H, W
+    t.groups = token_groups(generated, source, grid, near_radius=1)
+    t.group_queries = sample_group_queries(t.groups, max_queries, seed=0)
+    t.hidden_latent = [1]
+    return t
+
+
+def groups_cfg(**over):
+    every = {"steps": [0, 2], "blocks": "all"}
+    return {"attention_groups": {"near_radius": 1, "max_queries_per_group": 12, "query_chunk": 32,
+                                 "key_chunk": 1000, "masses": every, "maps": every, "head_maps": every,
+                                 "states": every, **over}}
+
+
+def group_means(values, groups, n):
+    """(S, ...) -> (n, ...) means per group, NaN where a group is empty."""
+    out = np.full((n, *values.shape[1:]), np.nan)
+    for g in range(n):
+        if (groups == g).any():
+            out[g] = values[groups == g].mean(0)
+    return out
+
+
+def test_group_attention_matches_actual_attention(tmp_path):
+    """Masses, value-weighted masses, head-averaged maps and per-head hidden-frame maps all equal a
+    brute-force computation from the block's own inputs, and that computation is the block's real one."""
+    pipe = TinyPipe(n_blocks=2)
+    t = group_tokens()
+    hm = HookManager(pipe, groups_cfg(), 4, t, out_dir=tmp_path)
+    captured = {}
+
+    def grab(m, inp, out):
+        if hm.step == 2 and hm.branch == "cond":
+            captured.setdefault("attn", (inp[0].detach(), out.detach()))
+    blk = pipe.dit.blocks[1]
+    sa = blk.self_attn
+    h = sa.register_forward_hook(grab)
+    pipe(x0_input(), hm.progress)
+    h.remove()
+    arr = hm.export_arrays()
+    hm.remove()
+
+    x, out = captured["attn"]
+    G = 6 * F
+    with torch.no_grad():
+        q = wan.rope_apply(sa.norm_q(sa.q(x)), pipe.freqs, HEADS).view(S, HEADS, -1)
+        k = wan.rope_apply(sa.norm_k(sa.k(x)), pipe.freqs, HEADS).view(S, HEADS, -1)
+        v = sa.v(x).view(S, HEADS, -1)
+        p_all = torch.softmax(torch.einsum("qhd,khd->hqk", q, k) / np.sqrt(DIM // HEADS), -1)    # (h, S, S)
+        assert torch.allclose(sa.o(torch.einsum("hqk,khd->qhd", p_all, v).reshape(S, DIM)), out[0], atol=1e-4)
+        write = (blk.projector.weight @ sa.o.weight).numpy()
+        hd = DIM // HEADS
+        weights = np.stack([np.linalg.norm(v[:, i].numpy() @ write[:, i * hd:(i + 1) * hd].T, axis=-1)
+                            for i in range(HEADS)])                                           # (h, S)
+    p = p_all[:, t.group_queries].numpy()                                                    # (h, nq, S)
+    query_groups = t.groups[t.group_queries]
+    onehot = np.eye(G)[t.groups]                                                              # (S, G)
+    want_mass = np.stack([group_means((p[i] @ onehot), query_groups, G) for i in range(HEADS)])
+    want_value = np.stack([group_means(((p[i] * weights[i]) @ onehot), query_groups, G) for i in range(HEADS)])
+    rows = np.stack([group_means(p[i], query_groups, G)[:3 * F] for i in range(HEADS)])       # (h, 3F, S)
+    scale = F * PER
+
+    mass = np.load(tmp_path / "attn_groups_mass.npy")[1, 1]                                  # step 2, block 1
+    np.testing.assert_allclose(mass, want_mass, rtol=1e-4, atol=1e-6, equal_nan=True)
+    np.testing.assert_allclose(np.nansum(mass, -1)[~np.isnan(mass[..., 0])], 1.0, atol=1e-5)    # rows sum to 1
+    np.testing.assert_allclose(np.load(tmp_path / "attn_groups_value_mass.npy")[1, 1], want_value,
+                               rtol=1e-4, atol=1e-6, equal_nan=True)
+    maps = np.load(tmp_path / "attn_groups_maps.npy")[1, 1].astype(np.float32)               # (3F, 2F, H, W)
+    np.testing.assert_allclose(maps.reshape(3 * F, S), rows.mean(0) * scale, rtol=2e-3, atol=1e-3)
+    head = np.load(tmp_path / "attn_groups_head_maps.npy")[1, 1].astype(np.float32)           # (1, h, F, H, W)
+    hidden_object = 1 * 3                                                                      # generated/f01/object
+    np.testing.assert_allclose(head.reshape(1, HEADS, F * PER)[0], rows[:, hidden_object, F * PER:] * scale,
+                               rtol=2e-3, atol=1e-3)
+    assert list(arr["attn_groups_head_map_groups"]) == [hidden_object]
+    assert arr["attn_groups_labels"][hidden_object] == "generated/f01/object"
+    assert arr["attn_groups_masses_written"].all() and list(arr["attn_groups_maps_steps"]) == [0, 2]
+
+
+def test_group_states_are_the_residual_stream_and_the_attention_write(tmp_path):
+    """The residual is the block's output; the write is gate * projector(attention), with the gate of the
+    block's own adaptive modulation."""
+    pipe = TinyPipe(n_blocks=2)
+    t = group_tokens()
+    hm = HookManager(pipe, groups_cfg(), 4, t, out_dir=tmp_path)
+    captured = {}
+    blk = pipe.dit.blocks[0]
+
+    def grab(name):
+        def hook(m, inp, out):
+            if hm.step == 2 and hm.branch == "cond":
+                captured.setdefault(name, out.detach())
+        return hook
+    handles = [blk.projector.register_forward_hook(grab("projector")), blk.register_forward_hook(grab("block"))]
+    pipe(x0_input(), hm.progress)
+    for handle in handles:
+        handle.remove()
+    hm.export_arrays()
+    hm.remove()
+
+    G = 6 * F
+    gate = (blk.modulation + pipe.tmod).chunk(6, dim=1)[2]
+    want_write = group_means((captured["projector"] * gate)[0].detach().numpy(), t.groups, G)
+    want_residual = group_means(captured["block"][0].numpy(), t.groups, G)
+    np.testing.assert_allclose(np.load(tmp_path / "attn_groups_attention_write.npy")[1, 0], want_write,
+                               rtol=1e-4, atol=1e-6, equal_nan=True)
+    np.testing.assert_allclose(np.load(tmp_path / "attn_groups_residual.npy")[1, 0], want_residual,
+                               rtol=1e-4, atol=1e-6, equal_nan=True)
+
+
+def test_group_logging_leaves_the_output_untouched(tmp_path):
+    pipe = TinyPipe(n_blocks=2)
+    baseline = pipe(x0_input())
+    hm = HookManager(pipe, groups_cfg(), 4, group_tokens(), out_dir=tmp_path)
+    logged = pipe(x0_input(), hm.progress)
+    hm.export_arrays()
+    hm.remove()
+    assert torch.equal(logged, baseline)
+
+
+def test_an_ablated_branch_is_recorded_as_writing_nothing(tmp_path):
+    """The states record what the block actually added: under zero_branch, nothing."""
+    pipe = TinyPipe(n_blocks=2)
+    cfg = {**groups_cfg(), "ablation": {"blocks": [1], "steps": "all", "mode": "zero_branch"}}
+    hm = HookManager(pipe, cfg, 4, group_tokens(), out_dir=tmp_path)
+    pipe(x0_input(), hm.progress)
+    hm.export_arrays()
+    hm.remove()
+    write = np.load(tmp_path / "attn_groups_attention_write.npy")
+    assert np.nanmax(np.abs(write[:, 1])) == 0 and np.nanmax(np.abs(write[:, 0])) > 0
+
+
+def test_group_logs_that_never_fired_are_refused_and_deleted(tmp_path):
+    pipe = TinyPipe(n_blocks=2)
+    hm = HookManager(pipe, groups_cfg(branch="uncond"), 4, group_tokens(), out_dir=tmp_path)
+    pipe(x0_input(), hm.progress, cfg=False)
+    with pytest.raises(ValueError, match="wrote nothing"):
+        hm.export_arrays()
+    hm.remove()
+    assert not list(tmp_path.glob("attn_groups_*.npy"))
+
+
+def test_head_maps_without_hidden_frames_refuse_and_leave_nothing_behind(tmp_path):
+    pipe = TinyPipe(n_blocks=2)
+    t = group_tokens()
+    t.hidden_latent = []
+    before = attached_hooks(pipe)
+    with pytest.raises(ValueError, match="hidden"):
+        HookManager(pipe, groups_cfg(), 4, t, out_dir=tmp_path)
+    assert attached_hooks(pipe) == before and not list(tmp_path.glob("attn_groups_*.npy"))

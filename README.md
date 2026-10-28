@@ -115,8 +115,13 @@ make setup && make rehearse   # synthetic case -> sweep -> block ranking, all re
     attention_maps: {blocks: all, steps: all, branch: cond, heads: all | mean,
                      directions: [generated_to_input, input_to_generated],
                      tokens: {object: 48, background: 16, seed: 0}}
+    attention_groups: {branch: cond, near_radius: 2, max_queries_per_group: 256,
+                       masses: {steps: all}, maps: {steps: [..]}, head_maps: {steps: [..]}, states: {steps: [..]}}
     tweedie:       {steps: [10, 20], decode: [20], stop_after: null}
   ```
+  `attention_groups` keeps what every region of both videos attends to - per frame, the object, a near
+  ring and the background (126 groups) - at every head, block and step, plus group-averaged maps and the
+  residual stream per group: ~6 GB per clip in `configs/e3_maps.yaml` (`vmem/models/attention_groups.py`).
   `attention_maps` keeps, for single tokens, the whole attention row over the *other* video as a
   21 x 30 x 52 map, in `attn_map_<direction>.npy` next to `logs.npz` (index in `logs.npz`). It is
   large: ~151 GB per clip as configured in `configs/e3_maps.yaml`; `--dry-run` prints the size.

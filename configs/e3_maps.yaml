@@ -1,11 +1,12 @@
-# E3M - the 3D self-attention between the input video and the video being denoised, saved in full for
-# single tokens, on a case ReCamMaster keeps and one it loses. Normal sampling: no ablation.
-# Pre-registration: prereg/E3M.md. What is saved and how: vmem/models/attention_maps.py.
+# E3M - what every region of the input video and of the video being denoised attends to, at every head,
+# block and step, on a case ReCamMaster keeps and one it loses. Normal sampling: no ablation.
+# Pre-registration: prereg/E3M.md. What is saved and how: vmem/models/attention_groups.py.
 #
-# Size: 11 steps x 30 blocks x 128 tokens x 12 heads x 21 x 30 x 52 float16 = ~33 GB per clip
-# (`--dry-run` prints it; all 50 steps would be ~151 GB). The pre-flight refuses unless the output
-# root holds every clip and the stage root holds one clip while it is staged. Run on Colab with
-# notebooks/e3m_colab.ipynb, which sets the paths.
+# Regions ("groups"): per latent frame of each video, the object, a near ring around it and the background
+# (126 groups). Size per clip, about (`--dry-run` prints it): group-to-group attention masses 2.3 GB,
+# head-averaged maps 2.7 GB, per-head hidden-frame maps ~0.9 GB, hidden-state means 0.5 GB, Tweedie
+# latents 0.2 GB - ~6.6 GB. Single-token full maps (hooks.attention_maps) are left for a later, targeted run
+# on the blocks this one flags. Run on the GCP VM or on Colab (notebooks/e3m_colab.ipynb).
 inherit: base.yaml
 experiment: E3M
 
@@ -18,16 +19,23 @@ cases:
     - Travel_Events_6qYUTQMay3Q_0000132_obj_0002  # lost: permanence 0.0, continuity 0.24, appearance 0.48
 
 hooks:
-  attention_maps:
-    blocks: all
-    steps: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 49]   # every 5th step and the last
-    branch: cond            # the conditional CFG pass
-    heads: all              # every head; "mean" averages them (12x smaller)
-    directions: [generated_to_input, input_to_generated]
-    tokens:                 # per direction. TODO(Jiwon): confirm (22 Oct: undecided)
-      object: 48            # at the object: reference mask (generated side), input mask (input side)
-      background: 16        # away from the object, on a grid: the baseline the object tokens are read against
-      frames: all           # generated side: all 21 latent frames, or "hidden" (only where the object is
-                            # out of the input's view). With "all", r9Cw76zHxLY's 5 hidden latent frames
-                            # get ~11 object and ~4 background tokens; prereg/E3M.md's R is read there.
-      seed: 0
+  attention_groups:
+    branch: cond                 # the conditional CFG pass only (decided 27 Oct)
+    near_radius: 2               # tokens: the "near" ring is the object mask grown by 2, minus the mask
+    max_queries_per_group: 256   # sampled query tokens per group; key groups always use every token
+    seed: 0
+    masses:                      # A: group-to-group attention, every head, + value-norm weighted
+      steps: all
+      blocks: all
+    maps:                        # B1: head-averaged maps of the 63 generated-side groups over both videos
+      steps: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 49]
+      blocks: all
+    head_maps:                   # B2: per head, generated -> input, object in the hidden frames
+      steps: [0, 10, 20, 30, 40, 49]
+      blocks: all
+    states:                      # C: group means of each block's output and of its attention write
+      steps: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 49]
+      blocks: all
+  tweedie:                       # the clean-video estimate at every step: when the object appears or fades
+    steps: all
+    decode: [10, 25, 40]         # also as videos, tweedie_s10.mp4 ...

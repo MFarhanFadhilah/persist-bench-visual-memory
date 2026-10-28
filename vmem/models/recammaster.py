@@ -21,10 +21,12 @@ from vmem.data.tokens import (
     map_tokens,
     mask_to_token_grid,
     parse_frame_ranges,
+    sample_group_queries,
     select_query_tokens,
     source_object_key_mask,
+    token_groups,
 )
-from vmem.models import attention_maps
+from vmem.models import attention_groups, attention_maps
 from vmem.models.hooks import EarlyStop, HookManager, TokenInfo
 
 # Default negative prompt from inference_recammaster.py (Wan's standard one).
@@ -120,7 +122,8 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
     alog = hooks.get("attention_log") or {}
     abl = hooks.get("ablation") or {}
     amaps = hooks.get("attention_maps") or {}
-    if not alog and not abl.get("token_mask") and not amaps:
+    agroups = hooks.get("attention_groups") or {}
+    if not alog and not abl.get("token_mask") and not amaps and not agroups:
         return None
     hidden_lat = latent_frames_from_video_frames(parse_frame_ranges(case.hidden_frames), grid)
     q_frames = hidden_lat if (alog.get("query_frames") == "hidden" and hidden_lat) else None
@@ -163,9 +166,19 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
         chosen = {d: map_tokens(objects[d][0], grid, n_obj, n_bg, seed=seed, source=objects[d][1],
                                 frames=objects[d][2])
                   for d in s["directions"]}
+    # Group-level attention: every token's group (object / near / background per frame of each video,
+    # from the same two masks) and the sampled query tokens.
+    groups = queries = None
+    if agroups:
+        s = attention_groups.settings(agroups)
+        groups = token_groups(mask_to_token_grid(ref, grid) if ref is not None else None,
+                              mask_to_token_grid(src, grid) if src is not None else None,
+                              grid, near_radius=s["near_radius"])
+        queries = sample_group_queries(groups, s["max_queries_per_group"], seed=s["seed"])
     return TokenInfo(num_frames=grid.f, per_frame=grid.per_frame, query_idx=qidx, query_frame=qfr,
                      source_object=src_obj, ablation_tokens=abl_tokens, query_source=qsrc,
-                     height=grid.h, width=grid.w, map_tokens=chosen)
+                     height=grid.h, width=grid.w, map_tokens=chosen,
+                     groups=groups, group_queries=queries, hidden_latent=hidden_lat)
 
 
 def generate(pipe, case, cfg: dict, hooks: HookManager | None):

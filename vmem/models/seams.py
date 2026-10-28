@@ -31,6 +31,7 @@ from typing import Any
 
 NUM_BLOCKS = 30  # DiT blocks of the 1.3B model, confirmed from the code 15 Oct
 NUM_HEADS = 12   # self-attention heads per block (wan_video_dit.py, 1.3B config: dim 1536), 22 Oct
+MODEL_DIM = 1536  # width of the residual stream (same config)
 
 
 def dit_blocks(pipe: Any) -> list:
@@ -65,6 +66,34 @@ def projector_owner(block: Any) -> tuple[Any, str]:
     """(module, attribute) of ReCamMaster's per-block ``projector`` ``Linear(dim, dim)``: the whole
     self-attention branch reaches the residual stream only through it (times the gate)."""
     return block, "projector"
+
+
+def attention_gate(block: Any, args: tuple) -> Any:
+    """The gate the self-attention branch is multiplied by in this call of ``block``: ``gate_msa`` of the
+    block's adaptive modulation, ``(modulation + t_mod).chunk(6, dim=1)[2]`` (DiTBlock.forward), shape
+    ``[b, 1, dim]``; a stand-in without ``modulation`` has a fixed ``gate``. ``args`` are the block's
+    positional forward arguments ``(x, context, cam_emb, t_mod, freqs)``, as a forward pre-hook sees them."""
+    modulation = getattr(block, "modulation", None)
+    if modulation is None:
+        return block.gate
+    t_mod = args[3]
+    return (modulation.to(dtype=t_mod.dtype, device=t_mod.device) + t_mod).chunk(6, dim=1)[2]
+
+
+def residual_width(block: Any) -> int:
+    """Width of the residual stream a block adds to (1536 for the 1.3B model)."""
+    return block.projector.out_features
+
+
+def attention_write_matrix(block: Any) -> Any:
+    """``projector.weight @ o.weight``: the linear map from the attention kernel's output (heads
+    concatenated, ``[.., heads * head_dim]``) to what the branch adds to the residual stream, before the
+    gate and biases. Head ``h``'s slice of columns is that head's write. A stand-in without ``o`` has an
+    identity output projection."""
+    attn = block.self_attn
+    weight = block.projector.weight
+    o = getattr(attn, "o", None)
+    return weight if o is None else weight @ o.weight.to(weight.dtype)
 
 
 def rope_apply(pipe: Any = None) -> Any:
