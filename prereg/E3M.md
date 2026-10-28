@@ -93,3 +93,21 @@ near ring, per-head hidden-frame maps, the conditional pass only, and the decisi
    5th after: 0-20, 25, 30, 35, 40, 45, 49 (27 steps). B1, B2, C and the outputs are unchanged.
    Estimate: ~2.8 h on the L4 for both clips (`compute:` in the config); disk ~5.2 GB (kept) and ~5.3 GB
    (lost) per clip.
+3. **28 Oct, after both clips ran, before any analysis of the lost case: a position-matched control.**
+   In the kept case at step 0, while its generated video is still pure noise, *R* is already ≥ 2 in 28 of
+   30 blocks (seen while checking the run). In both cases the generated object in the hidden frames sits at
+   the token positions where the input showed the object (79% of its tokens in the kept case, 98% in the
+   lost), and RoPE favours keys at the same position, so *R* can come from position alone. *R* is still
+   reported exactly as registered. Added:
+   - **Position-matched ratio *P*** (from B1, so at steps 0, 5, 10, 15, 20, ...): for the generated
+     object groups of the hidden frames, take every input token at a position the generated object covers,
+     at a (h, w) where the input object is present in some input frames and absent in others. *P* = the
+     mean attention per token on those tokens in frames where the input object is there, divided by the
+     same in frames where it is not. Same positions, object versus no object. *P* > 1 means attention
+     follows the object, not just the position. The object frames are earlier, so further in time from the
+     hidden frames, which if anything works against *P* > 1.
+   - **Decision rule, tightened:** a block is *retrieving* if, at 3 or more of steps 0, 5, 10, 15, 20, the
+     kept case has *R* ≥ 2 **and** *P* > 1, and the lost case's *R* in that block is lower at those steps.
+   - Disclosure: before this amendment, the kept case's step-0 *R* by block and both output videos
+     (qualitatively: kept holds, lost smears in the hidden frames) had been seen. No attention or state
+     from the lost case had been looked at.
