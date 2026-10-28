@@ -73,3 +73,23 @@ near ring, per-head hidden-frame maps, the conditional pass only, and the decisi
   the second clip; the disk pre-flight refuses → more space, not fewer steps, unless amended here.
 
 ## Amendments
+
+1. **28 Oct, before the first clip: the cases.** The registered pair's media are only on the team's Runpod
+   volume, which this machine cannot reach. Replaced by the static Dev pair that Guangzhao's second archive
+   (`request_46`, PersistBench's own layout, original PNG frames) holds, both with `caption_raw` at `ca63fa0`:
+   - kept: `People_Blogs_4AEMa_Zt4_4_0000007_obj_0000` (Dev positive; tier-B in the hidden frames:
+     permanence 1.0, continuity 0.69, appearance 0.85; turn-away 63°; hidden frames 64-80, latent 16-20)
+   - lost: `Film_Animation_vwTFMeeFads_0000017_obj_0003` (Dev negative, E0; permanence 0.0, continuity
+     0.21, appearance 0.53; 52°; hidden frames 60-80, latent 15-20). Its object is larger: 24,515 sampled
+     queries against the kept case's 17,177.
+
+   Media: `python -m vmem.data.prepare --layout dataset --uids ...` (view_0 = input, center = reference,
+   as checked for H8). Hidden frames, out-of-view windows and turn angles come out identical to the
+   committed tables (`dev.csv`, `matching_variables.csv`). Everything else above is unchanged.
+2. **28 Oct, before the first clip: steps of A, by the stop condition.** A 6-step check on the VM's L4
+   (ReCamMaster's example video, no masks, so 10,752 queries): 38.5 s per step without the group pass,
+   92 s with masses, maps and states; peak 17.1 GB. With this pair's queries the group pass would more
+   than double a clip, so A (masses) is kept at every step 0-20, where the decision rule looks, and every
+   5th after: 0-20, 25, 30, 35, 40, 45, 49 (27 steps). B1, B2, C and the outputs are unchanged.
+   Estimate: ~2.8 h on the L4 for both clips (`compute:` in the config); disk ~5.2 GB (kept) and ~5.3 GB
+   (lost) per clip.

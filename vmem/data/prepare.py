@@ -4,6 +4,10 @@ CPU only; run on a laptop, then copy the output folder to the RunPod volume. Own
     python -m vmem.data.prepare --archive ~/pb_archive/motion_persistence_v7_sampled_2k \\
         --visibility ~/pb_visibility --out ~/pb_prepared     # writes media + updates data/cases/*
 
+    # a few cases from the second archive (PersistBench's own layout, which holds its own labels):
+    python -m vmem.data.prepare --layout dataset --archive ~/pb_archive_v2/persistbench_data \\
+        --visibility ~/pb_archive_v2/persistbench_data --out ~/pb_prepared --uids <uid> ...
+
 Why a conversion is needed: inputs.py reads frames 0..80 of one mp4 and refuses shorter
 videos, but archive cases have 60-151 frames. Each case is resampled to 81 frames with
 PersistBench's rounded-linspace indices (vmem.data.matching.model_indices); the same
@@ -47,7 +51,7 @@ import pandas as pd
 import yaml
 
 from vmem.data import visibility as official_vis
-from vmem.data.archive import ArchiveCase, missing_files
+from vmem.data.archive import ArchiveCase, DatasetCase, missing_dataset_files, missing_files
 from vmem.data.matching import case_features, match_pairs, model_indices
 
 CASES = Path("data/cases")
@@ -123,13 +127,25 @@ def main(argv=None):
                     help="no official labels: use the mask-based window for hidden_frames "
                          "(not what PersistBench scores)")
     ap.add_argument("--check", action="store_true", help="only report coverage and features")
+    ap.add_argument("--layout", choices=("archive", "dataset"), default="archive",
+                    help="archive: the first archive (input/reference, mp4 + packed masks); dataset: "
+                         "PersistBench's own layout (view_0/center PNGs), e.g. the second archive")
+    ap.add_argument("--uids", nargs="+", help="only these cases: write their media and check their hidden "
+                    "frames against the case tables, which are left unchanged")
     a = ap.parse_args(argv)
     if a.visibility is None and not a.mask_visibility:
         raise SystemExit("pass --visibility <folder> (official labels) or, knowingly, --mask-visibility")
+    open_case, missing = ((ArchiveCase.open, missing_files) if a.layout == "archive"
+                          else (DatasetCase.open, missing_dataset_files))
 
     tables = {name: pd.read_csv(CASES / name, dtype=str, keep_default_na=False) for name in TABLES}
     wanted = pd.concat(tables.values())[["subset", "uid"]].drop_duplicates()
-    gaps = {(s, u): missing_files(a.archive, s, u) for s, u in zip(wanted.subset, wanted.uid)}
+    if a.uids:
+        unknown = sorted(set(a.uids) - set(wanted.uid))
+        if unknown:
+            raise SystemExit(f"not in {', '.join(TABLES)}: {unknown}")
+        wanted = wanted[wanted.uid.isin(a.uids)]
+    gaps = {(s, u): missing(a.archive, s, u) for s, u in zip(wanted.subset, wanted.uid)}
     gaps = {k: v for k, v in gaps.items() if v}
     print(f"{len(wanted)} cases in {', '.join(TABLES)}; {len(gaps)} incomplete in the archive")
     if gaps:
@@ -139,7 +155,7 @@ def main(argv=None):
 
     rows = []
     for i, (s, u) in enumerate(zip(wanted.subset, wanted.uid), 1):
-        case = ArchiveCase.open(a.archive, s, u)
+        case = open_case(a.archive, s, u)
         feats = (case_features(case.masks("input"), case.camera("input")["cam_poses"],
                                case.camera("reference")["cam_poses"],
                                official=official_for(a.visibility, s, u)[0]) if a.check
@@ -157,6 +173,16 @@ def main(argv=None):
     print(f"reenters: {int(feat.reenters.sum())} of {len(feat)}; "
           f"frames_after_exit {feat.frames_after_exit.min()}-{feat.frames_after_exit.max()}")
     if a.check:
+        return 0
+    if a.uids:
+        table = pd.concat(tables.values()).drop_duplicates(["subset", "uid"]).set_index(["subset", "uid"])
+        registered = table.hidden_frames
+        differ = [f"  {r.subset}/{r.uid}: hidden {r.hidden_frames}, the table says {registered[(r.subset, r.uid)]}"
+                  for r in feat.itertuples() if registered[(r.subset, r.uid)] != r.hidden_frames]
+        if differ:
+            print("\n".join(differ))
+            raise SystemExit("hidden frames differ from the case tables (left unchanged)")
+        print(f"media for {len(feat)} case(s) in {a.out}; hidden frames match the case tables, left unchanged")
         return 0
 
     feat.to_csv(CASES / "matching_variables.csv", index=False)

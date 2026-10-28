@@ -74,10 +74,10 @@ def test_a_clip_is_priced_with_its_disk_time():
     job = Job("r", "E3M", "baseline", 0, None, cfg, "h")
     size_mb = clip_log_bytes(cfg) / 1e6
     assert clip_log_bytes(plain) == 0
-    sampling = (12.3 - 0.5) * 2.0 + 0.5                        # measured clip x group-attention factor
+    sampling = (34.0 - 1.9) * 2.5 + 1.9                        # measured L4 clip x group-attention factor
     disk = size_mb / 500 / 60 + size_mb / 200 / 60              # the assumed rates
     assert estimate_minutes(job) == pytest.approx(sampling + disk)
-    assert estimate_minutes(Job("r", "E3M", "baseline", 0, None, plain, "h")) == pytest.approx(12.3)
+    assert estimate_minutes(Job("r", "E3M", "baseline", 0, None, plain, "h")) == pytest.approx(34.0)
 
 
 def test_the_dry_run_needs_no_torch():

@@ -77,7 +77,7 @@ def test_the_shipped_config_projects_its_size():
     cfg = load_config(ROOT / "configs" / "e3_maps.yaml")
     a = cfg["hooks"]["attention_groups"]
     G, keys = 126, 21 * 1560
-    want = (50 * 30 * 12 * G * G * 4 * 2            # masses + value-weighted masses, float32
+    want = (27 * 30 * 12 * G * G * 4 * 2            # masses + value-weighted masses, float32, 27 steps
             + 11 * 30 * 63 * 2 * keys * 2            # head-averaged maps, float16
             + 6 * 30 * 5 * 12 * keys * 2             # per-head maps, 5 hidden-frame object groups
             + 11 * 30 * G * 1536 * 4 * 2)            # residual + attention write means, float32
