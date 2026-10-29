@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E3M Map Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: controls in one row on top; the two cases stacked, each as input-video and generated-video frame grids. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --ink: #14171a; --ink-2: #4a5058; --muted: #7b828b;
+  --line: #e2e5e9; --kept: #2a78d6; --lost: #eb6834; --query: #eda100;
+  --heat: 42, 120, 214;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101214; --surface: #171a1d; --ink: #eef0f2; --ink-2: #b9bfc6; --muted: #858c94;
+    --line: #262b30; --kept: #3987e5; --lost: #d95926; --query: #c98500; --heat: 92, 160, 240; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101214; --surface: #171a1d; --ink: #eef0f2; --ink-2: #b9bfc6; --muted: #858c94;
+  --line: #262b30; --kept: #3987e5; --lost: #d95926; --query: #c98500; --heat: 92, 160, 240; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--font-body); }
+.page { max-width: 1200px; margin: 0 auto; padding-block: 28px 60px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 22px; }
+.eyebrow { font: 500 12px/1.3 var(--font-data); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: clamp(24px, 3.4vw, 32px); line-height: 1.15; font-weight: 600; margin: 6px 0 8px; text-wrap: balance; }
+h2 { font-size: 18px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px; }
+h3 { font-size: 13px; font-weight: 600; margin: 0; color: var(--ink-2); }
+p { margin: 0; max-width: 78ch; color: var(--ink-2); }
+.controls { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  padding-block: 10px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.ctl > label, .ctl > span.name { font: 500 11.5px var(--font-data); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { font: 500 12.5px var(--font-body); color: var(--ink-2); background: transparent; border: 0; padding: 5px 10px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.seg button:disabled { color: var(--line); cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--kept); outline-offset: 2px; }
+input[type=range] { width: min(320px, 60vw); accent-color: var(--ink); }
+.blockval { font: 600 15px var(--font-data); min-width: 2.2ch; text-align: right; }
+.step { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-size: 15px; }
+select { font: 13px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+.hint { font-size: 12.5px; color: var(--muted); }
+.scale { display: flex; align-items: center; gap: 8px; font: 11.5px var(--font-data); color: var(--muted); flex-wrap: wrap; }
+.scale .bar { width: 140px; height: 8px; border-radius: 2px; border: 1px solid var(--line); }
+.status { font: 12px var(--font-data); color: var(--muted); }
+.case { display: grid; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.peak { font: 12px var(--font-data); color: var(--ink-2); }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+@media (max-width: 640px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+figure { margin: 0; display: grid; gap: 2px; min-width: 0; }
+canvas { width: 100%; height: auto; aspect-ratio: 52 / 30; display: block; border-radius: 3px; background: var(--line); }
+figure.query canvas { box-shadow: 0 0 0 2px var(--query); }
+figcaption { font: 10.5px var(--font-data); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+figure.gone figcaption { color: var(--ink-2); }
+.note { font-size: 12.5px; color: var(--muted); }
+.tooltip { position: fixed; pointer-events: none; z-index: 20; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font: 12px/1.4 var(--font-body);
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); }
+.legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
+a { color: var(--kept); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="eyebrow">E3M · map explorer</div>
+    <h1>Attention maps, block by block</h1>
+    <p>What one region of the generated video attends to, over every token of both videos, as saved during sampling. Pick the query region, the denoising step, the block and, for the hidden-frame object, a single head. Color shows attention above a uniform share; at or below uniform is left clear.</p>
+  </header>
+
+  <div class="controls">
+    <div class="row">
+      <div class="ctl"><span class="name">Query</span><div class="seg" id="query" role="group" aria-label="Query region"></div></div>
+    </div>
+    <div class="row">
+      <div class="ctl"><span class="name">Step</span><div class="seg" id="steps" role="group" aria-label="Denoising step"></div></div>
+      <div class="ctl"><label for="block">Block</label>
+        <button class="step" type="button" id="prev" aria-label="Previous block">−</button>
+        <input type="range" id="block" min="0" max="29" step="1" value="18">
+        <button class="step" type="button" id="next" aria-label="Next block">+</button>
+        <span class="blockval" id="blockval">18</span></div>
+      <div class="ctl"><label for="head">Heads</label><select id="head"></select></div>
+    </div>
+    <div class="row">
+      <div class="ctl"><span class="name">Color</span><div class="seg" id="fit" role="group" aria-label="Color scale">
+        <button type="button" data-fit="fixed" aria-pressed="true">1–100×, same for all</button><button type="button" data-fit="view" aria-pressed="false">Fit to this view</button></div></div>
+      <div class="scale" id="scale"></div>
+      <span class="status" id="status" aria-live="polite"></span>
+    </div>
+    <div class="hint" id="hint"></div>
+  </div>
+
+  <div class="legend"><span><i style="border-color:#ffffff; border-top-color: var(--ink-2)"></i>white outline: the object (input mask on input frames, reference mask on generated frames)</span>
+    <span><i style="border-color:var(--query)"></i>yellow: the query region and its frame</span></div>
+  <div id="cases" style="display:grid; gap:18px"></div>
+  <p class="note">Generated-video tiles show the final output frames for orientation; the attention there was computed on the partly denoised video at the chosen step. Values are multiples of a uniform share over one video's 32,760 tokens, saved as head averages for every region and step listed, and per head only for the hidden-frame object at steps 0, 10, 20, 30, 40 and 49 on the input side. Stored on a log scale with about 3% steps.</p>
+</div>
+<div class="tooltip" id="tip" hidden></div>
+<script>
+const META = __DATA__;
+const F = 21, CELLS = 1560, QN = META.queries.length;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const decodeB64 = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+const unbits = s => { const b = decodeB64(s), out = new Uint8Array(CELLS); for (let i = 0; i < CELLS; i++) out[i] = (b[i >> 3] >> (7 - (i & 7))) & 1; return out; };
+const value = k => k === 0 ? 0 : Math.pow(10, 3 * (k - 1) / 254);           // multiple of uniform; 0 = at or below 1
+const CASES = [["kept", "Kept"], ["lost", "Lost"]];
+const masks = {}, images = {};
+for (const [key] of CASES) {
+  const c = META.cases[key];
+  masks[key] = {input: c.inputObject.map(unbits), generated: c.generatedObject.map(unbits), query: c.queryRegion.map(unbits)};
+  images[key] = {input: c.inputFrames.map(src => { const i = new Image(); i.src = src; return i; }),
+                 generated: c.generatedFrames.map(src => { const i = new Image(); i.src = src; return i; })};
+}
+const state = {query: 0, step: 10, block: 18, head: "avg", fit: "fixed"};
+const cache = new Map();
+async function load(name) {
+  if (cache.has(name)) return cache.get(name);
+  const p = (async () => {
+    const res = await fetch(`maps/${name}.txt`);                // base64 of gzip bytes (binary files are not served)
+    if (!res.ok) throw new Error(`${name}: ${res.status}`);
+    const packed = decodeB64((await res.text()).trim());
+    const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  })();
+  cache.set(name, p);
+  if (cache.size > 6) cache.delete(cache.keys().next().value);
+  p.catch(() => cache.delete(name));
+  return p;
+}
+
+// ---------------------------------------------------------------- controls
+const qEl = document.getElementById("query");
+META.queries.forEach((q, i) => {
+  const b = document.createElement("button"); b.type = "button"; b.dataset.i = i;
+  b.textContent = `${q.kind[0].toUpperCase() + q.kind.slice(1)} · ${i === 3 ? "visible" : "hidden"} frame ${q.frame}`;
+  b.addEventListener("click", () => { state.query = i; sync(); });
+  qEl.appendChild(b);
+});
+const sEl = document.getElementById("steps");
+META.stepsAvg.forEach(s => {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = s; b.dataset.s = s;
+  b.addEventListener("click", () => { state.step = s; sync(); });
+  sEl.appendChild(b);
+});
+const hEl = document.getElementById("head");
+hEl.innerHTML = `<option value="avg">All heads (average)</option>` + Array.from({length: 12}, (_, h) => `<option value="${h}">Head ${h}</option>`).join("");
+hEl.addEventListener("change", () => { state.head = hEl.value; sync(); });
+const bEl = document.getElementById("block");
+bEl.addEventListener("input", () => { state.block = +bEl.value; sync(); });
+document.getElementById("prev").addEventListener("click", () => { state.block = Math.max(0, state.block - 1); sync(); });
+document.getElementById("next").addEventListener("click", () => { state.block = Math.min(29, state.block + 1); sync(); });
+document.querySelectorAll("#fit button").forEach(b => b.addEventListener("click", () => { state.fit = b.dataset.fit; sync(); }));
+
+function sync() {
+  const perHead = state.head !== "avg";
+  if (perHead) {                                   // per-head maps exist for the hidden-frame object at six steps
+    state.query = 0;
+    if (!META.stepsHeads.includes(state.step))
+      state.step = META.stepsHeads.reduce((a, s) => Math.abs(s - state.step) < Math.abs(a - state.step) ? s : a);
+  }
+  qEl.querySelectorAll("button").forEach(b => { b.setAttribute("aria-pressed", +b.dataset.i === state.query); b.disabled = perHead && +b.dataset.i !== 0; });
+  sEl.querySelectorAll("button").forEach(b => { b.setAttribute("aria-pressed", +b.dataset.s === state.step); b.disabled = perHead && !META.stepsHeads.includes(+b.dataset.s); });
+  document.querySelectorAll("#fit button").forEach(b => b.setAttribute("aria-pressed", b.dataset.fit === state.fit));
+  bEl.value = state.block; document.getElementById("blockval").textContent = state.block; hEl.value = state.head;
+  document.getElementById("hint").textContent = perHead
+    ? "Single heads were saved for the object in hidden frame 18, on the input video, at steps 0, 10, 20, 30, 40 and 49."
+    : "";
+  render();
+}
+
+// ---------------------------------------------------------------- drawing
+const root = document.getElementById("cases");
+const tiles = {};
+for (const [key, label] of CASES) {
+  const sec = document.createElement("section"); sec.className = "case";
+  sec.innerHTML = `<h2><span class="swatch" style="background:var(--${key})"></span>${label}</h2><div class="peak" id="peak-${key}"></div>
+    <h3>Input video</h3><div class="grid" id="in-${key}"></div><h3 id="genh-${key}">Generated video</h3><div class="grid" id="gen-${key}"></div>`;
+  root.appendChild(sec);
+  tiles[key] = {input: [], generated: []};
+  for (const side of ["input", "generated"]) {
+    const grid = sec.querySelector(side === "input" ? `#in-${key}` : `#gen-${key}`);
+    for (let t = 0; t < F; t++) {
+      const fig = document.createElement("figure"); const cv = document.createElement("canvas");
+      cv.width = 416; cv.height = 240; cv.setAttribute("aria-label", `${label}, ${side} video, latent frame ${t}`);
+      const cap = document.createElement("figcaption");
+      const c = META.cases[key];
+      const gone = side === "input" ? !c.inputVisible.includes(t) : c.hidden.includes(t);
+      cap.textContent = `f${t}` + (side === "input" ? (gone ? " · no object" : "") : (gone ? " · hidden" : ""));
+      if (gone) fig.classList.add("gone");
+      fig.append(cv, cap); grid.appendChild(fig);
+      tiles[key][side].push({fig, cv});
+      cv.addEventListener("pointermove", ev => hover(ev, key, side, t, cv));
+      cv.addEventListener("pointerleave", () => { tip.hidden = true; });
+    }
+  }
+}
+let current = {};                                      // key -> {input: Uint8Array per frame, generated: ...}
+function draw(cv, img, cells, outline, query, vmax) {
+  const ctx = cv.getContext("2d"), W = cv.width, H = cv.height, cw = W / 52, ch = H / 30, heat = css("--heat");
+  const paint = () => {
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(img, 0, 0, W, H);
+    ctx.fillStyle = "rgba(0,0,0,0.38)"; ctx.fillRect(0, 0, W, H);
+    if (cells) for (let i = 0; i < CELLS; i++) {
+      const v = value(cells[i]); if (v <= 1) continue;
+      const a = Math.min(1, Math.log10(v) / Math.log10(vmax));
+      ctx.fillStyle = `rgba(${heat},${0.15 + 0.8 * a})`;
+      ctx.fillRect((i % 52) * cw, Math.floor(i / 52) * ch, cw, ch);
+    }
+    const stroke = (mask, color, width) => {
+      if (!mask) return;
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+      const on = (r, c) => r >= 0 && r < 30 && c >= 0 && c < 52 && mask[r * 52 + c];
+      for (let r = 0; r < 30; r++) for (let c = 0; c < 52; c++) {
+        if (!on(r, c)) continue;
+        const x0 = c * cw, y0 = r * ch;
+        if (!on(r - 1, c)) { ctx.moveTo(x0, y0); ctx.lineTo(x0 + cw, y0); }
+        if (!on(r + 1, c)) { ctx.moveTo(x0, y0 + ch); ctx.lineTo(x0 + cw, y0 + ch); }
+        if (!on(r, c - 1)) { ctx.moveTo(x0, y0); ctx.lineTo(x0, y0 + ch); }
+        if (!on(r, c + 1)) { ctx.moveTo(x0 + cw, y0); ctx.lineTo(x0 + cw, y0 + ch); }
+      }
+      ctx.stroke();
+    };
+    stroke(outline, "#ffffff", 2);
+    stroke(query, css("--query"), 3);
+  };
+  if (img.complete) paint(); else img.onload = paint;
+}
+let token = 0;
+async function render() {
+  const my = ++token, perHead = state.head !== "avg";
+  const status = document.getElementById("status");
+  status.textContent = "Loading…";
+  let data;
+  try {
+    data = await Promise.all(CASES.map(([key]) => load(perHead ? `heads_${key}_s${String(state.step).padStart(2, "0")}` : `avg_${key}_s${String(state.step).padStart(2, "0")}`)));
+  } catch (e) { status.textContent = `Could not load the maps (${e.message}). Reload the page to try again.`; return; }
+  if (my !== token) return;
+  current = {};
+  CASES.forEach(([key], k) => {
+    const bytes = data[k], cur = {input: [], generated: []};
+    for (let t = 0; t < F; t++) {
+      if (perHead) {
+        const off = ((state.block * 12 + +state.head) * F + t) * CELLS;
+        cur.input.push(bytes.subarray(off, off + CELLS));
+      } else {
+        const base = ((state.block * QN + state.query) * 2 * F) * CELLS;
+        cur.generated.push(bytes.subarray(base + t * CELLS, base + (t + 1) * CELLS));
+        cur.input.push(bytes.subarray(base + (F + t) * CELLS, base + (F + t + 1) * CELLS));
+      }
+    }
+    current[key] = cur;
+  });
+  let vmax = 100;
+  if (state.fit === "view") {
+    let mx = 0;
+    for (const [key] of CASES) for (const side of ["input", "generated"]) for (const a of current[key][side]) for (let i = 0; i < CELLS; i++) mx = Math.max(mx, a[i]);
+    vmax = Math.max(2, value(mx));
+  }
+  const q = META.queries[state.query];
+  for (const [key] of CASES) {
+    const c = META.cases[key], cur = current[key];
+    let best = {v: 0};
+    for (const side of ["input", "generated"]) {
+      document.getElementById(side === "input" ? `in-${key}` : `gen-${key}`).hidden = side === "generated" && perHead;
+      if (side === "generated") document.getElementById(`genh-${key}`).hidden = perHead;
+      for (let t = 0; t < F; t++) {
+        const {fig, cv} = tiles[key][side][t];
+        const cells = cur[side][t];
+        if (cells) for (let i = 0; i < CELLS; i++) if (cells[i] > (best.k || 0)) best = {k: cells[i], v: value(cells[i]), side, t, i};
+        const isQuery = side === "generated" && t === q.frame;
+        fig.classList.toggle("query", isQuery);
+        draw(cv, images[key][side][t], cells, side === "input" ? masks[key].input[t] : masks[key].generated[t],
+             isQuery ? masks[key].query[state.query] : null, vmax);
+      }
+    }
+    document.getElementById(`peak-${key}`).textContent = best.v
+      ? `Peak ${best.v.toFixed(1)}× uniform, ${best.side} frame ${best.t}, row ${Math.floor(best.i / 52)}, column ${best.i % 52} · query: ${q.kind}, generated frame ${q.frame} (${c.queryTokens[state.query]} tokens)`
+      : "No token above a uniform share in this view.";
+  }
+  document.getElementById("scale").innerHTML =
+    `<span>1×</span><span class="bar" style="background:linear-gradient(90deg, rgba(${css("--heat")},0.15), rgba(${css("--heat")},0.95))"></span><span>${vmax >= 10 ? Math.round(vmax) : vmax.toFixed(1)}× uniform (log)</span>`;
+  status.textContent = `${perHead ? `head ${state.head}` : "all heads"} · step ${state.step} · block ${state.block}`;
+}
+const tip = document.getElementById("tip");
+function hover(ev, key, side, t, cv) {
+  const cells = current[key] && current[key][side][t];
+  if (!cells) return;
+  const r = cv.getBoundingClientRect();
+  const col = Math.min(51, Math.floor((ev.clientX - r.left) / r.width * 52)), row = Math.min(29, Math.floor((ev.clientY - r.top) / r.height * 30));
+  const v = value(cells[row * 52 + col]);
+  const onObj = (side === "input" ? masks[key].input[t] : masks[key].generated[t])[row * 52 + col];
+  tip.innerHTML = `<b>${key}, ${side} frame ${t}</b><br>row ${row}, column ${col}${onObj ? " · on the object" : ""}<br>${v ? v.toFixed(2) + "× uniform" : "at or below uniform"}`;
+  tip.hidden = false;
+  const b = tip.getBoundingClientRect();
+  let x = ev.clientX + 12, y = ev.clientY + 12;
+  if (x + b.width > innerWidth - 8) x = ev.clientX - b.width - 12;
+  if (y + b.height > innerHeight - 8) y = ev.clientY - b.height - 12;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+sync();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+new MutationObserver(render).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+</script>
+</body>
+</html>

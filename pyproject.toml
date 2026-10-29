@@ -42,6 +42,11 @@ select = ["E", "F", "I", "B", "UP"]
 # per-call-site decision about the data, not something to sweep in with a linter.
 ignore = ["B905"]
 
+[tool.ruff.lint.per-file-ignores]
+# One-off E3M analysis scripts, kept as they were run (docs/e3m_notes.md cites them): style rules are relaxed there;
+# the correctness rules (F, B, I) still apply.
+"scripts/e3m/*.py" = ["E501", "E701", "E702", "E731", "UP031"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["vmem"]
 

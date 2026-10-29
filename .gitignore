@@ -41,3 +41,7 @@ data/cases/subset.db
 
 # Tooling
 .ruff_cache/
+
+# Downloaded archives (case media are rebuilt from them, never committed) and Windows download markers
+*.zip
+*:Zone.Identifier
