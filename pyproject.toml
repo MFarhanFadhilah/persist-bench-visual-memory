@@ -17,6 +17,8 @@ dependencies = ["numpy", "pandas", "pyyaml"]
 dev = ["pytest", "ruff>=0.4", "imageio[ffmpeg]", "pyarrow", "scikit-image", "einops", "safetensors"]
 # laptop-side case preparation (python -m vmem.data.prepare)
 data = ["imageio[ffmpeg]", "huggingface_hub", "pyarrow"]
+# captioning the cases' input videos (python -m vmem.data.captions generate)
+captions = ["google-genai"]
 # Scoring with PersistBench's own metrics (vmem/metrics/). The pin must equal the
 # extern/PersistBench submodule's version (tests/test_extern_pins.py); installing the submodule
 # first (`pip install -e extern/PersistBench`) satisfies it from the pinned source.

@@ -1,0 +1,27 @@
+# Words that count as mentioning a case's tracked object (PersistBench `object_name`), used by
+# vmem.data.captions.mentions(): the recheck sheet's object_mentioned_auto and apply's edit guard.
+# Whole words, case-insensitive; a space also matches a hyphen. List singular and plural.
+# A name not listed falls back to the name itself and its simple plural.
+# Add a word here only if it plainly refers to the object, not just to its surroundings.
+
+person: [person, persons, people, man, men, woman, women, boy, boys, girl, girls, child, children,
+         kid, kids, pedestrian, pedestrians, adult, adults, individual, individuals, lady, ladies,
+         gentleman, gentlemen, toddler, toddlers, teenager, teenagers, tourist, tourists, visitor,
+         visitors, shopper, shoppers, cyclist, cyclists, runner, runners, jogger, joggers, someone]
+
+booth: [booth, booths, kiosk, kiosks, stall, stalls]
+building: [building, buildings, skyscraper, skyscrapers, townhouse, townhouses, house, houses,
+           high-rise, high-rises]
+car: [car, cars, automobile, automobiles, vehicle, vehicles, sedan, sedans]
+crane: [crane, cranes]
+display counter: [display counter, display counters, counter, counters, display case, display cases]
+flamingo: [flamingo, flamingos, flamingoes, bird, birds]
+pillar: [pillar, pillars, column, columns]
+pink building: [building, buildings, townhouse, townhouses, house, houses]
+safety fence: [safety fence, safety fences, fence, fences, fencing, barrier, barriers]
+snow-covered pine tree: [snow-covered pine tree, pine tree, pine trees, pine, pines, tree, trees,
+                         evergreen, evergreens]
+street light: [street light, street lights, streetlight, streetlights, lamppost, lampposts,
+               lamp post, lamp posts, light pole, light poles]
+tent: [tent, tents, canopy, canopies]
+tree: [tree, trees]

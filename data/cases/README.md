@@ -10,7 +10,7 @@ code and rerun. Guangzhao's CSV lives in `data/raw/` and is not committed.
 | `test_candidates.csv` | 14 untouched cases for E4: 10 negative/partial + 4 positive, 7 static / 7 dynamic. Never used for tuning. |
 | `selection_manifest.csv` | Per selected case: role, rank, source video and the CSV scores. |
 | `experiment_uids.yaml` | uid lists per experiment, in rank order: a budget cut takes a prefix (E1→6, E2→4) and stays balanced. `scripts/fill_configs.py` copies them into `configs/`. |
-| `human_check_40.csv` | **Replaced.** Drawn for labelling 40 of Guangzhao's ReCamMaster outputs (§6.4), but he did not keep them (17 Oct); one of the 40 is also missing from his archive. Kept as a record. The human check now labels our own 14 E0/E0-S clips (see *Human check (H5)* below). |
+| `human_check_40.csv` | **Replaced (22 Oct).** Drawn for labelling 40 of Guangzhao's ReCamMaster outputs (§6.4), but he did not keep them (17 Oct); one of the 40 is also missing from his archive. Kept as a record. Agreed with him on 22 Oct: the human check now labels our own 14 E0/E0-S clips (see *Human check (H5)* below). |
 | `request_46.csv` | What we asked Guangzhao for on 16 Oct (6 first-check cases + the 40). |
 | `rebuild_list.csv` | All 74 cases to rebuild from the PersistBench dataset (Dev + Test + human check). |
 | `smoke.csv` | ReCamMaster's own example, for the wrapper check. |
@@ -20,6 +20,23 @@ Rules (playbook §10):
 - **One video, one split:** a video is in exactly one split, with at most one case per video per split.
 - **Balance:** every block is half static, half dynamic.
 - **Key:** join to Guangzhao's CSV on (subset, uid), because 5 uids appear in both subsets.
+
+## Captions (H2)
+
+`prompt` comes from `vmem.data.captions`: one fixed automatic captioner for all 34 cases, then a hand recheck that fixes factual errors only.
+
+| File | What |
+|---|---|
+| `caption_settings.yaml` | Tool, exact model id, temperature. Changing any of it means recaptioning every case. |
+| `caption_instruction.txt` | The instruction given to the captioner. Its sha256 is recorded with every caption. |
+| `captions.csv` | The record: raw and final text, edited or not and why, object mentioned or not, reviewers, model version, date. |
+| `captions_recheck.csv` | The working sheet the three reviewers fill in; `apply` validates it. |
+
+- **Input:** the captioner sees only the case's 81-frame `source.mp4`, never the reference view.
+- **Edit rules:** an edit must fix a factual error that a reviewer marked, and must give a reason. It may not add or remove a mention of the tracked object (PersistBench's `object_name`), because naming the object could change whether the model keeps it. `apply` refuses any edit that breaks these rules.
+- **Into the tables:** `vmem.data.prepare` copies each reviewed caption into `prompt` and into `case.json`. It never calls the API.
+- **Not reviewed yet:** a case without a reviewed caption keeps an empty `prompt`, and `vmem.experiments.run` refuses it.
+- **API key:** `GEMINI_API_KEY` comes from the environment or from a gitignored `.env` (see `.env.example`).
 
 ## Camera convention (H1)
 

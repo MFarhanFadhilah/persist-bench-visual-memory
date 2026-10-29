@@ -1,0 +1,6 @@
+# One fixed captioning method for every Dev and Test case (vmem/data/captions.py, H2).
+# Changing any of these means recaptioning all cases (`generate --force`), never a subset.
+tool: gemini
+model: gemini-3.6-flash           # the exact Gemini model id as listed by the API; recorded per caption
+temperature: 0.0
+instruction_file: caption_instruction.txt   # identified by its sha256 in captions.csv and case.json
