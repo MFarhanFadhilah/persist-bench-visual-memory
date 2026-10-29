@@ -111,3 +111,18 @@ near ring, per-head hidden-frame maps, the conditional pass only, and the decisi
    - Disclosure: before this amendment, the kept case's step-0 *R* by block and both output videos
      (qualitatively: kept holds, lost smears in the hidden frames) had been seen. No attention or state
      from the lost case had been looked at.
+4. **28 Oct, correction to amendment 3's disclosure.** The kept case's step-0 *R* is ≥ 2 in **29** of 30 blocks
+   (only block 0, 1.59, is below), not 28: a miscount when amendment 3 was written. Nothing else changes.
+5. **29 Oct: the lost case is a camera-following failure; screening a replacement.** Tracking the object through the
+   outputs (SAM2) showed the lost output draws the tower sharply but turns away from the requested camera from its
+   first frames, so the tower leaves its view before the hidden frames (`docs/e3m_notes.md`, findings 17-18). Its
+   results describe that failure, not a memory failure. A replacement is screened among captioned Dev failure cases
+   whose media we have: `Entertainment_Ll9U_MyJ-fw_0000007_obj_0002` and `Howto_Style_YMZwrwxbEsA_0000002_obj_0001`
+   (dynamic subset; Guangzhao's visible permanence 1.0, invisible 0), generated without logging
+   (`configs/e3s_screen.yaml`). **Rule:** keep a candidate if (a) its output follows the requested camera - the
+   tracked object overlaps the requested position with IoU >= 0.3 on average over the latent frames where the input
+   shows it - and (b) the object is absent or clearly changed in the hidden frames (tracked area at most 50% of its
+   visible-frame average, or a visible identity change, shown with the frames). If both qualify, keep the one whose
+   camera setup is closer to the kept case's. If neither does, report it and look for media of the other Dev
+   failure cases. The kept candidate is then logged as in E3M under a further amendment.
+

@@ -1,0 +1,132 @@
+"""Token sets for mask_object_attention: which queries and which keys, from the input view only (rule 12)."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from vmem.data.tokens import TokenGrid, knockout_keys  # noqa: E402
+
+GRID = TokenGrid(num_video_frames=13, height=64, width=80)      # 4 latent frames of 4 x 5 tokens
+F, PER = GRID.f, GRID.per_frame
+
+
+def object_grid():
+    g = np.zeros((F, GRID.h, GRID.w), bool)
+    g[:2, 1:3, 1:3] = True                                         # the input shows it in frames 0-1
+    return g
+
+
+def test_object_keys_are_the_input_objects_tokens():
+    keys = knockout_keys(object_grid(), GRID, "input_object")
+    assert (keys >= F * PER).all()                                 # input half of the sequence
+    want = np.flatnonzero(object_grid().reshape(-1)) + F * PER
+    assert np.array_equal(keys, want)
+
+
+def test_random_keys_match_the_object_frame_by_frame_and_avoid_it():
+    obj = object_grid()
+    keys = knockout_keys(obj, GRID, "random_input", seed=3)
+    local = keys - F * PER
+    frames, cells = local // PER, local % PER
+    assert np.array_equal(np.bincount(frames, minlength=F), obj.reshape(F, -1).sum(1))   # same count per frame
+    assert not obj.reshape(F, -1)[frames, cells].any()                                    # never on the object
+    assert np.array_equal(keys, knockout_keys(obj, GRID, "random_input", seed=3))         # reproducible
+    assert not np.array_equal(keys, knockout_keys(obj, GRID, "random_input", seed=4))
+
+
+def test_refusals():
+    with pytest.raises(ValueError, match="no object tokens"):
+        knockout_keys(np.zeros((F, GRID.h, GRID.w), bool), GRID)
+    with pytest.raises(ValueError, match="input_object or random_input"):
+        knockout_keys(object_grid(), GRID, "reference_object")
+
+
+def test_a_case_gets_its_knockout_sets_from_the_input_view_only(tmp_path):
+    """Hidden frames choose the queries, the input mask the keys; the reference mask changes nothing (rule 12)."""
+    pytest.importorskip("torch")
+    import dataclasses
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import make_synthetic_case
+
+    from vmem.data.cases import load_cases
+    from vmem.data.inputs import load_mask
+    from vmem.data.tokens import latent_frames_from_video_frames, mask_to_token_grid, parse_frame_ranges
+    from vmem.models.recammaster import build_token_info
+
+    grid = TokenGrid()
+    make_synthetic_case.main(["--out", str(tmp_path)])
+    (case,) = load_cases(ROOT / "data" / "cases" / "synthetic.csv", str(tmp_path / "data"))
+    cfg = {"hooks": {"ablation": {"mode": "mask_object_attention", "blocks": [18], "keys": "input_object"}}}
+    info = build_token_info(case, cfg, grid)
+    hidden = latent_frames_from_video_frames(parse_frame_ranges(case.hidden_frames), grid)
+    assert np.array_equal(info.ablation_tokens, np.concatenate([np.arange(k * grid.per_frame, (k + 1) * grid.per_frame)
+                                                                for k in hidden]))
+    src = mask_to_token_grid(load_mask(case.source_mask, grid), grid)
+    assert np.array_equal(info.ablation_keys, knockout_keys(src, grid, "input_object"))
+    without_reference = build_token_info(dataclasses.replace(case, reference_mask=None), cfg, grid)
+    assert np.array_equal(without_reference.ablation_tokens, info.ablation_tokens)
+    assert np.array_equal(without_reference.ablation_keys, info.ablation_keys)
+    with pytest.raises(ValueError, match="hidden_frames"):
+        build_token_info(dataclasses.replace(case, hidden_frames=""), cfg, grid)
+
+
+def test_the_knockout_runs_and_undoes_itself_on_the_stand_in(tmp_path):
+    """The HookManager path on the CPU stand-in (60 tokens per latent frame): the output changes while the knockout
+    is attached and is back to the baseline after it is removed. Token sets are given in the stand-in's grid; the
+    real model's grid is covered by the block-level tests in tests/test_ablation.py."""
+    pytest.importorskip("torch")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import make_synthetic_case
+
+    from vmem.config import load_config
+    from vmem.data.cases import load_cases
+    from vmem.models.hooks import HookManager, TokenInfo
+    from vmem.models.recammaster import generate
+    from vmem.models.tiny_recammaster import LATENT_HEIGHT, LATENT_WIDTH, load_pipeline
+
+    make_synthetic_case.main(["--out", str(tmp_path)])
+    (case,) = load_cases(ROOT / "data" / "cases" / "synthetic.csv", str(tmp_path / "data"))
+    cfg = load_config(ROOT / "configs" / "rehearse.yaml")
+    cfg["sampling"]["steps"] = 3
+    pipe, _ = load_pipeline(cfg)
+    per, frames = LATENT_HEIGHT * LATENT_WIDTH, 21
+    tokens = TokenInfo(num_frames=frames, per_frame=per, query_idx=np.arange(1), query_frame=np.zeros(1, int),
+                       ablation_tokens=np.arange(16 * per, 21 * per),
+                       ablation_keys=frames * per + np.arange(0, 12 * per, 3))
+
+    def as_array(imgs):
+        return np.stack([np.asarray(im, dtype=np.float32) for im in imgs])
+
+    base = as_array(generate(pipe, case, cfg, None)[0])
+    hooks = HookManager(pipe, {"ablation": {"mode": "mask_object_attention", "blocks": [0, 1], "steps": "all"}},
+                        3, tokens)
+    try:
+        cut = as_array(generate(pipe, case, cfg, hooks)[0])
+    finally:
+        hooks.remove()
+    again = as_array(generate(pipe, case, cfg, None)[0])
+    assert not np.allclose(cut, base)
+    np.testing.assert_array_equal(again, base)
+
+
+def test_knockout_settings_are_checked(tmp_path):
+    pytest.importorskip("torch")
+    from vmem.models.hooks import HookManager, TokenInfo
+    from vmem.models.tiny_recammaster import load_pipeline
+
+    pipe, _ = load_pipeline({"model": {}})
+    tokens = TokenInfo(num_frames=21, per_frame=1560, query_idx=np.arange(3), query_frame=np.zeros(3, int),
+                       ablation_tokens=np.arange(5), ablation_keys=np.arange(32760, 32770))
+    with pytest.raises(ValueError, match="ablation.keys must be one of"):
+        HookManager(pipe, {"ablation": {"mode": "mask_object_attention", "blocks": [0], "keys": "reference"}},
+                    2, tokens)
+    with pytest.raises(ValueError, match="applies to mask_object_attention only"):
+        HookManager(pipe, {"ablation": {"mode": "zero_branch", "blocks": [0], "keys": "input_object"}},
+                    2, tokens)
+    with pytest.raises(ValueError, match="needs the case's hidden frames"):
+        HookManager(pipe, {"ablation": {"mode": "mask_object_attention", "blocks": [0]}}, 2, None)

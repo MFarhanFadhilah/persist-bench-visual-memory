@@ -1,0 +1,21 @@
+# E3S - screening a replacement failure case for E3M (prereg/E3M.md, amendment 5). Plain generation, no logging.
+#
+# E3M's lost case turned out to be a failure to follow the requested camera, not a memory failure
+# (docs/e3m_notes.md, findings 17-18). These are the captioned Dev failure cases whose media we have (both from
+# the dynamic subset). Each output is screened afterwards with SAM2 tracking and the camera check; the rule for
+# keeping one is in the amendment.
+inherit: base.yaml
+experiment: E3S
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<table with the team's captions>
+  uids:
+    - Entertainment_Ll9U_MyJ-fw_0000007_obj_0002
+    - Howto_Style_YMZwrwxbEsA_0000002_obj_0001
+
+compute:
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 1.50

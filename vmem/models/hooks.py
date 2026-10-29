@@ -72,6 +72,7 @@ class TokenInfo:
     query_frame: np.ndarray           # latent frame of each query
     source_object: np.ndarray | None = None   # bool over full sequence
     ablation_tokens: np.ndarray | None = None  # token idx for masked ablation
+    ablation_keys: np.ndarray | None = None    # key idx mask_object_attention drops (input view only)
     query_source: str = "grid"        # "reference_mask" | "grid"
     height: int | None = None         # token grid rows per latent frame (30)
     width: int | None = None          # token grid columns per latent frame (52)
@@ -225,6 +226,15 @@ class HookManager:
             return self.step in steps and self.branch in branches
 
         self.ablation_active = is_active
+        query_tokens = drop_tokens = None
+        if mode == "mask_object_attention":
+            if a.get("keys", "input_object") not in ablation_modes.KNOCKOUT_KEYS:
+                raise ValueError(f"ablation.keys must be one of {ablation_modes.KNOCKOUT_KEYS}, got {a.get('keys')!r}")
+            if self.tokens is None or self.tokens.ablation_tokens is None or self.tokens.ablation_keys is None:
+                raise ValueError("mask_object_attention needs the case's hidden frames and input mask")
+            query_tokens, drop_tokens = self.tokens.ablation_tokens, self.tokens.ablation_keys
+        elif a.get("keys") is not None:
+            raise ValueError(f"ablation.keys applies to mask_object_attention only, not {mode!r}")
         if mode in ablation_modes.SWAP_MODES:
             if a.get("token_mask"):
                 raise ValueError(
@@ -236,7 +246,7 @@ class HookManager:
                 ablation_modes.ablated(
                     self.pipe, blocks, mode,
                     attention=a.get("attention", "identity"), scale=a.get("scale"),
-                    active=is_active, warn=False,
+                    active=is_active, warn=False, query_tokens=query_tokens, drop_tokens=drop_tokens,
                 )
             )
             return

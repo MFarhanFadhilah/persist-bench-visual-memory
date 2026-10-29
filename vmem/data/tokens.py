@@ -250,6 +250,29 @@ def source_object_key_mask(src_grid: np.ndarray, grid: TokenGrid) -> np.ndarray:
     return full
 
 
+def knockout_keys(src_grid: np.ndarray, grid: TokenGrid, kind: str = "input_object", seed: int = 0) -> np.ndarray:
+    """Input-video key tokens for ``mask_object_attention``, from the input mask only (AGENTS.md rule 12).
+
+    ``input_object``: every token of the input's object, in every frame that shows it. ``random_input``: the
+    control - in each input frame, as many tokens as the object has there, drawn from that frame's other tokens.
+    """
+    obj = np.asarray(src_grid, dtype=bool).reshape(grid.f, grid.per_frame)
+    offset = grid.f * grid.per_frame
+    rng = np.random.default_rng(seed)
+    parts = []
+    for t in range(grid.f):
+        where = np.flatnonzero(obj[t])
+        if kind == "random_input":
+            where = np.sort(rng.choice(np.flatnonzero(~obj[t]), size=len(where), replace=False))
+        elif kind != "input_object":
+            raise ValueError(f"knockout keys must be input_object or random_input, got {kind!r}")
+        parts.append(offset + t * grid.per_frame + where)
+    out = np.concatenate(parts).astype(np.int64)
+    if out.size == 0:
+        raise ValueError("the input mask has no object tokens: nothing to knock out")
+    return out
+
+
 # ----------------------------------------------------------------- token groups
 GROUP_KINDS = ("object", "near", "background")
 VIDEOS = ("generated", "input")

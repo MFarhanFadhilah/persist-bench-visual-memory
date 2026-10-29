@@ -111,6 +111,8 @@ make setup && make rehearse   # synthetic case -> sweep -> block ranking, all re
   hooks:
     ablation:      {blocks: [0, 1, 2], steps: all | early_third | late_third | [..] | {start, end},
                     mode: zero_branch | zero_attn, branches: [cond, uncond], token_mask: hidden_target}
+                   # or mode: mask_object_attention, keys: input_object | random_input - hidden-frame
+                   # queries cannot attend to the input object's tokens (or a random control set)
     attention_log: {blocks: all, steps: [0, 5, 10], branch: cond, max_query_tokens: 64}
     attention_maps: {blocks: all, steps: all, branch: cond, heads: all | mean,
                      directions: [generated_to_input, input_to_generated],
