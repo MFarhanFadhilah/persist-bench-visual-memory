@@ -1,0 +1,29 @@
+# E0-T — step-count check (playbook §7 budget option 4; docs/ablation_plan.md section 6).
+# The 6 E0 cases at 30 denoising steps instead of 50, seed 0, nothing else changed. The 50-step
+# clips are E0's own (outputs/E0/baseline/), so this adds only 6 clips.
+# Read with: python -m vmem.analysis.steps_check (pre-registration: prereg/E0T.md).
+# If it passes, later experiments MAY run at 30 steps, each with its own baseline at 30 steps;
+# E0, E0-S and the final test (E4) stay at 50.
+inherit: base.yaml
+experiment: E0T
+
+cases:
+  table: data/cases/dev.csv
+  uids:   # the E0 cases (configs/e0_baseline.yaml)
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000   # static positive
+    - People_Blogs_p5g7R15lp9M_0000024_obj_0033   # dynamic positive
+    - Science_Technology_ZliGc5gke4A_0000002_obj_0000   # static positive
+    - Entertainment_Ll9U_MyJ-fw_0000007_obj_0002   # dynamic negative
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003   # static negative
+    - Howto_Style_YMZwrwxbEsA_0000002_obj_0001   # dynamic negative
+
+conditions:
+  - name: steps30
+    override:
+      sampling:
+        steps: 30
+
+# No attention logging or Tweedie here: they only observe, and E0 already has them at 50 steps.
+
+compute:
+  max_usd: 0.90     # 6 x (0.5 + 11.8 x 30/50) min ~ 45 min + 7 min load ~ $0.78 at $0.89/h
