@@ -17,6 +17,17 @@ poses are relative to its first pose (training convention); when blank, to the t
 are, which is the whole difference between the conventions (H1):
 
     python -m vmem.data.cameras --media ~/pb_prepared
+    python -m vmem.data.cameras --media ~/pb_prepared --scale-report
+
+**Translation scale (H1, part 2).** ReCamMaster was trained on Unreal Engine cameras converted to
+metres (``/100`` in its scripts): starting 3-10 m from the subject and moving 1/4-1 of that
+distance; its presets move 1-2 m over the 21 latent poses. PersistBench's poses come from
+reconstructions of 360-degree videos and pass through its data generation unchanged, so their
+translation unit is not metres by construction. ``--scale-report`` prints each case's camera path
+over the 21 latent poses and the single global factor that would bring the median case to a
+preset-like path. ``sampling.camera_translation_scale`` (default 1.0, i.e. unchanged) applies such
+a factor to the translations of the relative poses; rotations are never changed. It is a setting
+to test, not a correction: whether it helps is decided by ``prereg/E0C.md``.
 """
 from __future__ import annotations
 
@@ -30,11 +41,28 @@ if TYPE_CHECKING:
     import pandas as pd
 
 
-def relative_poses(target_c2w: np.ndarray, reference_c2w: np.ndarray | None = None) -> np.ndarray:
-    """(N, 4, 4) target poses relative to ``reference_c2w[0]`` (or ``target_c2w[0]`` if None)."""
+def relative_poses(target_c2w: np.ndarray, reference_c2w: np.ndarray | None = None,
+                   translation_scale: float = 1.0) -> np.ndarray:
+    """(N, 4, 4) target poses relative to ``reference_c2w[0]`` (or ``target_c2w[0]`` if None), with
+    the relative translations multiplied by ``translation_scale`` (1.0 = unchanged)."""
     target = np.asarray(target_c2w, dtype=np.float64)
     origin = target[0] if reference_c2w is None else np.asarray(reference_c2w, dtype=np.float64)[0]
-    return np.linalg.inv(origin) @ target
+    rel = np.linalg.inv(origin) @ target
+    if translation_scale != 1.0:
+        if not translation_scale > 0:
+            raise ValueError(f"translation_scale must be > 0, got {translation_scale}")
+        rel[:, :3, 3] *= float(translation_scale)
+    return rel
+
+
+def path_length(c2w: np.ndarray) -> float:
+    """Total distance travelled by the camera centre (same unit as the poses)."""
+    t = np.asarray(c2w, dtype=np.float64)[:, :3, 3]
+    return float(np.linalg.norm(np.diff(t, axis=0), axis=1).sum())
+
+
+PRESET_PATH = 2.0   # metres over the 21 latent poses: ReCamMaster presets 5-6, 9-10 move 2.0; 7-8 move 1.0
+LATENT_STRIDE = 4   # 81 frames -> 21 latent poses, as ReCamMaster samples them
 
 
 def rotation_deg(a: np.ndarray, b: np.ndarray) -> float:
@@ -63,12 +91,40 @@ def report(media: Path, tables: list[Path]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def scale_report(media: Path, tables: list[Path], target_path: float = PRESET_PATH) -> tuple[pd.DataFrame, float]:
+    """Per case: camera path over the 21 latent poses; and the global factor for the median case."""
+    import pandas as pd
+
+    rows = []
+    for t in tables:
+        for r in pd.read_csv(t, dtype=str, keep_default_na=False).itertuples():
+            d = Path(media) / r.subset / r.uid
+            tgt = np.load(d / "target_c2w.npy")[::LATENT_STRIDE]
+            inp = np.load(d / "input_c2w.npy")[::LATENT_STRIDE]
+            rows.append({"subset": r.subset, "uid": r.uid, "target_path": round(path_length(tgt), 4),
+                         "input_path": round(path_length(inp), 4),
+                         "target_turn_deg": round(rotation_deg(tgt[0], tgt[-1]), 2),
+                         "input_turn_deg": round(rotation_deg(inp[0], inp[-1]), 2)})
+    df = pd.DataFrame(rows)
+    return df, float(target_path / df.target_path.median())
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="H1: first input pose vs first target pose, per case")
     ap.add_argument("--media", required=True, type=Path, help="prepared media root (<subset>/<uid>/...)")
     ap.add_argument("--tables", nargs="+", type=Path,
                     default=[Path("data/cases/dev.csv"), Path("data/cases/test_candidates.csv")])
+    ap.add_argument("--scale-report", action="store_true",
+                    help="camera path lengths and the global translation factor for a preset-like path")
     a = ap.parse_args(argv)
+    if a.scale_report:
+        df, factor = scale_report(a.media, a.tables)
+        print(df.to_string(index=False))
+        print(f"\n{len(df)} cases; target path over 21 latent poses: median {df.target_path.median():.3f}, "
+              f"range {df.target_path.min():.3f}-{df.target_path.max():.3f}. ReCamMaster presets: 1-2 m.")
+        print(f"factor that brings the median case to {PRESET_PATH} m: {factor:.4f} "
+              f"(sampling.camera_translation_scale; one factor for all cases)")
+        return 0
     df = report(a.media, a.tables)
     print(df.to_string(index=False))
     print(f"\n{len(df)} cases; identical first pose in {int(df.identical.sum())}; "
