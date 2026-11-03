@@ -30,7 +30,7 @@ Rules (playbook §10):
 | `caption_settings.yaml` | Tool, exact model id, temperature. Changing any of it means recaptioning every case. |
 | `caption_instruction.txt` | The instruction given to the captioner. Its sha256 is recorded with every caption. |
 | `captions.csv` | The record: raw and final text, edited or not and why, object mentioned or not, reviewers, model version, date. |
-| `captions_recheck.csv` | The working sheet the three reviewers fill in; `apply` validates it. |
+| `captions_recheck.csv` | The recheck sheet, reviewed by Hans only (3 Nov; see the amendment in `prereg/E0.md`); `apply` validates it. |
 
 - **Input:** the captioner sees only the case's 81-frame `source.mp4`, never the reference view.
 - **Edit rules:** an edit must fix a factual error that a reviewer marked, and must give a reason. It may not add or remove a mention of the tracked object (PersistBench's `object_name`), because naming the object could change whether the model keeps it. `apply` refuses any edit that breaks these rules.
@@ -57,7 +57,7 @@ It also writes `matching_variables.csv` and `e3_pairs.csv`, and adds the `e3` li
 - `hidden_frames` counts on ReCamMaster's 81 frames. It is the window PersistBench scores as invisible: frames after the last frame whose official `view_0_visibility` is at least 0.3.
 - Official labels: 46 real files from Guangzhao (19 Oct), plus the other cases rebuilt from the public Hugging Face metadata with `scripts/rebuild_visibility.py`. The script refuses to write anything unless it reproduces every real file exactly; `visibility_sources.csv` in its output says which is which.
 - `out_of_view_frames` (in `matching_variables.csv`) is the mask-based window: when the model can no longer see the object. It starts 0–38 frames earlier across the 34 Dev and Test cases (median 8), because the official labels call the end of the camera's turn "transition" even after the object has left the frame.
-- `prompt` stays blank until the caption question is settled.
+- `prompt` is the finalised caption from data/cases/captions.csv (34 of 34 since 3 Nov; reviewed by Hans only, see the amendment in prereg/E0.md).
 - Archive coverage, checked 17 Oct: all 34 Dev and Test cases are present. 8 scored cases are missing, and 8 cases in the archive have no scores; none of them are ours.
 
 ## Human check (H5)
