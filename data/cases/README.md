@@ -84,8 +84,12 @@ side-by-side qualitative panels. A case is eligible unless its source video is a
 model's visible permanence is < 0.8, or ReCamMaster's 0 is "tracked but rejected" (`why_not` says
 which). `shortlist` ranks 4 static + 4 dynamic, one per video: Dev cases already in a run list
 first (our baseline clip comes free), then other Dev cases, then spare cases, each by how many of
-the other ten models also succeed. Rerunning reproduces the file byte for byte. A case is shown
-only if our own baseline fails it too, and only with a GEN3C clip (`TODO: verify` where one comes from).
+the other ten models also succeed. Rerunning reproduces the file byte for byte. GEN3C outputs from
+Guangzhao (received 29 Oct): the 8 shortlisted + 4 backup cases, exported from his
+output/{subset}/null/gen3c/{uid}/prediction PNGs; 121 frames, 1280x704, 24 fps playback; md5s in
+gen3c_manifest.csv, checked 3 Nov. Videos are kept outside git (~/pb_gen3c_contrast). For panels,
+align by position along the camera path, not by time: GEN3C frame i ↔ our 81-frame clip frame
+round(i*80/120). A case is shown only if our own baseline also fails it.
 
 ## Scoring dataset (H8)
 
