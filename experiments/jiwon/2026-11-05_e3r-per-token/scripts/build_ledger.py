@@ -6,6 +6,7 @@ analysis/e3m_scenarios_q.json (what the requested spot reads in E3M's maps: own 
 Writes analysis/ledger.json and site/ledger/index.html (ledger_template.html with the data inlined).
 """
 import json
+import statistics as _st
 from pathlib import Path
 
 import _paths  # noqa: E402  (puts the repository on sys.path; locations come from the environment)
@@ -24,7 +25,7 @@ plan["clips"] = ([{"test": 1, "file": "lost_boost1.mp4", "title": "test 1: boost
                    "note": "one structure per frame lifted to 7x even, steps 0-9"}] if "boost2" in results["clips"] else [])
 plan["results"] = results
 # the boost audits (before/after mass per boosted call) from each condition's meta.json
-import statistics as _st
+
 OUTB = _paths.RESULTS / "outputs" / "E3B"
 audits = {}
 for cond, key in (("boost_b1_audit_s0", "boost1"), ("localize_b23_t7", "boost2")):
