@@ -81,10 +81,13 @@ def test_a_clip_is_priced_with_its_disk_time():
 
 
 def test_the_dry_run_needs_no_torch():
-    """A laptop without torch can still plan and price E3M."""
+    """A laptop without torch can still plan and price E3M. The disk check is pretended to pass: this is about
+    torch, and a CI runner's free disk (12.8 GiB) is below what E3M's two clips need."""
     import subprocess
 
-    code = ("import sys; sys.modules['torch'] = None\n"
+    code = ("import sys, shutil, collections; sys.modules['torch'] = None\n"
+            "usage = collections.namedtuple('usage', 'total used free')\n"
+            "shutil.disk_usage = lambda path: usage(10**13, 0, 10**13)\n"
             "from vmem.experiments import run\n"
             "sys.exit(run.main(['--config', 'configs/e3_maps.yaml', '--dry-run']))")
     done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
