@@ -47,7 +47,14 @@ from contextlib import contextmanager
 from typing import Any
 
 from vmem.models import seams
-from vmem.models.attention_scale import attention_with_key_boost, attention_with_source_scale, attention_without_keys
+from vmem.models.attention_scale import (
+    attention_with_key_boost,
+    attention_with_source_scale,
+    attention_without_keys,
+    contiguous_queries_per_frame,
+    key_mass,
+    top_queries_per_frame,
+)
 from vmem.models.patching import Patcher, parse_layers
 
 # Modes implemented as forward hooks on an output (vmem.models.hooks); they need no module swap.
@@ -208,23 +215,50 @@ def _module_classes():
                                           drop_idx=self.drop_idx.to(q.device))
 
     class KeyBoostedKernel(torch.nn.Module):
-        """The chosen queries see the chosen keys with a raised logit (boost_key_attention)."""
+        """The chosen queries see the chosen keys with a raised logit (boost_key_attention). With ``candidate_idx``
+        the queries are chosen at every call: in each latent frame, the ``top_per_frame`` candidates with the most
+        attention on the keys are lifted, and the other candidates of that frame are lowered to ``rest_mass`` (the
+        localisation term)."""
 
-        def __init__(self, kernel, num_heads, query_idx, boost_idx, scale, target_mass, active):
+        def __init__(self, kernel, num_heads, query_idx, boost_idx, scale, target_mass, active, *,
+                     candidate_idx=None, top_per_frame=None, tokens_per_frame=None, rest_mass=None,
+                     contiguous=None):
             super().__init__()
             self.kernel = kernel
             self.num_heads = num_heads
-            self.query_idx = torch.as_tensor(query_idx, dtype=torch.long)
+            self.query_idx = None if query_idx is None else torch.as_tensor(query_idx, dtype=torch.long)
             self.boost_idx = torch.as_tensor(boost_idx, dtype=torch.long)
             self.scale, self.target_mass = scale, target_mass
+            self.candidate_idx = None if candidate_idx is None else torch.as_tensor(candidate_idx, dtype=torch.long)
+            self.top_per_frame, self.tokens_per_frame, self.rest_mass = top_per_frame, tokens_per_frame, rest_mass
+            self.contiguous = contiguous          # None, or dict(height, width, high, low, floor, rest_above)
             self.active = active
 
         def forward(self, q, k, v):
             if not self.active():
                 return self.kernel(q, k, v)
-            return attention_with_key_boost(self.kernel, q, k, v, query_idx=self.query_idx.to(q.device),
-                                            boost_idx=self.boost_idx.to(q.device), num_heads=self.num_heads,
-                                            scale=self.scale, target_mass=self.target_mass)
+            boost = self.boost_idx.to(q.device)
+            if self.candidate_idx is None:
+                return attention_with_key_boost(self.kernel, q, k, v, query_idx=self.query_idx.to(q.device),
+                                                boost_idx=boost, num_heads=self.num_heads,
+                                                scale=self.scale, target_mass=self.target_mass)
+            cand = self.candidate_idx.to(q.device)
+            mass = key_mass(self.kernel, q, k, key_idx=boost, num_heads=self.num_heads, query_idx=cand).mean(0)
+            if self.contiguous is None:
+                chosen, rest = top_queries_per_frame(mass, cand, self.tokens_per_frame, self.top_per_frame)
+                groups = None
+            else:
+                c = self.contiguous
+                chosen, groups, rest = contiguous_queries_per_frame(
+                    mass, cand.cpu(), self.tokens_per_frame, c["height"], c["width"], high=c["high"], low=c["low"],
+                    floor=c["floor"], rest_above=c["rest_above"])
+                chosen, rest = chosen.to(q.device), rest.to(q.device)
+                if len(chosen) == 0:
+                    return self.kernel(q, k, v)
+            return attention_with_key_boost(self.kernel, q, k, v, query_idx=chosen, boost_idx=boost,
+                                            num_heads=self.num_heads, scale=self.scale, target_mass=self.target_mass,
+                                            rest_idx=rest if self.rest_mass is not None else None,
+                                            rest_mass=self.rest_mass, group_of_query=groups)
 
     class ZeroCameraEncoder(torch.nn.Module):
         def __init__(self, encoder, active):
@@ -269,6 +303,11 @@ def ablated(
     query_tokens: Any = None,
     drop_tokens: Any = None,
     target_mass: float | None = None,
+    candidate_tokens: Any = None,
+    top_per_frame: int | None = None,
+    tokens_per_frame: int | None = None,
+    rest_mass: float | None = None,
+    contiguous: dict | None = None,
 ) -> Iterator[Any]:
     """Apply a module-swap ablation (:data:`SWAP_MODES`) to ``layers`` for the duration of the block.
 
@@ -277,12 +316,28 @@ def ablated(
     Every patch is undone on exit, including on an exception: one pipeline object serves every clip
     of a run. ``mask_object_attention`` needs ``query_tokens`` and ``drop_tokens`` (token indices);
     ``boost_key_attention`` needs the same two (``drop_tokens`` are then the keys to raise) and exactly one of
-    ``scale`` (a fixed factor on the odds) or ``target_mass`` (the attention mass to lift each query to).
+    ``scale`` (a fixed factor on the odds) or ``target_mass`` (the attention mass to lift each query to). Instead of
+    fixed ``query_tokens`` it can choose them at every call from ``candidate_tokens``: the ``top_per_frame`` with the
+    most attention on the keys in each latent frame (``tokens_per_frame``), lowering the other candidates of the frame
+    to ``rest_mass`` when given (the localisation term).
     """
     check_mode(mode)
-    if mode in ("mask_object_attention", "boost_key_attention") and (
+    dynamic = mode == "boost_key_attention" and candidate_tokens is not None
+    if dynamic and contiguous is None and (top_per_frame is None or tokens_per_frame is None
+                                           or int(top_per_frame) < 1 or len(candidate_tokens) == 0):
+        raise ValueError("boost_key_attention with candidate_tokens needs top_per_frame >= 1 and tokens_per_frame")
+    if dynamic and contiguous is not None:
+        need = {"height", "width", "high", "low", "floor", "rest_above"}
+        if tokens_per_frame is None or set(contiguous) != need or not 0 < contiguous["low"] <= contiguous["high"] <= 1:
+            raise ValueError(f"boost_key_attention: contiguous needs {sorted(need)} with 0 < low <= high <= 1, "
+                             "and tokens_per_frame")
+    if dynamic and rest_mass is not None and not 0 < float(rest_mass) < 1:
+        raise ValueError("boost_key_attention: rest_mass must be in (0, 1)")
+    if mode in ("mask_object_attention", "boost_key_attention") and not dynamic and (
             query_tokens is None or drop_tokens is None or len(query_tokens) == 0 or len(drop_tokens) == 0):
         raise ValueError(f"{mode} needs non-empty query_tokens and drop_tokens")
+    if dynamic and (drop_tokens is None or len(drop_tokens) == 0):
+        raise ValueError("boost_key_attention needs non-empty drop_tokens (the keys to raise)")
     if mode == "boost_key_attention":
         if (scale is None) == (target_mass is None):
             raise ValueError("boost_key_attention needs exactly one of scale and target_mass")
@@ -328,7 +383,9 @@ def ablated(
                 owner, attribute = seams.attention_kernel_owner(block)
                 kernel = KeyBoostedKernel(seams.attention_kernel(block), seams.attention_heads(block), query_tokens,
                                           drop_tokens, None if target_mass is not None else float(scale), target_mass,
-                                          active)
+                                          active, candidate_idx=candidate_tokens, top_per_frame=top_per_frame,
+                                          tokens_per_frame=tokens_per_frame, rest_mass=rest_mass,
+                                          contiguous=contiguous)
                 patcher.set(owner, attribute, kernel)
             elif mode in ("identity_attention", "identity_attention_no_camera"):
                 owner, attribute = seams.attention_kernel_owner(block)

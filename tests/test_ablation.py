@@ -401,3 +401,93 @@ def test_boost_key_attention_refuses_bad_settings(pipe):
             ablation.ablated(pipe, [0], "boost_key_attention", warn=False, target_mass=1.5, query_tokens=three,
                              drop_tokens=three):
         pass
+
+
+def test_boost_with_per_frame_selection_lifts_the_top_readers_and_lowers_the_rest(pipe):
+    """candidate queries (generated frames 1..): per frame the top-N readers of the keys reach the target mass, the
+    other candidates of the frame drop to at most rest_mass, frame 0 and the input video are untouched."""
+    from vmem.models.attention_scale import key_mass
+    block = pipe.dit.blocks[0]
+    kernel = seams.attention_kernel(block)
+    torch.manual_seed(8)
+    q, k = (torch.randn(1, S, DIM) for _ in range(2))
+    boost_idx = torch.arange(S // 2, S // 2 + 30)
+    cand = torch.arange(PER, F * PER)                                   # generated frames 1..F-1
+    top, target, rest = 5, 0.5, 0.02
+    indicator = torch.zeros(1, S, DIM)
+    indicator[:, boost_idx, 0::DIM // HEADS] = 1.0
+    with torch.no_grad():
+        before = key_mass(kernel, q, k, key_idx=boost_idx, num_heads=HEADS)[0]              # head-averaged, every token
+        with ablation.ablated(pipe, [0], "boost_key_attention", warn=False, target_mass=target, drop_tokens=boost_idx,
+                              candidate_tokens=cand, top_per_frame=top, tokens_per_frame=PER, rest_mass=rest):
+            got = block.self_attn.attn(q, k, indicator)
+        plain = kernel(q, k, indicator)
+    after = got.view(1, S, HEADS, DIM // HEADS)[0, :, :, 0]                                # per token, per head
+    for f in range(1, F):
+        tokens = torch.arange(f * PER, (f + 1) * PER)
+        order = tokens[torch.argsort(before[tokens], descending=True)]
+        chosen, others = order[:top], order[top:]
+        assert (after[chosen].mean(-1) >= min(target, 1.0) - 2e-2).all() or (before[chosen] >= target).all()
+        assert (after[others] <= rest + 2e-2).all()
+    torch.testing.assert_close(got[:, :PER], plain[:, :PER])                                  # frame 0 untouched
+    torch.testing.assert_close(got[:, S // 2:], plain[:, S // 2:])                           # input video untouched
+
+
+def test_boost_selection_refuses_bad_settings(pipe):
+    three = torch.arange(3)
+    with pytest.raises(ValueError, match="top_per_frame"), \
+            ablation.ablated(pipe, [0], "boost_key_attention", warn=False, scale=2.0, drop_tokens=three,
+                             candidate_tokens=three):
+        pass
+    with pytest.raises(ValueError, match="rest_mass"), \
+            ablation.ablated(pipe, [0], "boost_key_attention", warn=False, scale=2.0, drop_tokens=three,
+                             candidate_tokens=three, top_per_frame=1, tokens_per_frame=PER, rest_mass=2.0):
+        pass
+
+
+def test_contiguous_selection_takes_one_structure_with_its_skirt_and_leaves_noise_frames_alone():
+    """Two blobs in a frame: the heavier connected one is chosen with its weak skirt (hysteresis), the other is in the
+    rest; a frame with a weak but concentrated spread is still selected; a frame below the floor is untouched."""
+    from vmem.models.attention_scale import contiguous_queries_per_frame
+    h, w = 6, 8
+    per = h * w
+    grid = torch.zeros(3, h, w)
+    grid[0, 1, 1:3] = 1.0                                                    # structure A: two strong tokens
+    grid[0, 1, 3], grid[0, 1, 4] = 0.3, 0.25                                 # ... and its weak skirt
+    grid[0, 4, 6] = 0.9                                                      # structure B: one strong token, lighter
+    grid[0, 0, 7] = 0.1                                                      # below the grow threshold: rest
+    grid[1, 2:4, 2:4] = 0.08                                                 # weak spread in one area (peak 0.08)
+    grid[2] = 0.01                                                           # noise, below the floor
+    cand = torch.arange(0, 3 * per)
+    chosen, frames, rest = contiguous_queries_per_frame(grid.reshape(-1), cand, per, h, w, high=0.5, low=0.2,
+                                                        floor=0.05, rest_above=0.05)
+    def tok(f, i, j): return f * per + i * w + j
+    assert set(chosen.tolist()) == {tok(0, 1, 1), tok(0, 1, 2), tok(0, 1, 3), tok(0, 1, 4),
+                                    tok(1, 2, 2), tok(1, 2, 3), tok(1, 3, 2), tok(1, 3, 3)}
+    assert frames.tolist() == [0, 0, 0, 0, 1, 1, 1, 1]
+    assert set(rest.tolist()) == {tok(0, 4, 6), tok(0, 0, 7)}                # B and the stray token are lowered
+    assert not any(t >= 2 * per for t in chosen.tolist() + rest.tolist())    # frame 2 untouched
+
+
+def test_common_lift_raises_a_structures_mean_mass_and_keeps_its_profile(pipe):
+    from vmem.models.attention_scale import attention_with_key_boost, key_mass
+    block = pipe.dit.blocks[0]
+    kernel = seams.attention_kernel(block)
+    torch.manual_seed(9)
+    q, k = (torch.randn(1, S, DIM) for _ in range(2))
+    boost_idx = torch.arange(S // 2, S // 2 + 30)
+    chosen = torch.arange(PER + 3, PER + 15)                                 # a "structure" in generated frame 1
+    groups = torch.ones(len(chosen), dtype=torch.long)
+    indicator = torch.zeros(1, S, DIM)
+    indicator[:, boost_idx, 0::DIM // HEADS] = 1.0
+    target = 0.5
+    with torch.no_grad():
+        before = kernel(q, k, indicator).view(1, S, HEADS, DIM // HEADS)[0, chosen, :, 0]       # per token, per head
+        got = attention_with_key_boost(kernel, q, k, indicator, query_idx=chosen, boost_idx=boost_idx,
+                                       num_heads=HEADS, target_mass=target, group_of_query=groups)
+        after = got.view(1, S, HEADS, DIM // HEADS)[0, chosen, :, 0]
+    assert torch.allclose(after.mean(0), torch.full((HEADS,), target), atol=2e-2)   # the structure's mean per head
+    for hd in range(HEADS):                                                   # same ordering of tokens: profile kept
+        assert torch.equal(torch.argsort(before[:, hd]), torch.argsort(after[:, hd]))
+    assert (after >= before - 1e-4).all()
+    assert len(key_mass(kernel, q, k, key_idx=boost_idx, num_heads=HEADS)[0]) == S

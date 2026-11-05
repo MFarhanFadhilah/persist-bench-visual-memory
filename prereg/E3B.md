@@ -55,3 +55,17 @@ Written 5 Nov 2026, before the first clip. Not yet committed or run.
    the boost only. Consequence for the decision rule: the control clause is void, so a positive result shows that
    this boost changes the placement but not that the change is specific to the object's keys; that specificity would
    need the control (or a different key set) in a later run.
+
+2. **5 Nov 2026, before the first clip (Jiwon, idea 2):** a second condition, `localize_b23_t7`, blocks 2 and 3,
+   denoising steps 0-9 only, both CFG passes. Queries are chosen at every call from the generated video's frames 1-20
+   by the model's own attention: on each frame's 30x52 grid of p(t) (head-averaged mass on the input object's keys),
+   seeds are tokens with p >= max(0.5 x the frame's peak, 0.5 x even); each seed grows through 8-connected neighbours
+   with p >= 0.2 x peak; the seed-containing region with the largest mass is the frame's structure. One factor per
+   structure and head (bisection) lifts the structure's MEAN mass to 7 x even, so the structure's profile is kept;
+   the frame's other tokens above 1 x even are lowered to 1 x even (the localisation term); frames without a seed are
+   untouched, as are frame 0 and the input video. Code: `contiguous_queries_per_frame`, `_common_scale` in
+   `vmem/models/attention_scale.py`; tests in `tests/test_ablation.py` / `tests/test_knockout_tokens.py`.
+   Hypothesis (H2): concentrating and strengthening the early read of the input object in every generated frame
+   keeps the tower nearer the requested position than the baseline. Same primary outcome and decision rule as H1
+   (visible-frame IoU with the requested footprint +0.15, hidden frames with the object +2), judged per condition;
+   no control clip (amendment 1 applies). Budget: +1 clip, about +$0.55; cap raised to $1.50.

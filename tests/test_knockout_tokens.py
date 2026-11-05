@@ -214,3 +214,67 @@ def test_the_boost_runs_and_undoes_itself_on_the_stand_in(tmp_path):
     assert abs(record["target_mass"] - 3.5 * len(keys) / (2 * frames * per)) < 1e-9
     with pytest.raises(ValueError, match="exactly one of target_ratio"):
         HookManager(pipe, {"ablation": {"mode": "boost_key_attention", "blocks": [1]}}, 3, tokens)
+
+
+def test_boost_selection_settings_reach_the_record(tmp_path):
+    pytest.importorskip("torch")
+    from vmem.models.hooks import HookManager, TokenInfo
+    from vmem.models.tiny_recammaster import load_pipeline
+
+    pipe, _ = load_pipeline({"model": {}})
+    tokens = TokenInfo(num_frames=21, per_frame=60, query_idx=np.arange(3), query_frame=np.zeros(3, int),
+                       ablation_keys=21 * 60 + np.arange(0, 600, 3), boost_tokens=np.arange(0, 12))
+    hooks = HookManager(pipe, {"ablation": {"mode": "boost_key_attention", "blocks": [2, 3], "steps": [0, 1, 2],
+                                            "queries": "top_per_frame", "target_ratio": 7.0, "rest_ratio": 1.0}},
+                        3, tokens)
+    try:
+        rec = hooks.describe()["ablation"]["boost"]
+    finally:
+        hooks.remove()
+    share = 200 / (2 * 21 * 60)
+    assert rec["selection"]["queries"] == "top_per_frame" and rec["selection"]["top_per_frame"] == 12
+    assert abs(rec["target_mass"] - 7.0 * share) < 1e-9 and abs(rec["selection"]["rest_mass"] - share) < 1e-9
+    with pytest.raises(ValueError, match="ablation.queries must be"):
+        HookManager(pipe, {"ablation": {"mode": "boost_key_attention", "blocks": [2], "queries": "everything",
+                                        "target_ratio": 7.0}}, 3, tokens)
+
+
+def test_contiguous_boost_settings_reach_the_record_and_run_on_the_stand_in(tmp_path):
+    pytest.importorskip("torch")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import make_synthetic_case
+
+    from vmem.config import load_config
+    from vmem.data.cases import load_cases
+    from vmem.models.hooks import HookManager, TokenInfo
+    from vmem.models.recammaster import generate
+    from vmem.models.tiny_recammaster import LATENT_HEIGHT, LATENT_WIDTH, load_pipeline
+
+    make_synthetic_case.main(["--out", str(tmp_path)])
+    (case,) = load_cases(ROOT / "data" / "cases" / "synthetic.csv", str(tmp_path / "data"))
+    cfg = load_config(ROOT / "configs" / "rehearse.yaml")
+    cfg["sampling"]["steps"] = 3
+    pipe, _ = load_pipeline(cfg)
+    per, frames = LATENT_HEIGHT * LATENT_WIDTH, 21
+    keys = frames * per + np.arange(0, 12 * per, 3)
+    tokens = TokenInfo(num_frames=frames, per_frame=per, query_idx=np.arange(1), query_frame=np.zeros(1, int),
+                       ablation_keys=keys, boost_tokens=np.arange(0, 20), height=LATENT_HEIGHT, width=LATENT_WIDTH)
+
+    def as_array(imgs):
+        return np.stack([np.asarray(im, dtype=np.float32) for im in imgs])
+
+    base = as_array(generate(pipe, case, cfg, None)[0])
+    hooks = HookManager(pipe, {"ablation": {"mode": "boost_key_attention", "blocks": [2, 3], "steps": [0, 1],
+                                            "queries": "contiguous", "target_ratio": 7.0, "rest_ratio": 1.0,
+                                            "seed_fraction": 0.5, "grow_fraction": 0.2, "floor_ratio": 0.5}}, 3, tokens)
+    try:
+        boosted = as_array(generate(pipe, case, cfg, hooks)[0])
+        rec = hooks.describe()["ablation"]["boost"]
+    finally:
+        hooks.remove()
+    again = as_array(generate(pipe, case, cfg, None)[0])
+    assert not np.allclose(boosted, base)
+    np.testing.assert_array_equal(again, base)
+    assert rec["selection"]["queries"] == "contiguous" and rec["selection"]["seed_fraction"] == 0.5
+    share = len(keys) / (2 * frames * per)
+    assert abs(rec["target_mass"] - 7.0 * share) < 1e-9 and abs(rec["selection"]["rest_mass"] - share) < 1e-9

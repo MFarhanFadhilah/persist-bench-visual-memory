@@ -229,6 +229,7 @@ class HookManager:
         self.ablation_active = is_active
         query_tokens = drop_tokens = None
         target_mass = None
+        boost_extra: dict = {}
         if mode in ("mask_object_attention", "boost_key_attention"):
             if a.get("keys", "input_object") not in ablation_modes.KNOCKOUT_KEYS:
                 raise ValueError(f"ablation.keys must be one of {ablation_modes.KNOCKOUT_KEYS}, got {a.get('keys')!r}")
@@ -242,7 +243,42 @@ class HookManager:
             else:
                 if self.tokens.boost_tokens is None:
                     raise ValueError("boost_key_attention needs the input mask at frame 0 (the queries)")
-                query_tokens = self.tokens.boost_tokens
+                queries = a.get("queries", "input_frame0_position")
+                if queries == "input_frame0_position":
+                    query_tokens = self.tokens.boost_tokens
+                elif queries == "contiguous":
+                    # the generated video's frames 1..: in each frame the one contiguous structure of readers of the
+                    # keys (hysteresis on the frame's own peak), lifted with one factor per structure; the rest of the
+                    # frame above rest_ratio x even is lowered to it
+                    per, F = self.tokens.per_frame, self.tokens.num_frames
+                    if self.tokens.height is None or self.tokens.width is None:
+                        raise ValueError("boost_key_attention with queries: contiguous needs the token grid")
+                    share = len(drop_tokens) / (2 * F * per)
+                    rest_ratio = float(a.get("rest_ratio", 1.0))
+                    contiguous = {"height": self.tokens.height, "width": self.tokens.width,
+                                  "high": float(a.get("seed_fraction", 0.5)), "low": float(a.get("grow_fraction", 0.2)),
+                                  "floor": float(a.get("floor_ratio", 0.5)) * share, "rest_above": rest_ratio * share}
+                    boost_extra = {"candidate_tokens": np.arange(per, F * per), "tokens_per_frame": per,
+                                   "rest_mass": rest_ratio * share, "contiguous": contiguous}
+                    self.boost_selection = {"queries": queries, "rest_ratio": rest_ratio,
+                                            "rest_mass": rest_ratio * share, "seed_fraction": contiguous["high"],
+                                            "grow_fraction": contiguous["low"],
+                                            "floor_ratio": float(a.get("floor_ratio", 0.5))}
+                elif queries == "top_per_frame":
+                    # the generated video's frames 1.., chosen at every call: the top N readers of the keys per frame
+                    per, F = self.tokens.per_frame, self.tokens.num_frames
+                    top = a.get("top_per_frame", "input_object_frame0")
+                    n = len(self.tokens.boost_tokens) if top == "input_object_frame0" else int(top)
+                    share = len(drop_tokens) / (2 * F * per)
+                    boost_extra = {"candidate_tokens": np.arange(per, F * per), "top_per_frame": n,
+                                   "tokens_per_frame": per,
+                                   "rest_mass": (None if a.get("rest_ratio") is None
+                                                 else float(a["rest_ratio"]) * share)}
+                    self.boost_selection = {"queries": queries, "top_per_frame": n,
+                                            "rest_ratio": a.get("rest_ratio"), "rest_mass": boost_extra["rest_mass"]}
+                else:
+                    raise ValueError("ablation.queries must be input_frame0_position, top_per_frame or contiguous, "
+                                     f"got {queries!r}")
                 if ("target_ratio" in a) == ("scale" in a):
                     raise ValueError("boost_key_attention needs exactly one of target_ratio (x even, converted "
                                      "to the attention mass for this case's key set) and scale (a fixed factor)")
@@ -268,7 +304,7 @@ class HookManager:
                     self.pipe, blocks, mode,
                     attention=a.get("attention", "identity"), scale=a.get("scale"),
                     active=is_active, warn=False, query_tokens=query_tokens, drop_tokens=drop_tokens,
-                    target_mass=target_mass,
+                    target_mass=target_mass, **boost_extra,
                 )
             )
             return
@@ -569,7 +605,8 @@ class HookManager:
                     "num_key_tokens": (None if self.tokens.ablation_keys is None
                                        else int(len(self.tokens.ablation_keys))),
                     "keys": ablation.get("keys", "input_object"), "target_ratio": ablation.get("target_ratio"),
-                    "target_mass": getattr(self, "boost_target_mass", None), "scale": ablation.get("scale")}
+                    "target_mass": getattr(self, "boost_target_mass", None), "scale": ablation.get("scale"),
+                    "selection": getattr(self, "boost_selection", {"queries": "input_frame0_position"})}
         if self.attn is not None:
             out["attention_log"] = {"blocks": self.attn.blocks, "steps": self.attn.steps,
                                     "num_query_tokens": int(len(self.tokens.query_idx)),
