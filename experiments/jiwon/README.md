@@ -1,16 +1,24 @@
-# E3M analysis scripts
+# Jiwon - ablation & evaluation (E3M -> E3K/E3S -> E3R -> E3B)
 
-One-off scripts behind the second-pass findings in `docs/e3m_notes.md` and the results page. They read the clips
-as copied from the bucket and write tables, figures and page data next to them; nothing they touch is in git.
-The tested analysis is `vmem/analysis/e3m.py`; moving the measures below into it, with tests, is a listed next step.
+| folder | what it is | findings |
+|---|---|---|
+| `2026-10-28_e3m-attention-maps/` | E3M: the region-level attention logging run on the kept and lost cases, the second-pass analyses, the results site | 1-16 |
+| `2026-10-29_e3k-cut-e3s-screen/` | E3K: cutting the kept case's lookup of the input object; E3S: screening two replacement failure cases; the SAM2 tracker; block-by-block flow | 17-22 |
+| `2026-11-04_key-view/` | the attention seen from the key side, per region | 23 |
+| `2026-11-05_e3r-per-token/` | E3R: per-token key maps and hop maps on four clips; every per-token analysis; the block ledger page and the E3R page | 24-33 |
+| `2026-11-05_e3b-boost/` | E3B: two interventions on the lost case's early read of the input object (test 1 negative; test 2 pending) | 34-35 |
 
-Set where things are (see `_paths.py`):
+Set where things are (see `../vmem_paths.py`):
 
 ```bash
 export E3M_RESULTS=~/e3m_results          # outputs/ (from gs://persistbench-e3m-outputs/vmem-e3m/outputs), analysis/, ...
 export E3M_MEDIA=~/e3m_media              # prepared case media (vmem.data.prepare)
 export SAM2_CHECKPOINT=~/models/sam2/sam2.1_hiera_small.pt   # the two tracking scripts only
 ```
+
+The tested analysis is `vmem/analysis/e3m.py`; these scripts are the one-off measurements behind the findings, and
+nothing they read or write is in git. The full script table follows (what each writes is under `analysis/` or
+`site/` in `$E3M_RESULTS`).
 
 | Script | What it does | Writes |
 |---|---|---|
@@ -41,3 +49,4 @@ export SAM2_CHECKPOINT=~/models/sam2/sam2.1_hiera_small.pt   # the two tracking 
 | `build_data.py`, `build_findings.py`, `build_explorer.py` | Page data: readout figures, findings figures, the map explorer (and its map files) | `site/*.json`, `site/maps/` |
 | `build_site.py`, `site_template.html` | The results as one page with in-page tabs, from the data above and three figures | `site/index.html` |
 | `*_template.html`, `template.html`, `videos.html` | The earlier separate pages, superseded by `site_template.html` | - |
+

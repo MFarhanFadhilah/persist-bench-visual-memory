@@ -30,6 +30,7 @@ Jiwon (ablation & evaluation) · Shifeng (attention) · contact: Guangzhao He. C
 | `prereg/` | One pre-registration per experiment, committed **before** its first run. | `prereg/TEMPLATE.md` |
 | `data/cases/` | Committed case tables. Datasets, media and weights are never here. | `data/cases/README.md` |
 | `scripts/` | Machine setup, session bookkeeping, the synthetic rehearsal case. | `README.md` |
+| `experiments/` | One folder per experiment or analysis, per person, by date: the log, the scripts behind the numbers, small figures. Outputs stay under `paths.persist_root` / `$E3M_RESULTS`. | `experiments/README.md` |
 | `notebooks/` | Colab notebooks: prepare a machine and call `vmem.experiments.run`; no logic of their own. | `README.md` |
 | `tests/` | pytest; no GPU, no network, no real data. | — |
 

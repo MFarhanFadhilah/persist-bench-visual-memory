@@ -19,6 +19,7 @@ Per case (kept, lost, and the two E3S candidates once `track_output_object.py` h
 """
 import base64
 import json
+from pathlib import Path
 from math import comb
 
 import _paths  # noqa: E402  (puts the repository on sys.path; locations come from the environment)
@@ -172,7 +173,7 @@ def clean(x):
 
 _paths.ANALYSIS.mkdir(parents=True, exist_ok=True)
 (_paths.ANALYSIS / "e3r_page.json").write_text(json.dumps(clean(out), separators=(",", ":")))
-template = _paths.REPO / "scripts" / "e3m" / "e3r_template.html"
+template = Path(__file__).with_name("e3r_template.html")
 if template.exists():                          # the page: the template with the data inlined
     data = (_paths.ANALYSIS / "e3r_page.json").read_text().replace("</", "<\\/")
     (SITE / "index.html").write_text(template.read_text().replace("/*DATA*/", data))

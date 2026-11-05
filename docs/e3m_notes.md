@@ -41,6 +41,10 @@ could have refuted it), **visual** (seen in rendered maps or frames, not quantif
   Kept R 2-39 and P 4-50 in every block from 1; lost R 0.4-4, P mostly < 1. Verified.
 - Block 18 has the highest R in the kept case at every decision step and the lowest in the lost case. Verified.
 
+> **Where the scripts live (5 Nov 2026):** the `scripts/e3m/...` paths named below moved to
+> `experiments/jiwon/<date>_<slug>/scripts/` - see `experiments/jiwon/README.md` for the index and each folder's
+> `log.md` for the run record that owns the findings.
+
 ## Findings
 
 1. **The kept case's hidden-frame object reads the input object, and follows it as it moves.** Verified.

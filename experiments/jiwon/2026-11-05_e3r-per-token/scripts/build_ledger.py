@@ -6,6 +6,7 @@ analysis/e3m_scenarios_q.json (what the requested spot reads in E3M's maps: own 
 Writes analysis/ledger.json and site/ledger/index.html (ledger_template.html with the data inlined).
 """
 import json
+from pathlib import Path
 
 import _paths  # noqa: E402  (puts the repository on sys.path; locations come from the environment)
 
@@ -120,7 +121,7 @@ ledger = {"step": STEP, "cases": CASES, "rows": rows, "depthFrames": {c: depth["
 (A / "ledger.json").write_text(json.dumps(ledger, separators=(",", ":")))
 site = _paths.SITE / "ledger"
 site.mkdir(parents=True, exist_ok=True)
-template = _paths.REPO / "scripts" / "e3m" / "ledger_template.html"
+template = Path(__file__).with_name("ledger_template.html")
 if template.exists():
     (site / "index.html").write_text(template.read_text().replace("/*DATA*/", json.dumps(ledger, separators=(",", ":")).replace("</", "<\\/")))
 for r in rows:

@@ -20,6 +20,7 @@ data/cases/     committed case tables (uid, subset, split, prompt, inputs)
 prereg/         one pre-registration per experiment, committed before its first run
 logs/           merged manifest.csv and spend_log.csv (generated)
 scripts/        bootstrap.sh, pod_setup.sh, end_session.sh, log_spend.py, merge_logs.py
+experiments/    per person, by date: each experiment's log and the analysis scripts behind its numbers
 docs/           ablation_plan.md (the research question), evaluation.md (how clips are scored)
 extern/         pinned upstream submodules: PersistBench, ReCamMaster, sam2, dinov3
 vmem/
