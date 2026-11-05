@@ -23,6 +23,13 @@ Each component has its own step and block selection and its own file in the clip
 * ``states`` -> ``attn_groups_residual.npy`` and ``attn_groups_attention_write.npy``, float32 (steps, blocks,
   126, width): the group mean of each block's output (the residual stream) and of what its self-attention
   branch added to it, ``gate * projector(attention)`` - the quantity the ablations remove.
+* ``key_maps`` -> ``attn_groups_key_maps.npy``, float16 (steps, blocks, key sets, 42 frames of both videos, 30,
+  52): the other direction, per token. Every token of both videos is a query (no sampling); each value is the
+  head-averaged attention it puts on a key set, as a multiple of the set's share of all keys (1.0: the token
+  attends to the set as much as to any other keys of its size) - the mean of the token's ``maps``-style values
+  over the set's tokens. ``keys: input_object``: the input's object in all input frames together, then in each
+  input frame on its own (NaN where a frame has no object tokens). Computed with the block's own q and k in
+  float32 and an indicator of each set as the values, so no (queries x keys) matrix is ever held.
 
 Map values are probability x 32,760 (the keys in one video): 1.0 is a uniform share. The index - token
 groups, labels, sampled queries, group sizes, steps, blocks, which cells were written - goes into the clip's
@@ -41,9 +48,10 @@ from vmem.models import seams
 from vmem.models.attention_maps import FLOAT16_MAX, ReservedFiles
 from vmem.models.specs import resolve_blocks, resolve_steps
 
-COMPONENTS = ("masses", "maps", "head_maps", "states")
+COMPONENTS = ("masses", "maps", "head_maps", "states", "key_maps")
 FILES = {"masses": ("mass", "value_mass"), "maps": ("maps",), "head_maps": ("head_maps",),
-         "states": ("residual", "attention_write")}
+         "states": ("residual", "attention_write"), "key_maps": ("key_maps",)}
+KEY_SETS = ("input_object",)
 
 
 def file_name(key: str) -> str:
@@ -63,6 +71,10 @@ def settings(cfg: Mapping | None) -> dict:
             continue
         sub = {} if sub is True else dict(sub)
         out[name] = {"steps": sub.get("steps", "all"), "blocks": sub.get("blocks", "all")}
+        if name == "key_maps":
+            out[name]["keys"] = sub.get("keys", "input_object")
+            if out[name]["keys"] not in KEY_SETS:
+                raise ValueError(f"attention_groups.key_maps.keys must be one of {KEY_SETS}, got {out[name]['keys']!r}")
     if out["branch"] not in ("cond", "uncond"):
         raise ValueError(f"attention_groups.branch must be 'cond' or 'uncond', got {out['branch']!r}")
     if out["near_radius"] < 0 or out["max_queries_per_group"] < 1:
@@ -78,6 +90,16 @@ def selections(s: Mapping, num_steps: int, num_blocks: int) -> dict[str, tuple[l
             for name in COMPONENTS if s[name]}
 
 
+def key_sets(keys: str, num_frames: int) -> tuple[list[list[int]], list[str]]:
+    """The groups of every key set of ``key_maps`` and their labels: for ``input_object``, the input's object in
+    all frames, then in each frame."""
+    if keys != "input_object":
+        raise ValueError(f"unknown key set {keys!r}; one of {KEY_SETS}")
+    F = num_frames
+    frames = [[(F + f) * 3] for f in range(F)]                      # input/fNN/object (vmem.data.tokens)
+    return [sum(frames, [])] + frames, ["input/object"] + [f"input/f{f:02d}/object" for f in range(F)]
+
+
 def projected_bytes(cfg: Mapping | None, num_steps: int, *, latent_frames: int = 21, per_frame: int = 1560,
                     num_blocks: int = seams.NUM_BLOCKS, num_heads: int = seams.NUM_HEADS,
                     model_dim: int = seams.MODEL_DIM, head_map_groups: int | None = None) -> int:
@@ -90,6 +112,8 @@ def projected_bytes(cfg: Mapping | None, num_steps: int, *, latent_frames: int =
              for name, (steps, blocks) in selections(s, num_steps, num_blocks).items()}
     per_cell = {"masses": 2 * num_heads * G * G * 4, "maps": 3 * F * 2 * F * per_frame * 2,
                 "head_maps": hidden * num_heads * F * per_frame * 2, "states": 2 * G * model_dim * 4}
+    if s["key_maps"]:
+        per_cell["key_maps"] = len(key_sets(s["key_maps"]["keys"], F)[0]) * 2 * F * per_frame * 2
     return int(sum(n * per_cell[name] for name, n in cells.items()))
 
 
@@ -150,6 +174,37 @@ def group_attention(module, x, freqs, *, query_idx, query_group, key_kind, num_g
     return mass, value_mass, rows
 
 
+def key_attention(module, x, freqs, *, indicator, rope_apply, key_chunk: int = 8192):
+    """Head-averaged attention of every token on each key set: (S, sets), float32.
+
+    ``indicator`` (S, sets) is 1 where a key is in a set. q and k are recomputed for every token with the
+    module's own norms and RoPE (as :func:`group_attention` does), in float32; the attention is then applied to
+    the indicator as if it were the values, so each output is the softmax weight summed over the set, without
+    holding the (queries x keys) matrix. On a GPU only the memory-efficient kernel is allowed: the plain one would
+    need that matrix (~200 GB at 65,520 tokens) and must fail rather than run.
+    """
+    import torch
+    import torch.nn.functional as fn
+
+    nh, hd = module.num_heads, module.head_dim
+    S, n_sets = x.shape[1], indicator.shape[1]
+
+    def project(proj, norm):
+        return torch.cat([rope_apply(norm(proj(x[:, s:s + key_chunk])), freqs[s:s + key_chunk], nh)
+                          .view(-1, nh, hd).float() for s in range(0, S, key_chunk)]).transpose(0, 1)[None]
+    q, k = project(module.q, module.norm_q), project(module.k, module.norm_k)              # (1, h, S, d)
+    width = -(-n_sets // 8) * 8                                    # value width: a multiple of the kernels' alignment
+    v = torch.zeros(1, nh, S, width, device=x.device)
+    v[..., :n_sets] = indicator.float()[None, None]
+    if x.device.type == "cuda":
+        from torch.nn.attention import SDPBackend, sdpa_kernel
+        with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION]):
+            out = fn.scaled_dot_product_attention(q, k, v)
+    else:
+        out = fn.scaled_dot_product_attention(q, k, v)
+    return out[0, :, :, :n_sets].mean(0)                                                   # (S, sets)
+
+
 class GroupWriter(ReservedFiles):
     """Owns one clip's group files: creates them, fills one (step, block) cell per call, and finishes
     them (index for ``logs.npz``) or deletes them if the clip never finished."""
@@ -170,10 +225,15 @@ class GroupWriter(ReservedFiles):
             raise ValueError("attention_groups.head_maps: no generated-video object tokens in the case's hidden "
                              "frames (no hidden_frames, or no reference mask there)")
         F, G = num_frames, self.num_groups
+        self.sizes = np.bincount(groups, minlength=G)
+        self.key_set_groups, self.key_set_labels = (key_sets(s["key_maps"]["keys"], F) if "key_maps" in chosen
+                                                    else ([], []))
+        self.key_set_sizes = np.array([int(self.sizes[g].sum()) for g in self.key_set_groups], dtype=np.int64)
         shapes = {"mass": ((num_heads, G, G), np.float32), "value_mass": ((num_heads, G, G), np.float32),
                   "maps": ((self.gen_groups, 2 * F, height, width), np.float16),
                   "head_maps": ((len(self.head_map_groups), num_heads, F, height, width), np.float16),
-                  "residual": ((G, model_dim), np.float32), "attention_write": ((G, model_dim), np.float32)}
+                  "residual": ((G, model_dim), np.float32), "attention_write": ((G, model_dim), np.float32),
+                  "key_maps": ((len(self.key_set_groups), 2 * F, height, width), np.float16)}
         specs = {}
         for name, (steps, blocks) in self.chosen.items():
             for key in FILES[name]:
@@ -181,8 +241,15 @@ class GroupWriter(ReservedFiles):
                 specs[key] = (Path(out_dir) / file_name(key), (len(steps), len(blocks), *shape), dtype)
         self.written = {name: np.zeros((len(steps), len(blocks)), dtype=bool)
                         for name, (steps, blocks) in self.chosen.items()}
-        self.sizes = np.bincount(groups, minlength=G)
         self._open(specs)
+
+    def key_indicator(self):
+        """(S, sets) float32 tensor: 1 where a token is in a key set (on the CPU; the hook moves it)."""
+        import torch
+        ind = np.zeros((len(self.groups), len(self.key_set_groups)), dtype=np.float32)
+        for j, gs in enumerate(self.key_set_groups):
+            ind[np.isin(self.groups, gs), j] = 1.0
+        return torch.as_tensor(ind)
 
     def wants(self, name: str, step: int, block: int) -> bool:
         if name not in self.chosen:
@@ -214,6 +281,18 @@ class GroupWriter(ReservedFiles):
                                                 .reshape(len(self.head_map_groups), -1, F, h, w).half().cpu().numpy())
             self.written["head_maps"][si, bi] = True
 
+    def write_key_maps(self, step: int, block: int, mass) -> None:
+        """``mass`` (S, sets): each token's attention summed over each set, from :func:`key_attention`."""
+        import torch
+        si, bi = self._cell("key_maps", step, block)
+        S = len(self.groups)
+        size = torch.as_tensor(self.key_set_sizes, dtype=torch.float32, device=mass.device)
+        values = (mass * S / size.clamp(min=1)).clamp(max=FLOAT16_MAX)                       # x the set's share
+        values[:, size == 0] = float("nan")
+        self.arrays["key_maps"][si, bi] = (values.T.reshape(-1, 2 * self.num_frames, self.height, self.width)
+                                           .half().cpu().numpy())
+        self.written["key_maps"][si, bi] = True
+
     def write_states(self, step: int, block: int, residual, attention_write) -> None:
         si, bi = self._cell("states", step, block)
         self.arrays["residual"][si, bi] = residual.cpu().numpy()
@@ -233,6 +312,9 @@ class GroupWriter(ReservedFiles):
                "attn_groups_query_counts": np.bincount(self.groups[self.queries], minlength=self.num_groups),
                "attn_groups_sizes": self.sizes, "attn_groups_head_map_groups": np.array(self.head_map_groups),
                "attn_groups_scale": np.array(self.scale), "attn_groups_near_radius": np.array(self.s["near_radius"])}
+        if self.key_set_groups:
+            out["attn_groups_key_sets"] = np.array(self.key_set_labels)
+            out["attn_groups_key_set_sizes"] = self.key_set_sizes
         for name, (steps, blocks) in self.chosen.items():
             out[f"attn_groups_{name}_steps"] = np.array(steps)
             out[f"attn_groups_{name}_blocks"] = np.array(blocks)
@@ -244,6 +326,9 @@ class GroupWriter(ReservedFiles):
         components = {name: {"steps": steps, "blocks": blocks} for name, (steps, blocks) in self.chosen.items()}
         return {"components": components,
                 "groups": self.num_groups, "near_radius": self.s["near_radius"],
-                "queries": int(len(self.queries)), "max_queries_per_group": self.s["max_queries_per_group"],
+                # sampled region queries: used by masses, maps and head_maps; key_maps takes every token
+                "queries": (int(len(self.queries)) if set(self.chosen) & {"masses", "maps", "head_maps"} else 0),
+                "max_queries_per_group": self.s["max_queries_per_group"],
                 "head_map_groups": [labels[g] for g in self.head_map_groups], "branch": self.s["branch"],
+                "key_sets": dict(zip(self.key_set_labels, self.key_set_sizes.tolist())),
                 "files": sorted(p.name for p in self.paths.values()), "bytes": self.nbytes()}

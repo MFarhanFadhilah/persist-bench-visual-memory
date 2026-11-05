@@ -126,3 +126,18 @@ near ring, per-head hidden-frame maps, the conditional pass only, and the decisi
    camera setup is closer to the kept case's. If neither does, report it and look for media of the other Dev
    failure cases. The kept candidate is then logged as in E3M under a further amendment.
 
+6. **4 Nov: the attention from the input object's side, per token (E3R, `configs/e3r_key_maps.yaml`).** E3M kept
+   the reverse direction - how much of each token's attention lands on the input's object - only per region
+   (masses), so where the input object's information goes cannot be seen token by token. A logging-only rerun saves
+   it (`hooks.attention_groups.key_maps`): for every token of both videos, the head-averaged attention on the input's
+   object in all input frames together and in each input frame, in the conditional pass, at E3M's map steps (0, 5,
+   ..., 45, 49) and every block. Cases: E3M's two (kept 4AEMa, lost vwTFMeeFads) and both E3S candidates (Ll9U,
+   YMZwrwxbEsA), whatever amendment 5's screen decides, so the four can be compared. Same seed, prompts, cameras and
+   media as their E3M / E3S clips.
+   - **Check before any analysis:** each video is byte-identical to its E3M / E3S clip (the E3K baseline showed
+     generation is deterministic with and without hooks). A clip that differs is reported and not analysed.
+   - **Descriptive, no decision rule.** Reported per case, block and step: the share of the input object's received
+     attention that lands in the generated video and in its object regions, and how it is spread over the generated
+     tokens. Nothing here changes amendment 3's rule or its result.
+   - Disclosure: the region-level version of this view (masses, kept and lost) had been looked at (notes, finding 23).
+     Nothing from the E3S candidates' attention has been looked at; none was saved.

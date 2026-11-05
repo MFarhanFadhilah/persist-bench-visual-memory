@@ -392,6 +392,7 @@ class HookManager:
                     "key_kind": torch.as_tensor(kind, device=device),
                     "groups": torch.as_tensor(T.groups.astype(np.int64), device=device),
                     "sizes": torch.as_tensor(sizes, dtype=torch.float32, device=device),
+                    "key_indicator": log.key_indicator().to(device) if "key_maps" in chosen else None,
                 }
             return tensors[device]
 
@@ -403,7 +404,7 @@ class HookManager:
             means[t["sizes"] == 0] = float("nan")
             return means
 
-        attention_blocks = sorted({b for name in ("masses", "maps", "head_maps") if name in chosen
+        attention_blocks = sorted({b for name in ("masses", "maps", "head_maps", "key_maps") if name in chosen
                                    for b in chosen[name][1]})
         state_blocks = chosen["states"][1] if "states" in chosen else []
         block_of = {id(self.dit.blocks[b].self_attn): b for b in attention_blocks}
@@ -417,10 +418,18 @@ class HookManager:
             b = block_of[id(module)]
             want_mass = log.wants("masses", self.step, b)
             want_rows = log.wants("maps", self.step, b) or log.wants("head_maps", self.step, b)
-            if not (want_mass or want_rows):
+            want_keys = log.wants("key_maps", self.step, b)
+            if not (want_mass or want_rows or want_keys):
                 return None
             x, freqs = inputs[0], inputs[1]
             t = on(x.device)
+            if want_keys:
+                with torch.no_grad():
+                    log.write_key_maps(self.step, b, attention_groups.key_attention(
+                        module, x, freqs, indicator=t["key_indicator"], rope_apply=rope_apply,
+                        key_chunk=s["key_chunk"]))
+            if not (want_mass or want_rows):
+                return None   # observes only (AGENTS.md rule 12)
             with torch.no_grad():
                 write = seams.attention_write_matrix(self.dit.blocks[b]) if want_mass else None
                 mass, value_mass, rows = attention_groups.group_attention(

@@ -1,0 +1,39 @@
+# E3R - where the input object's information goes, token by token. Pre-registration: prereg/E3M.md, amendment 6.
+#
+# E3M saved the attention of each generated region over every key token (maps) and region to region (masses).
+# The other direction - for every token of both videos, how much of its attention lands on the input's object -
+# was kept only per region. This run saves it per token (hooks.attention_groups.key_maps), on E3M's two cases and
+# the two E3S candidates, at E3M's map steps. Normal sampling, same seed, prompt and camera as before: logging
+# only observes (AGENTS.md rule 12), so each video should come out byte-identical to its E3M / E3S clip.
+#
+# Size per clip: 11 steps x 30 blocks x 22 key sets (the input's object in all frames, then in each frame) x
+# 65,520 tokens, float16 - about 0.95 GB.
+inherit: base.yaml
+experiment: E3R
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<table with the team's captions>, as E3M and E3S
+  uids:
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000    # E3M kept
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # E3M lost (a camera-following failure, finding 17)
+    - Entertainment_Ll9U_MyJ-fw_0000007_obj_0002   # E3S candidate 1
+    - Howto_Style_YMZwrwxbEsA_0000002_obj_0001     # E3S candidate 2
+
+hooks:
+  attention_groups:
+    branch: cond                     # the conditional CFG pass, as E3M
+    near_radius: 2                   # as E3M (the region index in logs.npz)
+    key_maps:
+      keys: input_object
+      steps: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 49]   # E3M's map steps
+      blocks: all
+
+compute:                             # the L4 as measured in E3M (configs/e3_maps.yaml)
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  # The key-map pass: one extra attention over all 65,520 tokens per block (float32, memory-efficient kernel) at
+  # 11 of 50 steps. Estimated ~1-2 s per block, ~+6-11 min per clip. TODO: verify on the first clip.
+  attention_groups_factor: 1.35
+  max_usd: 3.00

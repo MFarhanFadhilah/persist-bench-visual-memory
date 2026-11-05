@@ -73,6 +73,27 @@ def test_settings_fill_the_defaults_and_refuse_nonsense():
             attention_groups.settings(bad)
 
 
+def test_key_maps_take_the_input_object_and_refuse_other_keys():
+    s = attention_groups.settings({"key_maps": {"steps": [0, 5]}})
+    assert s["key_maps"] == {"steps": [0, 5], "blocks": "all", "keys": "input_object"}
+    with pytest.raises(ValueError, match="keys"):
+        attention_groups.settings({"key_maps": {"keys": "reference_object"}})   # not a set the hook knows
+    groups, labels = attention_groups.key_sets("input_object", GRID.f)
+    names = group_labels(GRID.f)
+    assert len(groups) == 1 + GRID.f and labels[0] == "input/object"
+    assert [names[g] for g in groups[0]] == [f"input/f{f:02d}/object" for f in range(GRID.f)]
+    assert [names[g[0]] for g in groups[1:]] == labels[1:]
+
+
+def test_the_key_maps_config_projects_its_size():
+    cfg = load_config(ROOT / "configs" / "e3r_key_maps.yaml")
+    a = cfg["hooks"]["attention_groups"]
+    assert attention_groups.settings(a)["key_maps"]["keys"] == "input_object"
+    want = 11 * 30 * (1 + 21) * 42 * 1560 * 2       # 11 steps x 30 blocks x 22 key sets x every token, float16
+    assert attention_groups.projected_bytes(a, 50) == want
+    assert not any(attention_groups.settings(a)[c] for c in ("masses", "maps", "head_maps", "states"))
+
+
 def test_the_shipped_config_projects_its_size():
     cfg = load_config(ROOT / "configs" / "e3_maps.yaml")
     a = cfg["hooks"]["attention_groups"]

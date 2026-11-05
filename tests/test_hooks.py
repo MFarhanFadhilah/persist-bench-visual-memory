@@ -428,7 +428,7 @@ def groups_cfg(**over):
     every = {"steps": [0, 2], "blocks": "all"}
     return {"attention_groups": {"near_radius": 1, "max_queries_per_group": 12, "query_chunk": 32,
                                  "key_chunk": 1000, "masses": every, "maps": every, "head_maps": every,
-                                 "states": every, **over}}
+                                 "states": every, "key_maps": every, **over}}
 
 
 def group_means(values, groups, n):
@@ -493,6 +493,119 @@ def test_group_attention_matches_actual_attention(tmp_path):
     assert list(arr["attn_groups_head_map_groups"]) == [hidden_object]
     assert arr["attn_groups_labels"][hidden_object] == "generated/f01/object"
     assert arr["attn_groups_masses_written"].all() and list(arr["attn_groups_maps_steps"]) == [0, 2]
+
+
+def test_key_maps_are_every_tokens_attention_on_the_input_object(tmp_path):
+    """Per token of both videos: the head-averaged softmax weight summed over the input's object (all frames, then
+    each frame), x the set's share of the keys - equal to a brute-force computation from the block's own inputs.
+    A frame without object tokens is NaN."""
+    pipe = TinyPipe(n_blocks=2)
+    t = group_tokens()
+    cfg = {"attention_groups": {"near_radius": 1, "key_chunk": 1000, "key_maps": {"steps": [0, 2], "blocks": "all"}}}
+    hm = HookManager(pipe, cfg, 4, t, out_dir=tmp_path)
+    captured = {}
+
+    def grab(m, inp, out):
+        if hm.step == 2 and hm.branch == "cond":
+            captured.setdefault("x", inp[0].detach())
+    sa = pipe.dit.blocks[1].self_attn
+    h = sa.register_forward_hook(grab)
+    pipe(x0_input(), hm.progress)
+    h.remove()
+    arr = hm.export_arrays()
+    info = hm.describe()["attention_groups"]
+    hm.remove()
+
+    x = captured["x"]
+    with torch.no_grad():
+        q = wan.rope_apply(sa.norm_q(sa.q(x)), pipe.freqs, HEADS).view(S, HEADS, -1)
+        k = wan.rope_apply(sa.norm_k(sa.k(x)), pipe.freqs, HEADS).view(S, HEADS, -1)
+        p_all = torch.softmax(torch.einsum("qhd,khd->hqk", q, k) / np.sqrt(DIM // HEADS), -1).numpy()  # (h, S, S)
+    obj0 = t.groups == (F + 0) * 3                                   # input/f00/object; frame 1 has none
+    assert obj0.sum() > 0 and not (t.groups == (F + 1) * 3).any()
+    want = p_all[:, :, obj0].sum(-1).mean(0) * S / obj0.sum()        # (S,) x the set's share of the keys
+    km = np.load(tmp_path / "attn_groups_key_maps.npy")[1, 1].astype(np.float32)               # step 2, block 1
+    assert km.shape == (1 + F, 2 * F, H, W)
+    np.testing.assert_allclose(km[0].reshape(S), want, rtol=2e-3, atol=1e-3)                   # all input frames
+    np.testing.assert_allclose(km[1].reshape(S), want, rtol=2e-3, atol=1e-3)                   # frame 0 alone
+    assert np.isnan(km[2]).all()                                                                # frame 1: no object
+    assert list(arr["attn_groups_key_sets"]) == ["input/object", "input/f00/object", "input/f01/object"]
+    assert list(arr["attn_groups_key_set_sizes"]) == [obj0.sum(), obj0.sum(), 0]
+    assert arr["attn_groups_key_maps_written"].all() and info["key_sets"]["input/object"] == obj0.sum()
+    assert not (tmp_path / "attn_groups_mass.npy").exists()                                     # only what was asked
+
+
+def test_key_maps_averaged_over_a_region_are_the_region_masses(tmp_path):
+    """Two independent paths to the same number: the per-token key maps (indicator values through the attention
+    kernel), averaged over a region's sampled tokens, equal the region-to-region masses (explicit softmax)."""
+    pipe = TinyPipe(n_blocks=2)
+    t = group_tokens()
+    one = {"steps": [2], "blocks": "all"}
+    cfg = {"attention_groups": {"near_radius": 1, "max_queries_per_group": 12, "key_chunk": 1000,
+                                "masses": one, "key_maps": one}}
+    hm = HookManager(pipe, cfg, 4, t, out_dir=tmp_path)
+    pipe(x0_input(), hm.progress)
+    hm.export_arrays()
+    hm.remove()
+    G = 6 * F
+    mass = np.load(tmp_path / "attn_groups_mass.npy")[0].mean(1)                     # (blocks, G, G), heads averaged
+    km = np.load(tmp_path / "attn_groups_key_maps.npy")[0].astype(np.float64)         # (blocks, sets, 2F, H, W)
+    obj = [(F + f) * 3 for f in range(F)]
+    size = np.isin(t.groups, obj).sum()
+    for b in range(2):
+        per_token = km[b, 0].reshape(S) * size / S                                     # back to a share
+        for g in range(G):
+            sampled = t.group_queries[t.groups[t.group_queries] == g]
+            if len(sampled):
+                np.testing.assert_allclose(per_token[sampled].mean(), mass[b, g, obj].sum(), rtol=3e-3, atol=1e-6)
+
+
+def _model_width_check(device, dtype, frames):
+    """key_attention on one ReCamMaster self-attention at the model's width (1536, 12 heads of 128) and 22 key sets,
+    against the explicit softmax, head by head."""
+    from vmem.models.attention_groups import key_attention
+
+    torch.manual_seed(0)
+    sa = wan.SelfAttention(1536, 12).to(device, dtype).eval()
+    d = wan.precompute_freqs_cis_3d(128)
+    freqs = torch.cat([d[0][:frames].view(frames, 1, 1, -1).expand(frames, H, W, -1),
+                       d[1][:H].view(1, H, 1, -1).expand(frames, H, W, -1),
+                       d[2][:W].view(1, 1, W, -1).expand(frames, H, W, -1)], dim=-1).reshape(frames * H * W, 1, -1)
+    freqs = freqs.to(device)
+    n = frames * H * W
+    x = torch.randn(1, n, 1536, device=device).to(dtype)
+    indicator = (torch.rand(n, 22, device=device) < 0.05).float()
+    with torch.no_grad():
+        got = key_attention(sa, x, freqs, indicator=indicator, rope_apply=wan.rope_apply, key_chunk=1000)
+        q = wan.rope_apply(sa.norm_q(sa.q(x)), freqs, 12).view(n, 12, 128).float()
+        k = wan.rope_apply(sa.norm_k(sa.k(x)), freqs, 12).view(n, 12, 128).float()
+        want = torch.zeros(n, 22, device=device)
+        for h in range(12):
+            want += torch.softmax(q[:, h] @ k[:, h].T / np.sqrt(128), -1) @ indicator / 12
+    assert got.shape == (n, 22)
+    torch.testing.assert_close(got, want, rtol=1e-4, atol=1e-6)
+
+
+def test_key_attention_at_the_models_width():
+    _model_width_check("cpu", torch.float32, frames=2)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU: the memory-efficient kernel path")
+def test_key_attention_on_the_gpu_kernel():
+    """The path the run takes: bfloat16 model, float32 recompute, memory-efficient kernel only. Run on the VM
+    before a key_maps run."""
+    _model_width_check("cuda", torch.bfloat16, frames=8)
+
+
+def test_key_maps_alone_leave_the_output_untouched(tmp_path):
+    pipe = TinyPipe(n_blocks=2)
+    baseline = pipe(x0_input())
+    cfg = {"attention_groups": {"near_radius": 1, "key_chunk": 1000, "key_maps": {"steps": "all", "blocks": "all"}}}
+    hm = HookManager(pipe, cfg, 4, group_tokens(), out_dir=tmp_path)
+    logged = pipe(x0_input(), hm.progress)
+    hm.export_arrays()
+    hm.remove()
+    assert torch.equal(logged, baseline)
 
 
 def test_group_states_are_the_residual_stream_and_the_attention_write(tmp_path):
