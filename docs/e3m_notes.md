@@ -816,3 +816,22 @@ needs one run. Most directly decisive: 3 and 4.
     (which reads less), and the placement decided at blocks 6-9 is untouched. Test 2 (blocks 2-3, localised) ran into
     a CUDA OOM at its first boosted call (the whole-structure logits, 1 GiB, on top of the model's 18 GB); fixed by
     chunking (commit 62bec66) and relaunched. Cost so far ~$0.7 (37 min + the failed start).
+36. **E3B test 2 result: the localised lift keeps the tower drawn longer but does not move it (5 Nov, clips
+    `E3B/localize_b23_t7` 37.5 min and `E3B/boost_b1_audit_s0` 3.6 min, commit f8fe635; `e3b_results.py`,
+    `analysis/e3b_results.json`).** The audit (amendment 4) shows both interventions did what they say on the real
+    model: test 1's probe lifted its 205 queries' mass on the object keys from 0.072 to 0.25 (target 0.198 per head,
+    heads already above left alone); test 2 found 1-5 structures per call (212-2056 tokens), lifted them from 0.067
+    to 0.41 (target 0.395) and lowered the rest of their frames from 0.063 to 0.019, at 34 of 36 calls (two steps
+    had no qualifying frame). Track of test 2's clip: the placement is the baseline's to two decimals (IoU with the
+    requested footprint 0.86 / 0.60 / 0.44 / 0.30 / 0.15 / 0.05 / 0.00 at frames 0-6; mean over frames 4-14 0.017 ->
+    0.019) but the tower persists: drawn tokens at frames 12-19 are 368 / 290 / 248 / 189 / 146 / 108 / 69 / 36 against
+    the baseline's 196 / 140 / 61 / 49 / 30 / 20 / 14 / 12, so 5 of 6 hidden frames hold the object (baseline 2, test
+    1 0) and the last frame with it is 19 (baseline 16). Decision rule (both clauses): not met - the first clause
+    (+0.15 IoU) fails, the second (+2 hidden frames) is met with +3. Reading: strengthening and concentrating the
+    early read of the input object changes how long the model keeps drawing it, not where; placement is decided
+    elsewhere (blocks 6-9, finding 32-33) and neither the first read (test 1) nor the frames-1+ read at blocks 2-3
+    (test 2) feeds it. The persistence effect is the one positive signal of E3B and is a secondary outcome, not
+    pre-registered as such; it would need the random-key control before being called an object-specific effect.
+    Data 2 at block 18 (step 0) for test 2: IoU of the top readers with the drawn footprint 0.34 (baseline 0.24),
+    with the requested 0.04 (0.04) - the readers follow the (wrong) drawing more, as the drawing lasts longer.
+    E3B total ~$1.3 (three clips, one failed start). Ledger v19 has both tests' step 3 filled, with the audits.

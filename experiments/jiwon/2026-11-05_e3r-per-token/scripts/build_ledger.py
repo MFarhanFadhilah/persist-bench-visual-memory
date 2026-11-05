@@ -23,6 +23,29 @@ plan["clips"] = ([{"test": 1, "file": "lost_boost1.mp4", "title": "test 1: boost
                 ([{"test": 2, "file": "lost_boost2.mp4", "title": "test 2: localised and lifted at blocks 2-3",
                    "note": "one structure per frame lifted to 7x even, steps 0-9"}] if "boost2" in results["clips"] else [])
 plan["results"] = results
+# the boost audits (before/after mass per boosted call) from each condition's meta.json
+import statistics as _st
+OUTB = _paths.RESULTS / "outputs" / "E3B"
+audits = {}
+for cond, key in (("boost_b1_audit_s0", "boost1"), ("localize_b23_t7", "boost2")):
+    mf = OUTB / cond / "Film_Animation_vwTFMeeFads_0000017_obj_0003_s0" / "meta.json"
+    if not mf.exists():
+        continue
+    rec = json.load(open(mf))["record"]
+    b = rec["hooks"]["ablation"]["boost"]; a = [e for e in (b.get("audit") or []) if not e.get("skipped")]
+    if not a:
+        continue
+    audits[key] = {"condition": cond, "minutes": rec["minutes"], "commit": rec["git_commit"][:7], "earlyStop": rec.get("early_stop_step"),
+                   "targetMass": b["target_mass"], "calls": len(a), "skipped": len(b["audit"]) - len(a),
+                   "chosenBefore": _st.mean(e["chosen_before"] for e in a), "chosenAfter": _st.mean(e["chosen_after"] for e in a),
+                   "afterMin": min(e["chosen_after_min"] for e in a), "afterMax": max(e["chosen_after_max"] for e in a),
+                   "nChosen": [min(e["n_chosen"] for e in a), max(e["n_chosen"] for e in a)],
+                   "restBefore": (_st.mean(e["rest_before"] for e in a if "rest_before" in e) if any("rest_before" in e for e in a) else None),
+                   "restAfter": (_st.mean(e["rest_after"] for e in a if "rest_after" in e) if any("rest_after" in e for e in a) else None),
+                   "restMass": b.get("selection", {}).get("rest_mass"),
+                   "structures": (_st.mean(e["n_structures"] for e in a if "n_structures" in e) if any("n_structures" in e for e in a) else None),
+                   "perCall": [{k: e.get(k) for k in ("step", "branch", "block", "n_chosen", "n_rest", "n_structures", "chosen_before", "chosen_after", "rest_before", "rest_after")} for e in a]}
+plan["audits"] = audits
 STEP = 10
 CASES = ["kept", "lost", "Ll9U", "YMZw"]
 FAIL = ["lost", "Ll9U", "YMZw"]

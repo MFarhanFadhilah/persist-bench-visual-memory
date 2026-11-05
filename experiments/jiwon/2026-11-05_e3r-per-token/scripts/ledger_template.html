@@ -458,13 +458,22 @@ function resultBlock(id, key, label) {
   el.className = ""; el.innerHTML = "";
   const o = (c, k) => c.outcome[k];
   const verdict = (o(X, "iouVisible") - o(B, "iouVisible") >= 0.15 && o(X, "hiddenWithObject") - o(B, "hiddenWithObject") >= 2);
-  el.innerHTML += `<p class="claim ${verdict ? "" : "lost"}"><b>${verdict ? "Helps" : "Does not help"}</b> by the pre-registered rule (IoU over frames 4–14 up by ≥ 0.15 and ≥ 2 more hidden frames with the object): IoU ${fp(o(B, "iouVisible"))} → ${fp(o(X, "iouVisible"))}, hidden frames with the object ${o(B, "hiddenWithObject")} → ${o(X, "hiddenWithObject")} of 6, last frame with the object ${o(B, "lastFrameDrawn")} → ${o(X, "lastFrameDrawn")}.</p>`;
+  el.innerHTML += `<p class="claim ${verdict ? "" : "lost"}"><b>${verdict ? "Helps" : "Does not help"}</b> by the pre-registered rule (both clauses needed) (IoU over frames 4–14 up by ≥ 0.15 and ≥ 2 more hidden frames with the object): IoU ${fp(o(B, "iouVisible"))} → ${fp(o(X, "iouVisible"))}, hidden frames with the object ${o(B, "hiddenWithObject")} → ${o(X, "hiddenWithObject")} of 6, last frame with the object ${o(B, "lastFrameDrawn")} → ${o(X, "lastFrameDrawn")}.</p>`;
   const fr = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20];
   el.innerHTML += `<h3>Where the object is drawn (SAM2 track), baseline vs ${label}</h3><div class="wrap"><table>` +
     `<tr><th>latent frame</th>${fr.map(f => `<th>${f}${X.hidden.includes(f) ? "·h" : ""}</th>`).join("")}</tr>` +
     [["IoU with the requested footprint", "iouRequested", fp], ["drawn tokens", "drawn", v => v], ["x-centre of the drawn object", "xDrawn", v => v == null ? "–" : v.toFixed(1)]].flatMap(([lab, k, f]) =>
       [[B, "baseline"], [X, label]].map(([c, n]) => `<tr><td>${n} · ${lab}</td>${fr.map(i => `<td>${f(c.track[i][k])}</td>`).join("")}</tr>`)).join("") + `</table></div>`;
   const bl = [1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 15, 18, 22, 24];
+  const A = (D.plan.audits || {})[key];
+  if (A) {
+    el.innerHTML += `<h3>Did the algorithm do what it says? The audit inside the boosted kernel (${A.condition}, ${A.calls} boosted calls${A.skipped ? `, ${A.skipped} skipped: no frame qualified` : ""})</h3><div class="wrap"><table>` +
+      `<tr><th></th><th>before</th><th>after</th><th>target</th></tr>` +
+      `<tr><td>chosen queries' mass on the input object's keys (head-averaged, mean over calls)</td><td>${A.chosenBefore.toFixed(3)}</td><td>${A.chosenAfter.toFixed(3)} <span class="small">(per query ${A.afterMin.toFixed(3)}–${A.afterMax.toFixed(3)})</span></td><td>${A.targetMass.toFixed(3)} per head</td></tr>` +
+      (A.restBefore != null ? `<tr><td>lowered rest of the frame</td><td>${A.restBefore.toFixed(3)}</td><td>${A.restAfter.toFixed(3)}</td><td>≤ ${A.restMass.toFixed(3)}</td></tr>` : "") +
+      `<tr><td>chosen queries per call</td><td colspan="3">${A.nChosen[0]}–${A.nChosen[1]}${A.structures ? ` in ${A.structures.toFixed(1)} structures on average` : ""}</td></tr>` +
+      `</table></div><p class="small">Measured through the boosted attention itself with indicator values, at every boosted call (step × CFG pass × block), and written to the clip's meta.json. The logged maps cannot show this (they recompute from q and k).</p>`;
+  }
   el.innerHTML += `<h3>Did the readers move? Data 2 at step 0 (IoU of the top readers with the requested footprint, mean over frames 1–20)</h3><div class="wrap"><table>` +
     `<tr><th>block</th>${bl.map(b => `<th>${b}</th>`).join("")}</tr>` +
     [[B, "baseline"], [X, label]].map(([c, n]) => `<tr><td>${n}</td>${bl.map(b => `<td>${fp(c.data2["0"][b].requested)}</td>`).join("")}</tr>`).join("") + `</table></div>`;
