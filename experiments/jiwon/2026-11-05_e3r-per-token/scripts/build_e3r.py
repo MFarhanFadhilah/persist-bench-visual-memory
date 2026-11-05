@@ -19,8 +19,8 @@ Per case (kept, lost, and the two E3S candidates once `track_output_object.py` h
 """
 import base64
 import json
-from pathlib import Path
 from math import comb
+from pathlib import Path
 
 import _paths  # noqa: E402  (puts the repository on sys.path; locations come from the environment)
 import imageio.v2 as imageio
