@@ -126,18 +126,28 @@ near ring, per-head hidden-frame maps, the conditional pass only, and the decisi
    camera setup is closer to the kept case's. If neither does, report it and look for media of the other Dev
    failure cases. The kept candidate is then logged as in E3M under a further amendment.
 
-6. **4 Nov: the attention from the input object's side, per token (E3R, `configs/e3r_key_maps.yaml`).** E3M kept
-   the reverse direction - how much of each token's attention lands on the input's object - only per region
-   (masses), so where the input object's information goes cannot be seen token by token. A logging-only rerun saves
-   it (`hooks.attention_groups.key_maps`): for every token of both videos, the head-averaged attention on the input's
-   object in all input frames together and in each input frame, in the conditional pass, at E3M's map steps (0, 5,
-   ..., 45, 49) and every block. Cases: E3M's two (kept 4AEMa, lost vwTFMeeFads) and both E3S candidates (Ll9U,
-   YMZwrwxbEsA), whatever amendment 5's screen decides, so the four can be compared. Same seed, prompts, cameras and
-   media as their E3M / E3S clips.
-   - **Check before any analysis:** each video is byte-identical to its E3M / E3S clip (the E3K baseline showed
-     generation is deterministic with and without hooks). A clip that differs is reported and not analysed.
-   - **Descriptive, no decision rule.** Reported per case, block and step: the share of the input object's received
-     attention that lands in the generated video and in its object regions, and how it is spread over the generated
-     tokens. Nothing here changes amendment 3's rule or its result.
-   - Disclosure: the region-level version of this view (masses, kept and lost) had been looked at (notes, finding 23).
-     Nothing from the E3S candidates' attention has been looked at; none was saved.
+6. **4 Nov: the attention from the input object's side, per token, one hop and several (E3R,
+   `configs/e3r_key_maps.yaml`).** E3M kept the reverse direction - how much of each token's attention lands on the
+   input's object - only per region (masses), so where the input object's information goes cannot be seen token by
+   token, and it cannot be followed beyond one block. A logging-only rerun saves, for every token of both videos, in
+   the conditional pass, at E3M's map steps (0, 5, ..., 45, 49) and every block:
+   - **key maps (one hop)** (`hooks.attention_groups.key_maps`): the head-averaged attention on the input's object, in
+     all input frames together and in each input frame;
+   - **hop maps (several hops)** (`hop_maps`): a marker on the input's object carried through the 30 blocks in order -
+     how much reached each token in exactly k hops (k = 1-30; one hop is one block's attention, what a token received
+     stays with it between hops; averaged over every choice of the k blocks), and the two-hop amount split by the
+     region the first hop landed in (generated object in visible / hidden frames, the rest of the generated video,
+     the input object, the rest of the input). Weighted by C(n, k) / 2^n these sum to the attention rollout with
+     residual weight 0.5 that the region-level flow analysis used.
+   Cases: E3M's two (kept 4AEMa, lost vwTFMeeFads) and both E3S candidates (Ll9U, YMZwrwxbEsA), whatever amendment
+   5's screen decides, so the four can be compared. Same seed, prompts, cameras and media as their E3M / E3S clips.
+   - **Checks before any analysis:** each video is byte-identical to its E3M / E3S clip (the E3K baseline showed
+     generation is deterministic with and without hooks); a clip that differs is reported and not analysed. For kept
+     and lost, the key maps averaged over E3M's sampled tokens of each region reproduce E3M's region masses.
+   - **Descriptive, no decision rule.** Reported per case, block and step: where the input object's information lands
+     after one hop and after k hops (the share in the generated video, its object regions and the hidden frames'
+     object), and which first-hop region carries the two-hop amount. Nothing here changes amendment 3's rule or its
+     result. A search for individual paths, and cutting them, would be a separate pre-registered experiment.
+   - Disclosure: the region-level versions of these views (masses, rollout, the two-step route; kept and lost) had
+     been looked at (notes, findings 8, 21, 23). Nothing from the E3S candidates' attention has been looked at; none
+     was saved. Revised 4 Nov, before the first clip, to add the hop maps.

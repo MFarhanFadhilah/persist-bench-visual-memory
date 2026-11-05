@@ -561,8 +561,8 @@ def test_key_maps_averaged_over_a_region_are_the_region_masses(tmp_path):
 
 
 def _model_width_check(device, dtype, frames):
-    """key_attention on one ReCamMaster self-attention at the model's width (1536, 12 heads of 128) and 22 key sets,
-    against the explicit softmax, head by head."""
+    """key_attention on one ReCamMaster self-attention at the model's width (1536, 12 heads of 128) and 57 columns
+    (the E3R run's 22 key sets, 30 hop markers and 5 two-hop regions), against the explicit softmax, head by head."""
     from vmem.models.attention_groups import key_attention
 
     torch.manual_seed(0)
@@ -574,15 +574,15 @@ def _model_width_check(device, dtype, frames):
     freqs = freqs.to(device)
     n = frames * H * W
     x = torch.randn(1, n, 1536, device=device).to(dtype)
-    indicator = (torch.rand(n, 22, device=device) < 0.05).float()
+    indicator = torch.cat([(torch.rand(n, 22, device=device) < 0.05).float(), torch.rand(n, 35, device=device)], 1)
     with torch.no_grad():
-        got = key_attention(sa, x, freqs, indicator=indicator, rope_apply=wan.rope_apply, key_chunk=1000)
+        got = key_attention(sa, x, freqs, columns=indicator, rope_apply=wan.rope_apply, key_chunk=1000)
         q = wan.rope_apply(sa.norm_q(sa.q(x)), freqs, 12).view(n, 12, 128).float()
         k = wan.rope_apply(sa.norm_k(sa.k(x)), freqs, 12).view(n, 12, 128).float()
-        want = torch.zeros(n, 22, device=device)
+        want = torch.zeros(n, 57, device=device)
         for h in range(12):
             want += torch.softmax(q[:, h] @ k[:, h].T / np.sqrt(128), -1) @ indicator / 12
-    assert got.shape == (n, 22)
+    assert got.shape == (n, 57)
     torch.testing.assert_close(got, want, rtol=1e-4, atol=1e-6)
 
 
@@ -595,6 +595,83 @@ def test_key_attention_on_the_gpu_kernel():
     """The path the run takes: bfloat16 model, float32 recompute, memory-efficient kernel only. Run on the VM
     before a key_maps run."""
     _model_width_check("cuda", torch.bfloat16, frames=8)
+
+
+def test_hop_maps_follow_the_object_through_the_real_blocks(tmp_path):
+    """Hop maps from a run equal brute force over every choice of blocks, with each block's own attention; their one
+    hop after block 0 is that block's key map, and the two-hop split adds up to the two-hop map."""
+    from itertools import combinations
+
+    from vmem.models.attention_groups import VIA_REGIONS, via_regions
+
+    n_blocks = 3
+    pipe = TinyPipe(n_blocks=n_blocks)
+    t = group_tokens()
+    one = {"steps": [2], "blocks": "all"}
+    cfg = {"attention_groups": {"near_radius": 1, "key_chunk": 1000, "key_maps": one, "hop_maps": one}}
+    hm = HookManager(pipe, cfg, 4, t, out_dir=tmp_path)
+    captured = {}
+
+    def grab(b):
+        def hook(m, inp, out):
+            if hm.step == 2 and hm.branch == "cond":
+                captured.setdefault(b, inp[0].detach())
+        return hook
+    handles = [blk.self_attn.register_forward_hook(grab(b)) for b, blk in enumerate(pipe.dit.blocks)]
+    pipe(x0_input(), hm.progress)
+    for handle in handles:
+        handle.remove()
+    arr = hm.export_arrays()
+    hm.remove()
+
+    A = []
+    with torch.no_grad():
+        for b, blk in enumerate(pipe.dit.blocks):
+            sa, x = blk.self_attn, captured[b]
+            q = wan.rope_apply(sa.norm_q(sa.q(x)), pipe.freqs, HEADS).view(S, HEADS, -1)
+            k = wan.rope_apply(sa.norm_k(sa.k(x)), pipe.freqs, HEADS).view(S, HEADS, -1)
+            A.append(torch.softmax(torch.einsum("qhd,khd->hqk", q, k) / np.sqrt(DIM // HEADS), -1).mean(0).double())
+    u = torch.as_tensor(np.isin(t.groups, [(F + f) * 3 for f in range(F)]), dtype=torch.float64)
+    scale = S / u.sum()
+    regions = torch.as_tensor(via_regions(t.groups, F, t.hidden_latent))
+    hops = np.load(tmp_path / "attn_groups_hop_maps.npy")[0].astype(np.float64)        # (blocks, K + 5, 2F, H, W)
+    K = n_blocks
+    assert hops.shape[1] == K + len(VIA_REGIONS)
+    assert list(arr["attn_groups_hop_labels"][:2]) == ["1 hop", "2 hops"]
+    for b in range(n_blocks):
+        n = b + 1
+        for k in range(1, K + 1):
+            got = hops[b, k - 1].reshape(S)
+            if k > n:
+                assert np.isnan(got).all()
+                continue
+            want = torch.zeros(S, dtype=torch.float64)
+            for chosen in combinations(range(n), k):
+                v = u
+                for bb in chosen:
+                    v = A[bb] @ v
+                want += v
+            want = (want / len(list(combinations(range(n), k))) * scale).numpy()
+            np.testing.assert_allclose(got, want, rtol=3e-3, atol=2e-3)
+        if n >= 2:
+            pairs = list(combinations(range(n), 2))
+            for r in range(len(VIA_REGIONS)):
+                want = sum(A[b2] @ ((regions == r).double() * (A[b1] @ u)) for b1, b2 in pairs) / len(pairs) * scale
+                np.testing.assert_allclose(hops[b, K + r].reshape(S), want.numpy(), rtol=3e-3, atol=2e-3)
+            np.testing.assert_allclose(hops[b, K:].sum(0), hops[b, 1], rtol=5e-3, atol=5e-3)
+    key = np.load(tmp_path / "attn_groups_key_maps.npy")[0, 0, 0].astype(np.float64)      # block 0, all input frames
+    np.testing.assert_allclose(hops[0, 0], key, rtol=3e-3, atol=2e-3)
+
+
+def test_hop_maps_alone_leave_the_output_untouched(tmp_path):
+    pipe = TinyPipe(n_blocks=2)
+    baseline = pipe(x0_input())
+    cfg = {"attention_groups": {"near_radius": 1, "key_chunk": 1000, "hop_maps": {"steps": "all"}}}
+    hm = HookManager(pipe, cfg, 4, group_tokens(), out_dir=tmp_path)
+    logged = pipe(x0_input(), hm.progress)
+    hm.export_arrays()
+    hm.remove()
+    assert torch.equal(logged, baseline)
 
 
 def test_key_maps_alone_leave_the_output_untouched(tmp_path):

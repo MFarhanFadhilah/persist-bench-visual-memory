@@ -376,7 +376,7 @@ class HookManager:
         log = attention_groups.GroupWriter(
             self.out_dir, s, chosen, groups=T.groups, queries=T.group_queries, head_map_groups=hidden_objects,
             num_frames=F, height=T.height, width=T.width, num_heads=seams.attention_heads(block0),
-            model_dim=seams.residual_width(block0))
+            model_dim=seams.residual_width(block0), hidden_frames=T.hidden_latent)
         self.group_log = log
         rope_apply = seams.rope_apply(self.pipe)
         branch = s["branch"]
@@ -393,6 +393,7 @@ class HookManager:
                     "groups": torch.as_tensor(T.groups.astype(np.int64), device=device),
                     "sizes": torch.as_tensor(sizes, dtype=torch.float32, device=device),
                     "key_indicator": log.key_indicator().to(device) if "key_maps" in chosen else None,
+                    "tracer": log.hop_tracer(device) if "hop_maps" in chosen else None,
                 }
             return tensors[device]
 
@@ -404,8 +405,8 @@ class HookManager:
             means[t["sizes"] == 0] = float("nan")
             return means
 
-        attention_blocks = sorted({b for name in ("masses", "maps", "head_maps", "key_maps") if name in chosen
-                                   for b in chosen[name][1]})
+        attention_blocks = sorted({b for name in ("masses", "maps", "head_maps", "key_maps", "hop_maps")
+                                   if name in chosen for b in chosen[name][1]})
         state_blocks = chosen["states"][1] if "states" in chosen else []
         block_of = {id(self.dit.blocks[b].self_attn): b for b in attention_blocks}
         block_of.update({id(self.dit.blocks[b]): b for b in state_blocks})
@@ -419,15 +420,31 @@ class HookManager:
             want_mass = log.wants("masses", self.step, b)
             want_rows = log.wants("maps", self.step, b) or log.wants("head_maps", self.step, b)
             want_keys = log.wants("key_maps", self.step, b)
-            if not (want_mass or want_rows or want_keys):
+            want_hops = log.wants("hop_maps", self.step, b)
+            if not (want_mass or want_rows or want_keys or want_hops):
                 return None
             x, freqs = inputs[0], inputs[1]
             t = on(x.device)
-            if want_keys:
+            if want_keys or want_hops:
+                # one pass of the block's attention over the key sets' indicators and the hop markers together
+                columns = [t["key_indicator"]] if want_keys else []
+                if want_hops:
+                    tracer = t["tracer"]
+                    if b == 0:
+                        tracer.reset()
+                    if tracer.n != b:
+                        raise RuntimeError(f"hop_maps: block {b} ran after {tracer.n} blocks of this pass; the marker "
+                                           "needs every block, in order")
+                    columns.append(tracer.columns())
                 with torch.no_grad():
-                    log.write_key_maps(self.step, b, attention_groups.key_attention(
-                        module, x, freqs, indicator=t["key_indicator"], rope_apply=rope_apply,
-                        key_chunk=s["key_chunk"]))
+                    out = attention_groups.key_attention(module, x, freqs, columns=torch.cat(columns, 1),
+                                                         rope_apply=rope_apply, key_chunk=s["key_chunk"])
+                    n_keys = t["key_indicator"].shape[1] if want_keys else 0
+                    if want_keys:
+                        log.write_key_maps(self.step, b, out[:, :n_keys])
+                    if want_hops:
+                        tracer.update(out[:, n_keys:])
+                        log.write_hop_maps(self.step, b, tracer.snapshot())
             if not (want_mass or want_rows):
                 return None   # observes only (AGENTS.md rule 12)
             with torch.no_grad():

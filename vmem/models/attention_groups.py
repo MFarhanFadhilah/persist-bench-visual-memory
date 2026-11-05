@@ -30,6 +30,15 @@ Each component has its own step and block selection and its own file in the clip
   over the set's tokens. ``keys: input_object``: the input's object in all input frames together, then in each
   input frame on its own (NaN where a frame has no object tokens). Computed with the block's own q and k in
   float32 and an indicator of each set as the values, so no (queries x keys) matrix is ever held.
+* ``hop_maps`` -> ``attn_groups_hop_maps.npy``, float16 (steps, blocks, max_hops + 5, 42 frames, 30, 52): how the
+  input object's information spreads over several blocks, per token. A marker starts on the input's object (all
+  frames) and is carried through every block of the pass in order (:class:`HopTracer`): after block b, for every
+  token, the amount that reached it in exactly k hops (one hop = one block's attention; between hops it stays in
+  the token's residual stream), averaged over every choice of the k blocks, for k = 1 .. max_hops (NaN where k > b
+  + 1); then the two-hop amount split by the region the first hop landed in (:data:`VIA_REGIONS`; the five sum to
+  the two-hop map). Values are multiples of the object's share of all tokens: 1.0 is what uniform mixing gives.
+  Weighting hop count k by C(b + 1, k) / 2^(b + 1) and summing (with k = 0, the object itself) is the attention
+  rollout with a residual weight of 0.5. Needs every block (``blocks: all``).
 
 Map values are probability x 32,760 (the keys in one video): 1.0 is a uniform share. The index - token
 groups, labels, sampled queries, group sizes, steps, blocks, which cells were written - goes into the clip's
@@ -48,10 +57,14 @@ from vmem.models import seams
 from vmem.models.attention_maps import FLOAT16_MAX, ReservedFiles
 from vmem.models.specs import resolve_blocks, resolve_steps
 
-COMPONENTS = ("masses", "maps", "head_maps", "states", "key_maps")
+COMPONENTS = ("masses", "maps", "head_maps", "states", "key_maps", "hop_maps")
 FILES = {"masses": ("mass", "value_mass"), "maps": ("maps",), "head_maps": ("head_maps",),
-         "states": ("residual", "attention_write"), "key_maps": ("key_maps",)}
+         "states": ("residual", "attention_write"), "key_maps": ("key_maps",), "hop_maps": ("hop_maps",)}
 KEY_SETS = ("input_object",)
+# hop_maps' two-hop split: where the first hop landed. A partition of every token; "hidden" are the generated frames
+# where the input no longer shows the object (the case's hidden_frames), "rest" is the near ring and background.
+VIA_REGIONS = ("generated object, visible frames", "generated object, hidden frames", "generated rest",
+               "input object", "input rest")
 
 
 def file_name(key: str) -> str:
@@ -75,6 +88,13 @@ def settings(cfg: Mapping | None) -> dict:
             out[name]["keys"] = sub.get("keys", "input_object")
             if out[name]["keys"] not in KEY_SETS:
                 raise ValueError(f"attention_groups.key_maps.keys must be one of {KEY_SETS}, got {out[name]['keys']!r}")
+        if name == "hop_maps":
+            if out[name]["blocks"] != "all":
+                raise ValueError("attention_groups.hop_maps follows the marker through every block in order: "
+                                 "blocks must be 'all'")
+            out[name]["max_hops"] = None if sub.get("max_hops") is None else int(sub["max_hops"])
+            if out[name]["max_hops"] is not None and out[name]["max_hops"] < 2:
+                raise ValueError("attention_groups.hop_maps.max_hops must be >= 2 (or absent: one per block)")
     if out["branch"] not in ("cond", "uncond"):
         raise ValueError(f"attention_groups.branch must be 'cond' or 'uncond', got {out['branch']!r}")
     if out["near_radius"] < 0 or out["max_queries_per_group"] < 1:
@@ -100,6 +120,19 @@ def key_sets(keys: str, num_frames: int) -> tuple[list[list[int]], list[str]]:
     return [sum(frames, [])] + frames, ["input/object"] + [f"input/f{f:02d}/object" for f in range(F)]
 
 
+def max_hops(s: Mapping, num_blocks: int) -> int:
+    """hop_maps' largest hop count: as set, or one per block."""
+    return s["hop_maps"]["max_hops"] or num_blocks
+
+
+def via_regions(groups: np.ndarray, num_frames: int, hidden_frames) -> np.ndarray:
+    """(tokens,) the index in :data:`VIA_REGIONS` of every token's region."""
+    F = num_frames
+    video, frame, kind = groups // (3 * F), (groups // 3) % F, groups % 3
+    generated = np.where(kind == 0, np.where(np.isin(frame, list(hidden_frames or [])), 1, 0), 2)
+    return np.where(video == 1, np.where(kind == 0, 3, 4), generated).astype(np.int64)
+
+
 def projected_bytes(cfg: Mapping | None, num_steps: int, *, latent_frames: int = 21, per_frame: int = 1560,
                     num_blocks: int = seams.NUM_BLOCKS, num_heads: int = seams.NUM_HEADS,
                     model_dim: int = seams.MODEL_DIM, head_map_groups: int | None = None) -> int:
@@ -114,6 +147,8 @@ def projected_bytes(cfg: Mapping | None, num_steps: int, *, latent_frames: int =
                 "head_maps": hidden * num_heads * F * per_frame * 2, "states": 2 * G * model_dim * 4}
     if s["key_maps"]:
         per_cell["key_maps"] = len(key_sets(s["key_maps"]["keys"], F)[0]) * 2 * F * per_frame * 2
+    if s["hop_maps"]:
+        per_cell["hop_maps"] = (max_hops(s, num_blocks) + len(VIA_REGIONS)) * 2 * F * per_frame * 2
     return int(sum(n * per_cell[name] for name, n in cells.items()))
 
 
@@ -174,20 +209,21 @@ def group_attention(module, x, freqs, *, query_idx, query_group, key_kind, num_g
     return mass, value_mass, rows
 
 
-def key_attention(module, x, freqs, *, indicator, rope_apply, key_chunk: int = 8192):
-    """Head-averaged attention of every token on each key set: (S, sets), float32.
+def key_attention(module, x, freqs, *, columns, rope_apply, key_chunk: int = 8192):
+    """The block's head-averaged attention applied to per-token ``columns`` (S, n): (S, n), float32.
 
-    ``indicator`` (S, sets) is 1 where a key is in a set. q and k are recomputed for every token with the
-    module's own norms and RoPE (as :func:`group_attention` does), in float32; the attention is then applied to
-    the indicator as if it were the values, so each output is the softmax weight summed over the set, without
-    holding the (queries x keys) matrix. On a GPU only the memory-efficient kernel is allowed: the plain one would
-    need that matrix (~200 GB at 65,520 tokens) and must fail rather than run.
+    With an indicator of a key set as a column (1 where a key is in the set), the output is every token's softmax
+    weight summed over the set; with any other per-token quantity, its attention-weighted mean (what
+    :class:`HopTracer` carries). q and k are recomputed for every token with the module's own norms and RoPE (as
+    :func:`group_attention` does), in float32; the attention is applied to the columns as if they were the values,
+    without holding the (queries x keys) matrix. On a GPU only the memory-efficient kernel is allowed: the plain
+    one would need that matrix (~200 GB at 65,520 tokens) and must fail rather than run.
     """
     import torch
     import torch.nn.functional as fn
 
     nh, hd = module.num_heads, module.head_dim
-    S, n_sets = x.shape[1], indicator.shape[1]
+    S, n_sets = x.shape[1], columns.shape[1]
 
     def project(proj, norm):
         return torch.cat([rope_apply(norm(proj(x[:, s:s + key_chunk])), freqs[s:s + key_chunk], nh)
@@ -195,7 +231,7 @@ def key_attention(module, x, freqs, *, indicator, rope_apply, key_chunk: int = 8
     q, k = project(module.q, module.norm_q), project(module.k, module.norm_k)              # (1, h, S, d)
     width = -(-n_sets // 8) * 8                                    # value width: a multiple of the kernels' alignment
     v = torch.zeros(1, nh, S, width, device=x.device)
-    v[..., :n_sets] = indicator.float()[None, None]
+    v[..., :n_sets] = columns.float()[None, None]
     if x.device.type == "cuda":
         from torch.nn.attention import SDPBackend, sdpa_kernel
         with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION]):
@@ -205,13 +241,68 @@ def key_attention(module, x, freqs, *, indicator, rope_apply, key_chunk: int = 8
     return out[0, :, :, :n_sets].mean(0)                                                   # (S, sets)
 
 
+class HopTracer:
+    """Carries a marker on the input's object through the blocks of one forward pass and counts the hops.
+
+    T_k after n blocks is the mean, over every choice of k of those blocks b1 < ... < bk, of A_bk ... A_b1 u: u marks
+    the seed tokens, A_b is block b's head-averaged attention (rows: the reading token), and what a token received
+    stays with it between hops. With P_k the sum over those choices, P_k(n + 1) = P_k(n) + A_b P_(k-1)(n), so
+    T_k(n + 1) = (1 - k / (n + 1)) T_k(n) + k / (n + 1) A_b T_(k-1)(n): one pass of the block's attention over the
+    columns T_0 .. T_(K-1) per block (:meth:`columns`, then :meth:`update`). The two-hop amount split by where the
+    first hop landed (``regions``) follows the same rule with 1_R * T_1 in place of T_1.
+    """
+
+    def __init__(self, seed, regions, max_hops: int, num_regions: int = len(VIA_REGIONS)):
+        import torch
+        self.u = seed.float()
+        self.size = float(self.u.sum())
+        if self.size == 0:
+            raise ValueError("hop_maps: the input's object has no tokens in this case (no input mask?)")
+        self.K = int(max_hops)
+        self.R = torch.nn.functional.one_hot(regions.long(), num_regions).float()           # (S, regions)
+        self.reset()
+
+    def reset(self) -> None:
+        import torch
+        self.n = 0
+        self.T = torch.zeros(len(self.u), self.K + 1, device=self.u.device)
+        self.T[:, 0] = self.u
+        self.V = torch.zeros(len(self.u), self.R.shape[1], device=self.u.device)
+
+    def columns(self):
+        """What this block's attention is applied to: T_0 .. T_(K-1), then 1_R * T_1 for every region."""
+        import torch
+        return torch.cat([self.T[:, :self.K], self.R * self.T[:, 1:2]], 1)
+
+    def update(self, attended) -> None:
+        """``attended``: the block's attention applied to :meth:`columns`."""
+        import torch
+        m = self.n + 1
+        k = torch.arange(1, self.K + 1, device=self.u.device, dtype=torch.float32)
+        lam = (k / m).clamp(max=1.0)       # for k > m both terms are 0: no path has more hops than blocks
+        self.T[:, 1:] = (1 - lam) * self.T[:, 1:] + lam * attended[:, :self.K]
+        if m >= 2:
+            self.V = (1 - 2 / m) * self.V + (2 / m) * attended[:, self.K:]
+        self.n = m
+
+    def snapshot(self):
+        """(S, K + regions): T_1 .. T_K and the two-hop split, as multiples of the seed's share of the tokens;
+        NaN where there are not yet enough blocks for that many hops."""
+        import torch
+        out = torch.cat([self.T[:, 1:], self.V], 1) * (len(self.u) / self.size)
+        k = torch.arange(1, self.K + 1, device=out.device)
+        bad = torch.cat([k > self.n, torch.full((self.V.shape[1],), self.n < 2, device=out.device)])
+        out[:, bad] = float("nan")
+        return out
+
+
 class GroupWriter(ReservedFiles):
     """Owns one clip's group files: creates them, fills one (step, block) cell per call, and finishes
     them (index for ``logs.npz``) or deletes them if the clip never finished."""
 
     def __init__(self, out_dir: str | Path, s: Mapping, chosen: Mapping[str, tuple[list[int], list[int]]], *,
                  groups: np.ndarray, queries: np.ndarray, head_map_groups: list[int], num_frames: int,
-                 height: int, width: int, num_heads: int, model_dim: int):
+                 height: int, width: int, num_heads: int, model_dim: int, hidden_frames: list[int] | None = None):
         self.s, self.chosen = dict(s), dict(chosen)
         self.groups, self.queries = groups, queries
         self.head_map_groups = list(head_map_groups)
@@ -229,11 +320,19 @@ class GroupWriter(ReservedFiles):
         self.key_set_groups, self.key_set_labels = (key_sets(s["key_maps"]["keys"], F) if "key_maps" in chosen
                                                     else ([], []))
         self.key_set_sizes = np.array([int(self.sizes[g].sum()) for g in self.key_set_groups], dtype=np.int64)
+        self.hidden_frames = list(hidden_frames or [])
+        self.max_hops = (s["hop_maps"]["max_hops"] or len(chosen["hop_maps"][1])) if "hop_maps" in chosen else 0
+        self.hop_labels = ([f"{k} hop{'s' if k > 1 else ''}" for k in range(1, self.max_hops + 1)]
+                           + [f"2 hops via {r}" for r in VIA_REGIONS]) if "hop_maps" in chosen else []
+        self.hop_seed = key_sets("input_object", F)[0][0]                   # the input's object, every frame
+        if "hop_maps" in chosen and not self.sizes[self.hop_seed].sum():
+            raise ValueError("attention_groups.hop_maps: the input's object has no tokens (no input mask?)")
         shapes = {"mass": ((num_heads, G, G), np.float32), "value_mass": ((num_heads, G, G), np.float32),
                   "maps": ((self.gen_groups, 2 * F, height, width), np.float16),
                   "head_maps": ((len(self.head_map_groups), num_heads, F, height, width), np.float16),
                   "residual": ((G, model_dim), np.float32), "attention_write": ((G, model_dim), np.float32),
-                  "key_maps": ((len(self.key_set_groups), 2 * F, height, width), np.float16)}
+                  "key_maps": ((len(self.key_set_groups), 2 * F, height, width), np.float16),
+                  "hop_maps": ((len(self.hop_labels), 2 * F, height, width), np.float16)}
         specs = {}
         for name, (steps, blocks) in self.chosen.items():
             for key in FILES[name]:
@@ -250,6 +349,12 @@ class GroupWriter(ReservedFiles):
         for j, gs in enumerate(self.key_set_groups):
             ind[np.isin(self.groups, gs), j] = 1.0
         return torch.as_tensor(ind)
+
+    def hop_tracer(self, device) -> HopTracer:
+        import torch
+        seed = torch.as_tensor(np.isin(self.groups, self.hop_seed), dtype=torch.float32, device=device)
+        regions = torch.as_tensor(via_regions(self.groups, self.num_frames, self.hidden_frames), device=device)
+        return HopTracer(seed, regions, self.max_hops)
 
     def wants(self, name: str, step: int, block: int) -> bool:
         if name not in self.chosen:
@@ -293,6 +398,13 @@ class GroupWriter(ReservedFiles):
                                            .half().cpu().numpy())
         self.written["key_maps"][si, bi] = True
 
+    def write_hop_maps(self, step: int, block: int, values) -> None:
+        """``values`` (S, hops + regions) from :meth:`HopTracer.snapshot`."""
+        si, bi = self._cell("hop_maps", step, block)
+        grid = values.clamp(max=FLOAT16_MAX).T.reshape(-1, 2 * self.num_frames, self.height, self.width)
+        self.arrays["hop_maps"][si, bi] = grid.half().cpu().numpy()
+        self.written["hop_maps"][si, bi] = True
+
     def write_states(self, step: int, block: int, residual, attention_write) -> None:
         si, bi = self._cell("states", step, block)
         self.arrays["residual"][si, bi] = residual.cpu().numpy()
@@ -315,6 +427,11 @@ class GroupWriter(ReservedFiles):
         if self.key_set_groups:
             out["attn_groups_key_sets"] = np.array(self.key_set_labels)
             out["attn_groups_key_set_sizes"] = self.key_set_sizes
+        if self.hop_labels:
+            out["attn_groups_hop_labels"] = np.array(self.hop_labels)
+            out["attn_groups_hop_seed_size"] = np.array(int(self.sizes[self.hop_seed].sum()))
+            out["attn_groups_hop_regions"] = via_regions(self.groups, self.num_frames, self.hidden_frames)
+            out["attn_groups_hidden_frames"] = np.array(self.hidden_frames, dtype=np.int64)
         for name, (steps, blocks) in self.chosen.items():
             out[f"attn_groups_{name}_steps"] = np.array(steps)
             out[f"attn_groups_{name}_blocks"] = np.array(blocks)
@@ -331,4 +448,6 @@ class GroupWriter(ReservedFiles):
                 "max_queries_per_group": self.s["max_queries_per_group"],
                 "head_map_groups": [labels[g] for g in self.head_map_groups], "branch": self.s["branch"],
                 "key_sets": dict(zip(self.key_set_labels, self.key_set_sizes.tolist())),
+                "hops": ({"max_hops": self.max_hops, "via": list(VIA_REGIONS),
+                          "seed_tokens": int(self.sizes[self.hop_seed].sum())} if self.hop_labels else None),
                 "files": sorted(p.name for p in self.paths.values()), "bytes": self.nbytes()}
