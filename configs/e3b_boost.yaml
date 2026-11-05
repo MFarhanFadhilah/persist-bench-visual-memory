@@ -5,8 +5,8 @@
 # blocks 6-9. Attend-and-Excite-style: for those queries only (generated frame 0, the input mask's frame-0 position),
 # the input object's keys get a raised logit at block 1, per query and head just enough to lift the attention mass
 # on them to kept's level (target_ratio x the key set's share of all tokens). Every other query, block and step is
-# untouched. Token sets come from the input view only (AGENTS.md rule 12). A control boosts as many random input
-# keys per frame, away from the object. Same case, seed, prompt and camera as E3M / E3R; light logging (the per-token
+# untouched. Token sets come from the input view only (AGENTS.md rule 12). No control clip (Jiwon's call, prereg
+# amendment 1). Same case, seed, prompt and camera as E3M / E3R; light logging (the per-token
 # key maps at three steps) so the downstream readers (ledger Data 1 / 2) can be read again. Note: the logged maps
 # recompute attention from q and k, so block 1's own map shows the unboosted attention; the effect is visible from
 # block 2 on, and in the output.
@@ -23,10 +23,6 @@ conditions:
     override:
       hooks: {ablation: {mode: boost_key_attention, keys: input_object, target_ratio: 3.5, blocks: [1], steps: all,
                          branches: [cond, uncond]}}
-  - name: random_b1_t3.5             # the control: the same lift onto as many random input keys per frame, away from the object
-    override:
-      hooks: {ablation: {mode: boost_key_attention, keys: random_input, seed: 0, target_ratio: 3.5, blocks: [1], steps: all,
-                         branches: [cond, uncond]}}
 
 hooks:
   attention_groups:
@@ -40,4 +36,4 @@ compute:                             # the L4 as measured in E3R (configs/e3r_ke
   est_minutes_per_clip: 34.0
   vae_minutes: 1.9
   attention_groups_factor: 1.10      # key maps at 3 of 50 steps, no hop maps
-  max_usd: 1.50
+  max_usd: 0.80

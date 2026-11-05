@@ -28,8 +28,7 @@ Written 5 Nov 2026, before the first clip. Not yet committed or run.
   log s with s chosen so the attention mass on the keys equals `target_ratio × share` = 3.5 × 3699 / 65,520 = 0.198
   (kept's block-1 value in × even units, converted to a mass for this case's key set); where the mass is already
   above the target, s = 1. Input view only (AGENTS.md rule 12).
-- **Conditions:** `boost_b1_t3.5`; `random_b1_t3.5` (the same lift onto as many random input tokens per frame drawn
-  away from the object, seed 0).
+- **Conditions:** `boost_b1_t3.5`. (The random-key control was dropped before the first clip: amendment 1.)
 - **Hypothesis (H1):** the boosted clip draws the object nearer the requested position than the baseline in the
   visible frames and keeps it into the hidden frames; the random control does not.
 - **Primary outcome:** SAM2 track of the output (SAM2.1 hiera small, prompted with the input mask at frame 0, one
@@ -42,8 +41,8 @@ Written 5 Nov 2026, before the first clip. Not yet committed or run.
 - **Secondary:** ledger Data 1 / Data 2 (where the strongest readers sit at step 0) re-read from the logged key maps
   at blocks 2–29: does the boost move the block 6–9 readers back onto the requested spot? Note block 1's own logged
   map shows the unboosted attention (the log recomputes from q and k).
-- **Test:** descriptive. One case, one seed, two clips.
-- **Budget:** 2 clips at ~37 min on the L4 (34 min + light logging), about 1.3 h, about $1.1; cap $1.50.
+- **Test:** descriptive. One case, one seed, one clip.
+- **Budget:** 1 clip at ~37 min on the L4 (34 min + light logging), about $0.55 with model load; cap $0.80.
 - **Stop conditions:** if the boost produces a visibly broken clip (artefacts outside the object), report it as out
   of distribution and do not extend to the other cases. Out of memory: none expected (205 queries × 65,520 keys ×
   12 heads in float32 is 0.6 GB, chunked).
@@ -51,3 +50,8 @@ Written 5 Nov 2026, before the first clip. Not yet committed or run.
   fixed-factor variant; blocks 1–3.
 
 ## Amendments
+
+1. **5 Nov 2026, before the first clip (Jiwon):** the random-key control `random_b1_t3.5` is dropped; one clip,
+   the boost only. Consequence for the decision rule: the control clause is void, so a positive result shows that
+   this boost changes the placement but not that the change is specific to the object's keys; that specificity would
+   need the control (or a different key set) in a later run.
