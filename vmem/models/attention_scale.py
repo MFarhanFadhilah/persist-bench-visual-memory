@@ -118,7 +118,7 @@ def _common_scale(p: Any, target: float, lo: float = 1.0, hi: float = 1e6, iters
 
 def attention_with_key_boost(kernel: Any, q: Any, k: Any, v: Any, *, query_idx: Any, boost_idx: Any, num_heads: int,
                              scale: float | None = None, target_mass: float | None = None, min_scale: float = 1.0,
-                             rest_idx: Any = None, rest_mass: float | None = None, chunk: int = 256,
+                             rest_idx: Any = None, rest_mass: float | None = None, chunk: int = 64,
                              group_of_query: Any = None) -> Any:
     """Self-attention where the queries in ``query_idx`` see the keys in ``boost_idx`` with their logits shifted by
     ``log(s)``: the attention mass on those keys goes from ``p`` to ``s p / (s p + 1 - p)`` and the rest shrinks
@@ -167,13 +167,25 @@ def attention_with_key_boost(kernel: Any, q: Any, k: Any, v: Any, *, query_idx: 
         groups = torch.as_tensor(group_of_query, dtype=torch.long, device=q.device)
         for g in torch.unique(groups):
             idx = qi[groups == g]
-            qh = q[:, idx].view(b, -1, num_heads, d).transpose(1, 2).float()
-            logits = qh @ kh.transpose(-1, -2) / d ** 0.5                                # [b, n, c, s_k]
-            p = torch.softmax(logits, -1)[..., boost].sum(-1).clamp(1e-6, 1 - 1e-6)     # [b, n, c]
-            s_val = _common_scale(p, float(target_mass), lo=min_scale)                 # [b, n, 1]
-            logits = logits + torch.log(s_val).unsqueeze(-1) * boost.view(1, 1, 1, -1)
-            rows = torch.softmax(logits, -1) @ vh
-            out[:, idx] = rows.transpose(1, 2).reshape(b, len(idx), nd).to(out.dtype)
+            # pass 1 (chunked): the group's mass on the keys per query and head, to find one factor per head
+            masses = []
+            for start in range(0, len(idx), chunk):
+                sub = idx[start:start + chunk]
+                qh = q[:, sub].view(b, -1, num_heads, d).transpose(1, 2).float()
+                logits = qh @ kh.transpose(-1, -2) / d ** 0.5
+                masses.append(torch.softmax(logits, -1)[..., boost].sum(-1))              # [b, n, c_chunk]
+                del logits
+            p = torch.cat(masses, -1).clamp(1e-6, 1 - 1e-6)                                # [b, n, c]
+            s_val = _common_scale(p, float(target_mass), lo=min_scale)                     # [b, n, 1]
+            # pass 2 (chunked): apply the factor
+            for start in range(0, len(idx), chunk):
+                sub = idx[start:start + chunk]
+                qh = q[:, sub].view(b, -1, num_heads, d).transpose(1, 2).float()
+                logits = qh @ kh.transpose(-1, -2) / d ** 0.5
+                logits = logits + torch.log(s_val).unsqueeze(-1) * boost.view(1, 1, 1, -1)
+                rows = torch.softmax(logits, -1) @ vh
+                out[:, sub] = rows.transpose(1, 2).reshape(b, len(sub), nd).to(out.dtype)
+                del logits, rows
     if rest_idx is not None and len(rest_idx):
         rewrite(torch.as_tensor(rest_idx, dtype=torch.long, device=q.device), rest_mass, lower=True)
     return out
