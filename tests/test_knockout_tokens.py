@@ -212,6 +212,12 @@ def test_the_boost_runs_and_undoes_itself_on_the_stand_in(tmp_path):
     np.testing.assert_array_equal(again, base)
     assert record["num_query_tokens"] == 20 and record["num_key_tokens"] == len(keys)
     assert abs(record["target_mass"] - 3.5 * len(keys) / (2 * frames * per)) < 1e-9
+    audit = record["audit"]                                       # one entry per boosted call: block x step x branch
+    assert len(audit) == 3 * 2 and {a["block"] for a in audit} == {1} and {a["step"] for a in audit} == {0, 1, 2}
+    assert all(a["n_chosen"] == 20 for a in audit)
+    assert all(a["chosen_after"] >= a["chosen_before"] - 1e-6 for a in audit)
+    assert all(abs(a["chosen_after"] - max(a["chosen_before"], record["target_mass"])) < 0.05 or
+               a["chosen_after"] >= record["target_mass"] - 0.05 for a in audit)
     with pytest.raises(ValueError, match="exactly one of target_ratio"):
         HookManager(pipe, {"ablation": {"mode": "boost_key_attention", "blocks": [1]}}, 3, tokens)
 
@@ -277,6 +283,7 @@ def test_contiguous_boost_settings_reach_the_record_and_run_on_the_stand_in(tmp_
     assert not np.allclose(boosted, base)
     np.testing.assert_array_equal(again, base)
     assert rec["selection"]["queries"] == "contiguous" and rec["selection"]["seed_fraction"] == 0.5
+    assert len(rec["audit"]) == 2 * 2 * 2 and all("n_chosen" in a for a in rec["audit"])   # blocks x steps x passes
     assert rec["selection"]["min_structure_ratio"] == 1.0 and rec["selection"]["floor_ratio"] == 1.0
     share = len(keys) / (2 * frames * per)
     assert abs(rec["target_mass"] - 7.0 * share) < 1e-9 and abs(rec["selection"]["rest_mass"] - share) < 1e-9

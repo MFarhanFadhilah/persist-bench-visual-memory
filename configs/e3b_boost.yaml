@@ -23,6 +23,11 @@ conditions:
     override:
       hooks: {ablation: {mode: boost_key_attention, keys: input_object, target_ratio: 3.5, blocks: [1], steps: all,
                          branches: [cond, uncond]}}
+  - name: boost_b1_audit_s0          # test 1 again for one denoising step only, to audit the boosted attention itself
+    override:                        # (the logged maps recompute from q, k and cannot show block 1's boost)
+      hooks: {ablation: {mode: boost_key_attention, keys: input_object, target_ratio: 3.5, blocks: [1], steps: all,
+                         branches: [cond, uncond]},
+              tweedie: {steps: [0], stop_after: 0}}
   - name: localize_b23_t7            # test 2: blocks 2-3, steps 0-9, one contiguous structure per generated frame 1+
     override:                        # (hysteresis 0.5 / 0.2 of the frame's peak; seeds and the structure's mean must
       hooks: {ablation: {mode: boost_key_attention, keys: input_object, queries: contiguous, target_ratio: 7.0,

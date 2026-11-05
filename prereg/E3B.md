@@ -77,3 +77,11 @@ Written 5 Nov 2026, before the first clip. Not yet committed or run.
    1-7 (step 10) at block 3, structures of 100-330 tokens reading 1.0-2.2 x even, with factors 5-11 - instead of
    12-20 frames with factors up to 80 under amendment 2. Kept would be lifted in frames 1-5 (block 2) and every
    frame (block 3), structures of 70-170 tokens reading 1.0-6.5 x, factors 1.1-8.
+
+4. **5 Nov 2026, after test 1's clip (Jiwon's question whether the maps show the boost):** the logged key maps are
+   recomputed from q and k, so block 1's own map cannot show the boost. An audit is added to the boosted kernel
+   (default on): at every boosted call it records the chosen queries' head-averaged mass on the keys before and after
+   the boost (the after through the boosted attention itself), the lowered rest's, and the counts, into `meta.json`
+   (`hooks.ablation.boost.audit`). Test 2's rerun carries it. For test 1 a one-step probe condition
+   `boost_b1_audit_s0` (early stop after step 0, ~1.5 min) supplies the same audit; it is a check, not an outcome.
+   Test 1's outcome (finding 35) stands: no change in the track, decision rule not met.

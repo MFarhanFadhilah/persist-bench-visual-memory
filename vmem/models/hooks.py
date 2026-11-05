@@ -230,6 +230,12 @@ class HookManager:
         query_tokens = drop_tokens = None
         target_mass = None
         boost_extra: dict = {}
+        if mode == "boost_key_attention" and a.get("audit", True):
+            self.boost_audit = []
+            boost_extra_audit = {"audit": self.boost_audit,
+                                 "context": lambda: {"step": self.step, "branch": self.branch}}
+        else:
+            boost_extra_audit = {}
         if mode in ("mask_object_attention", "boost_key_attention"):
             if a.get("keys", "input_object") not in ablation_modes.KNOCKOUT_KEYS:
                 raise ValueError(f"ablation.keys must be one of {ablation_modes.KNOCKOUT_KEYS}, got {a.get('keys')!r}")
@@ -306,7 +312,7 @@ class HookManager:
                     self.pipe, blocks, mode,
                     attention=a.get("attention", "identity"), scale=a.get("scale"),
                     active=is_active, warn=False, query_tokens=query_tokens, drop_tokens=drop_tokens,
-                    target_mass=target_mass, **boost_extra,
+                    target_mass=target_mass, **boost_extra, **boost_extra_audit,
                 )
             )
             return
@@ -608,7 +614,8 @@ class HookManager:
                                        else int(len(self.tokens.ablation_keys))),
                     "keys": ablation.get("keys", "input_object"), "target_ratio": ablation.get("target_ratio"),
                     "target_mass": getattr(self, "boost_target_mass", None), "scale": ablation.get("scale"),
-                    "selection": getattr(self, "boost_selection", {"queries": "input_frame0_position"})}
+                    "selection": getattr(self, "boost_selection", {"queries": "input_frame0_position"}),
+                    "audit": getattr(self, "boost_audit", None)}
         if self.attn is not None:
             out["attention_log"] = {"blocks": self.attn.blocks, "steps": self.attn.steps,
                                     "num_query_tokens": int(len(self.tokens.query_idx)),

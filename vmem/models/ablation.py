@@ -222,7 +222,7 @@ def _module_classes():
 
         def __init__(self, kernel, num_heads, query_idx, boost_idx, scale, target_mass, active, *,
                      candidate_idx=None, top_per_frame=None, tokens_per_frame=None, rest_mass=None,
-                     contiguous=None):
+                     contiguous=None, audit=None, context=None, block=None):
             super().__init__()
             self.kernel = kernel
             self.num_heads = num_heads
@@ -232,6 +232,7 @@ def _module_classes():
             self.candidate_idx = None if candidate_idx is None else torch.as_tensor(candidate_idx, dtype=torch.long)
             self.top_per_frame, self.tokens_per_frame, self.rest_mass = top_per_frame, tokens_per_frame, rest_mass
             self.contiguous = contiguous          # None, or dict(height, width, high, low, floor, rest_above)
+            self.audit, self.context, self.block = audit, context, block   # audit: list that gets one dict per call
             self.active = active
 
         def forward(self, q, k, v):
@@ -239,26 +240,61 @@ def _module_classes():
                 return self.kernel(q, k, v)
             boost = self.boost_idx.to(q.device)
             if self.candidate_idx is None:
-                return attention_with_key_boost(self.kernel, q, k, v, query_idx=self.query_idx.to(q.device),
-                                                boost_idx=boost, num_heads=self.num_heads,
-                                                scale=self.scale, target_mass=self.target_mass)
-            cand = self.candidate_idx.to(q.device)
-            mass = key_mass(self.kernel, q, k, key_idx=boost, num_heads=self.num_heads, query_idx=cand).mean(0)
-            if self.contiguous is None:
-                chosen, rest = top_queries_per_frame(mass, cand, self.tokens_per_frame, self.top_per_frame)
-                groups = None
+                chosen, rest, groups = self.query_idx.to(q.device), None, None
             else:
-                c = self.contiguous
-                chosen, groups, rest = contiguous_queries_per_frame(
-                    mass, cand.cpu(), self.tokens_per_frame, c["height"], c["width"], high=c["high"], low=c["low"],
-                    floor=c["floor"], rest_above=c["rest_above"], min_mean=c.get("min_mean", 0.0))
-                chosen, rest = chosen.to(q.device), rest.to(q.device)
+                cand = self.candidate_idx.to(q.device)
+                mass = key_mass(self.kernel, q, k, key_idx=boost, num_heads=self.num_heads, query_idx=cand).mean(0)
+                if self.contiguous is None:
+                    chosen, rest = top_queries_per_frame(mass, cand, self.tokens_per_frame, self.top_per_frame)
+                    groups = None
+                else:
+                    c = self.contiguous
+                    chosen, groups, rest = contiguous_queries_per_frame(
+                        mass, cand.cpu(), self.tokens_per_frame, c["height"], c["width"], high=c["high"],
+                        low=c["low"], floor=c["floor"], rest_above=c["rest_above"], min_mean=c.get("min_mean", 0.0))
+                    chosen, rest = chosen.to(q.device), rest.to(q.device)
+                if self.rest_mass is None:
+                    rest = None
                 if len(chosen) == 0:
+                    self._audit(q, k, boost, chosen, rest, skipped=True)
                     return self.kernel(q, k, v)
-            return attention_with_key_boost(self.kernel, q, k, v, query_idx=chosen, boost_idx=boost,
-                                            num_heads=self.num_heads, scale=self.scale, target_mass=self.target_mass,
-                                            rest_idx=rest if self.rest_mass is not None else None,
-                                            rest_mass=self.rest_mass, group_of_query=groups)
+            out = attention_with_key_boost(self.kernel, q, k, v, query_idx=chosen, boost_idx=boost,
+                                           num_heads=self.num_heads, scale=self.scale, target_mass=self.target_mass,
+                                           rest_idx=rest, rest_mass=self.rest_mass, group_of_query=groups)
+            self._audit(q, k, boost, chosen, rest, groups=groups)
+            return out
+
+        def _audit(self, q, k, boost, chosen, rest, groups=None, skipped=False):
+            """Record what this call did: the chosen queries' head-averaged mass on the keys before and after the
+            boost (the 'after' through the boosted attention itself, exact), and the same for the lowered rest."""
+            if self.audit is None:
+                return
+            import torch
+            rec = {"block": self.block, "n_chosen": int(len(chosen)), "n_rest": 0 if rest is None else int(len(rest)),
+                   "skipped": bool(skipped)}
+            if self.context is not None:
+                rec.update(self.context())
+            if not skipped:
+                b, s, nd = q.shape
+                d = nd // self.num_heads
+                values = torch.zeros(1, k.shape[1], nd, dtype=q.dtype, device=q.device)
+                values[:, boost, 0::d] = 1.0
+                values = values.expand(b, -1, -1)
+                before = key_mass(self.kernel, q, k, key_idx=boost, num_heads=self.num_heads)               # [b, s]
+                boosted = attention_with_key_boost(self.kernel, q, k, values, query_idx=chosen, boost_idx=boost,
+                                                   num_heads=self.num_heads, scale=self.scale,
+                                                   target_mass=self.target_mass, rest_idx=rest,
+                                                   rest_mass=self.rest_mass, group_of_query=groups)
+                after = boosted.view(b, s, self.num_heads, d)[..., 0].float().clamp(0, 1).mean(-1)          # [b, s]
+                bc, ac = before[:, chosen].mean().item(), after[:, chosen].mean().item()
+                rec.update({"chosen_before": bc, "chosen_after": ac, "chosen_after_min": after[:, chosen].min().item(),
+                            "chosen_after_max": after[:, chosen].max().item()})
+                if rest is not None and len(rest):
+                    rec.update({"rest_before": before[:, rest].mean().item(),
+                                "rest_after": after[:, rest].mean().item()})
+                if groups is not None:
+                    rec["n_structures"] = int(len(torch.unique(groups)))
+            self.audit.append(rec)
 
     class ZeroCameraEncoder(torch.nn.Module):
         def __init__(self, encoder, active):
@@ -308,6 +344,8 @@ def ablated(
     tokens_per_frame: int | None = None,
     rest_mass: float | None = None,
     contiguous: dict | None = None,
+    audit: list | None = None,
+    context: Callable[[], dict] | None = None,
 ) -> Iterator[Any]:
     """Apply a module-swap ablation (:data:`SWAP_MODES`) to ``layers`` for the duration of the block.
 
@@ -386,7 +424,7 @@ def ablated(
                                           drop_tokens, None if target_mass is not None else float(scale), target_mass,
                                           active, candidate_idx=candidate_tokens, top_per_frame=top_per_frame,
                                           tokens_per_frame=tokens_per_frame, rest_mass=rest_mass,
-                                          contiguous=contiguous)
+                                          contiguous=contiguous, audit=audit, context=context, block=int(index))
                 patcher.set(owner, attribute, kernel)
             elif mode in ("identity_attention", "identity_attention_no_camera"):
                 owner, attribute = seams.attention_kernel_owner(block)
