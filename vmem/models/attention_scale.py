@@ -98,3 +98,40 @@ def attention_without_keys(kernel: Any, q: Any, k: Any, v: Any, *, query_idx: An
     out = out.clone()
     out[:, query_idx] = kernel(q[:, query_idx], k[:, kept], v[:, kept])
     return out
+
+
+def attention_with_key_boost(kernel: Any, q: Any, k: Any, v: Any, *, query_idx: Any, boost_idx: Any, num_heads: int,
+                             scale: float | None = None, target_mass: float | None = None, min_scale: float = 1.0,
+                             chunk: int = 512) -> Any:
+    """Self-attention where the queries in ``query_idx`` see the keys in ``boost_idx`` with their logits shifted by
+    ``log(s)``: the attention mass on those keys goes from ``p`` to ``s p / (s p + 1 - p)`` and the rest shrinks
+    accordingly. ``s`` is either the fixed ``scale`` or, per query and head, the value that lifts the mass on the
+    boosted keys to ``target_mass`` (never below ``min_scale``: a boost, not a cut). Exact (float32 softmax over all
+    keys for the chosen queries); every other query is the kernel's own output."""
+    import torch
+
+    if (scale is None) == (target_mass is None):
+        raise ValueError("give exactly one of scale and target_mass")
+    out = kernel(q, k, v).clone()
+    b, s, nd = q.shape
+    d = nd // num_heads
+    qi = torch.as_tensor(query_idx, dtype=torch.long, device=q.device)
+    boost = torch.zeros(k.shape[1], dtype=torch.bool, device=k.device)
+    boost[torch.as_tensor(boost_idx, dtype=torch.long, device=k.device)] = True
+    kh = k.view(b, -1, num_heads, d).transpose(1, 2).float()                      # [b, n, s_k, d]
+    vh = v.view(b, -1, num_heads, d).transpose(1, 2).float()
+    for start in range(0, len(qi), chunk):
+        idx = qi[start:start + chunk]
+        qh = q[:, idx].view(b, -1, num_heads, d).transpose(1, 2).float()          # [b, n, c, d]
+        logits = qh @ kh.transpose(-1, -2) / d ** 0.5                            # [b, n, c, s_k]
+        if target_mass is not None:
+            probs = torch.softmax(logits, -1)
+            p = probs[..., boost].sum(-1, keepdim=True).clamp(1e-6, 1 - 1e-6)    # [b, n, c, 1]
+            m = float(target_mass)
+            s_val = (m * (1 - p) / (p * (1 - m))).clamp(min=min_scale)
+        else:
+            s_val = torch.full((b, num_heads, len(idx), 1), float(scale), device=q.device)
+        logits = logits + torch.log(s_val) * boost.view(1, 1, 1, -1)
+        rows = torch.softmax(logits, -1) @ vh                                   # [b, n, c, d]
+        out[:, idx] = rows.transpose(1, 2).reshape(b, len(idx), nd).to(out.dtype)
+    return out

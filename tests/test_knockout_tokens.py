@@ -125,8 +125,92 @@ def test_knockout_settings_are_checked(tmp_path):
     with pytest.raises(ValueError, match="ablation.keys must be one of"):
         HookManager(pipe, {"ablation": {"mode": "mask_object_attention", "blocks": [0], "keys": "reference"}},
                     2, tokens)
-    with pytest.raises(ValueError, match="applies to mask_object_attention only"):
+    with pytest.raises(ValueError, match="applies to mask_object_attention and boost_key_attention only"):
         HookManager(pipe, {"ablation": {"mode": "zero_branch", "blocks": [0], "keys": "input_object"}},
                     2, tokens)
-    with pytest.raises(ValueError, match="needs the case's hidden frames"):
+    with pytest.raises(ValueError, match="needs the case's"):
         HookManager(pipe, {"ablation": {"mode": "mask_object_attention", "blocks": [0]}}, 2, None)
+
+
+def test_boost_queries_are_generated_frame_0_at_the_input_objects_frame_0_position():
+    """The boost's queries are output frame-0 tokens where the input mask has the object in frame 0 (rule 12)."""
+    from vmem.data.tokens import boost_queries
+
+    grid = TokenGrid()
+    src = np.zeros((grid.f, grid.h, grid.w), bool)
+    src[0, 3:5, 10:13] = True                                   # the object in input frame 0
+    src[1, 20:22, 40:42] = True                                 # elsewhere later: not a query
+    got = boost_queries(src, grid)
+    want = np.sort(np.array([grid.token(0, i, j) for i in (3, 4) for j in (10, 11, 12)]))
+    assert np.array_equal(got, want)
+    assert got.max() < grid.per_frame                            # all in generated frame 0
+    with pytest.raises(ValueError, match="frame 0"):
+        boost_queries(np.zeros((grid.f, grid.h, grid.w), bool), grid)
+
+
+def test_a_case_gets_its_boost_sets_from_the_input_view_only(tmp_path):
+    pytest.importorskip("torch")
+    import dataclasses
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import make_synthetic_case
+
+    from vmem.data.cases import load_cases
+    from vmem.data.inputs import load_mask
+    from vmem.data.tokens import boost_queries, mask_to_token_grid
+    from vmem.models.recammaster import build_token_info
+
+    grid = TokenGrid()
+    make_synthetic_case.main(["--out", str(tmp_path)])
+    (case,) = load_cases(ROOT / "data" / "cases" / "synthetic.csv", str(tmp_path / "data"))
+    cfg = {"hooks": {"ablation": {"mode": "boost_key_attention", "blocks": [1], "keys": "input_object",
+                                  "target_ratio": 3.5}}}
+    info = build_token_info(case, cfg, grid)
+    src = mask_to_token_grid(load_mask(case.source_mask, grid), grid)
+    assert np.array_equal(info.boost_tokens, boost_queries(src, grid))
+    assert np.array_equal(info.ablation_keys, knockout_keys(src, grid, "input_object"))
+    without_reference = build_token_info(dataclasses.replace(case, reference_mask=None), cfg, grid)
+    assert np.array_equal(without_reference.boost_tokens, info.boost_tokens)
+
+
+def test_the_boost_runs_and_undoes_itself_on_the_stand_in(tmp_path):
+    """HookManager path on the CPU stand-in with target_ratio: the output changes while the boost is attached, the
+    record carries the derived target mass, and the baseline is back after removal."""
+    pytest.importorskip("torch")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import make_synthetic_case
+
+    from vmem.config import load_config
+    from vmem.data.cases import load_cases
+    from vmem.models.hooks import HookManager, TokenInfo
+    from vmem.models.recammaster import generate
+    from vmem.models.tiny_recammaster import LATENT_HEIGHT, LATENT_WIDTH, load_pipeline
+
+    make_synthetic_case.main(["--out", str(tmp_path)])
+    (case,) = load_cases(ROOT / "data" / "cases" / "synthetic.csv", str(tmp_path / "data"))
+    cfg = load_config(ROOT / "configs" / "rehearse.yaml")
+    cfg["sampling"]["steps"] = 3
+    pipe, _ = load_pipeline(cfg)
+    per, frames = LATENT_HEIGHT * LATENT_WIDTH, 21
+    keys = frames * per + np.arange(0, 12 * per, 3)
+    tokens = TokenInfo(num_frames=frames, per_frame=per, query_idx=np.arange(1), query_frame=np.zeros(1, int),
+                       ablation_keys=keys, boost_tokens=np.arange(0, 20))
+
+    def as_array(imgs):
+        return np.stack([np.asarray(im, dtype=np.float32) for im in imgs])
+
+    base = as_array(generate(pipe, case, cfg, None)[0])
+    hooks = HookManager(pipe, {"ablation": {"mode": "boost_key_attention", "blocks": [1], "steps": "all",
+                                            "target_ratio": 3.5}}, 3, tokens)
+    try:
+        boosted = as_array(generate(pipe, case, cfg, hooks)[0])
+        record = hooks.describe()["ablation"]["boost"]
+    finally:
+        hooks.remove()
+    again = as_array(generate(pipe, case, cfg, None)[0])
+    assert not np.allclose(boosted, base)
+    np.testing.assert_array_equal(again, base)
+    assert record["num_query_tokens"] == 20 and record["num_key_tokens"] == len(keys)
+    assert abs(record["target_mass"] - 3.5 * len(keys) / (2 * frames * per)) < 1e-9
+    with pytest.raises(ValueError, match="exactly one of target_ratio"):
+        HookManager(pipe, {"ablation": {"mode": "boost_key_attention", "blocks": [1]}}, 3, tokens)

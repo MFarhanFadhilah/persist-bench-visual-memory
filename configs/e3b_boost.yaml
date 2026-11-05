@@ -1,0 +1,43 @@
+# E3B - boosting the lost case's first read of the input object. Pre-registration: prereg/E3B.md.
+#
+# In E3R (docs/e3m_notes.md, findings 30-33) the generated frame-0 tokens at the input object's position read the
+# input object at block 1 about 2.5x less in the failing cases than in kept (x even), and the placement goes wrong at
+# blocks 6-9. Attend-and-Excite-style: for those queries only (generated frame 0, the input mask's frame-0 position),
+# the input object's keys get a raised logit at block 1, per query and head just enough to lift the attention mass
+# on them to kept's level (target_ratio x the key set's share of all tokens). Every other query, block and step is
+# untouched. Token sets come from the input view only (AGENTS.md rule 12). A control boosts as many random input
+# keys per frame, away from the object. Same case, seed, prompt and camera as E3M / E3R; light logging (the per-token
+# key maps at three steps) so the downstream readers (ledger Data 1 / 2) can be read again. Note: the logged maps
+# recompute attention from q and k, so block 1's own map shows the unboosted attention; the effect is visible from
+# block 2 on, and in the output.
+inherit: base.yaml
+experiment: E3B
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<table with the team's captions>, as E3M and E3R
+  uids:
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # E3M lost
+
+conditions:
+  - name: boost_b1_t3.5
+    override:
+      hooks: {ablation: {mode: boost_key_attention, keys: input_object, target_ratio: 3.5, blocks: [1], steps: all,
+                         branches: [cond, uncond]}}
+  - name: random_b1_t3.5             # the control: the same lift onto as many random input keys per frame, away from the object
+    override:
+      hooks: {ablation: {mode: boost_key_attention, keys: random_input, seed: 0, target_ratio: 3.5, blocks: [1], steps: all,
+                         branches: [cond, uncond]}}
+
+hooks:
+  attention_groups:
+    branch: cond
+    near_radius: 2
+    key_maps: {keys: input_object, steps: [0, 10, 30], blocks: all}
+
+compute:                             # the L4 as measured in E3R (configs/e3r_key_maps.yaml)
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  attention_groups_factor: 1.10      # key maps at 3 of 50 steps, no hop maps
+  max_usd: 1.50

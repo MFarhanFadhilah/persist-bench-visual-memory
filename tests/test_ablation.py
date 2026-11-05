@@ -212,10 +212,11 @@ def test_mask_source_attention_cuts_source_keys_for_target_queries(pipe):
 
 
 def swap_kwargs(mode):
-    """Token sets for the modes that need them (mask_object_attention)."""
-    if mode != "mask_object_attention":
+    """Token sets for the modes that need them (mask_object_attention, boost_key_attention)."""
+    if mode not in ("mask_object_attention", "boost_key_attention"):
         return {}
-    return {"query_tokens": torch.arange(PER, 2 * PER), "drop_tokens": torch.arange(S // 2 + 10, S // 2 + 40)}
+    sets = {"query_tokens": torch.arange(PER, 2 * PER), "drop_tokens": torch.arange(S // 2 + 10, S // 2 + 40)}
+    return {**sets, "scale": 2.0} if mode == "boost_key_attention" else sets
 
 
 def brute_force_without_keys(q, k, v, heads, query_idx, drop_idx):
@@ -325,3 +326,78 @@ def test_bad_arguments_are_rejected(pipe):
     with pytest.raises(ValueError, match="out of range"):
         with ablation.ablated(pipe, [99], "skip_block", warn=False):
             pass
+
+
+# ----------------------------------------------------------------- boost_key_attention
+def brute_force_with_boost(q, k, v, heads, query_idx, boost_idx, log_scale):
+    """Plain softmax attention per head; the boosted keys' logits are raised by ``log_scale`` for the chosen queries."""
+    b, s, nd = q.shape
+    d = nd // heads
+    qh, kh, vh = (t.view(b, -1, heads, d).transpose(1, 2).double() for t in (q, k, v))
+    logits = qh @ kh.transpose(-1, -2) / d ** 0.5
+    bias = torch.zeros(s, k.shape[1], dtype=torch.double)
+    bias[query_idx.unsqueeze(1), boost_idx.unsqueeze(0)] = log_scale
+    out = torch.softmax(logits + bias, -1) @ vh
+    return out.transpose(1, 2).reshape(b, s, nd).to(q.dtype)
+
+
+def test_boost_key_attention_with_a_fixed_scale_matches_brute_force(pipe):
+    """Chosen queries see the chosen keys with +log(scale) on the logit; every other query is untouched."""
+    block = pipe.dit.blocks[0]
+    kernel = seams.attention_kernel(block)
+    torch.manual_seed(6)
+    q, k, v = (torch.randn(1, S, DIM) for _ in range(3))
+    query_idx = torch.arange(0, 7)                                            # generated frame 0, some tokens
+    boost_idx = torch.tensor(sorted(set(range(S // 2 + 3, S // 2 + 40, 2))))     # some input keys
+    with torch.no_grad():
+        plain = kernel(q, k, v)
+        with ablation.ablated(pipe, [0], "boost_key_attention", warn=False, scale=3.0,
+                              query_tokens=query_idx, drop_tokens=boost_idx):
+            got = block.self_attn.attn(q, k, v)
+        want = brute_force_with_boost(q, k, v, HEADS, query_idx, boost_idx, float(torch.log(torch.tensor(3.0))))
+    torch.testing.assert_close(got[:, query_idx], want[:, query_idx], atol=1e-4, rtol=1e-3)
+    others = torch.ones(S, dtype=torch.bool)
+    others[query_idx] = False
+    torch.testing.assert_close(got[:, others], plain[:, others])
+    assert not torch.allclose(got[:, query_idx], plain[:, query_idx], atol=1e-5)
+
+
+def test_boost_key_attention_lifts_each_query_to_the_target_mass(pipe):
+    """With target_mass, every chosen query's attention mass on the boosted keys becomes the target (per head),
+    unless it already exceeds it (then it is left alone: a boost never cuts)."""
+    from vmem.models.attention_scale import attention_with_key_boost
+    block = pipe.dit.blocks[0]
+    kernel = seams.attention_kernel(block)
+    torch.manual_seed(7)
+    q, k = (torch.randn(1, S, DIM) for _ in range(2))
+    query_idx = torch.arange(0, 9)
+    boost_idx = torch.arange(S // 2, S // 2 + 30)
+    indicator = torch.zeros(1, S, DIM)
+    indicator[:, boost_idx, 0::DIM // HEADS] = 1.0                 # channel 0 of every head = mass on the boosted keys
+    target = 0.6
+    with torch.no_grad():
+        before = kernel(q, k, indicator).view(1, S, HEADS, DIM // HEADS)[0, query_idx, :, 0]
+        boosted = attention_with_key_boost(kernel, q, k, indicator, query_idx=query_idx, boost_idx=boost_idx,
+                                           num_heads=HEADS, target_mass=target)
+        after = boosted.view(1, S, HEADS, DIM // HEADS)[0, query_idx, :, 0]
+    want = torch.maximum(before, torch.full_like(before, target))
+    torch.testing.assert_close(after, want, atol=2e-3, rtol=1e-2)
+    assert (before < target).any()                                   # the test actually boosted something
+
+
+def test_boost_key_attention_refuses_bad_settings(pipe):
+    three = torch.arange(3)
+    with pytest.raises(ValueError, match="query_tokens and drop_tokens"), \
+            ablation.ablated(pipe, [0], "boost_key_attention", warn=False, scale=2.0, query_tokens=three):
+        pass
+    with pytest.raises(ValueError, match="exactly one of scale and target_mass"), \
+            ablation.ablated(pipe, [0], "boost_key_attention", warn=False, query_tokens=three, drop_tokens=three):
+        pass
+    with pytest.raises(ValueError, match="scale must be >= 1"), \
+            ablation.ablated(pipe, [0], "boost_key_attention", warn=False, scale=0.5, query_tokens=three,
+                             drop_tokens=three):
+        pass
+    with pytest.raises(ValueError, match="target_mass must be in"), \
+            ablation.ablated(pipe, [0], "boost_key_attention", warn=False, target_mass=1.5, query_tokens=three,
+                             drop_tokens=three):
+        pass

@@ -72,7 +72,8 @@ class TokenInfo:
     query_frame: np.ndarray           # latent frame of each query
     source_object: np.ndarray | None = None   # bool over full sequence
     ablation_tokens: np.ndarray | None = None  # token idx for masked ablation
-    ablation_keys: np.ndarray | None = None    # key idx mask_object_attention drops (input view only)
+    ablation_keys: np.ndarray | None = None    # key idx mask_object_attention drops / boost_key_attention raises
+    boost_tokens: np.ndarray | None = None     # query idx boost_key_attention boosts (generated frame 0, input mask)
     query_source: str = "grid"        # "reference_mask" | "grid"
     height: int | None = None         # token grid rows per latent frame (30)
     width: int | None = None          # token grid columns per latent frame (52)
@@ -227,14 +228,34 @@ class HookManager:
 
         self.ablation_active = is_active
         query_tokens = drop_tokens = None
-        if mode == "mask_object_attention":
+        target_mass = None
+        if mode in ("mask_object_attention", "boost_key_attention"):
             if a.get("keys", "input_object") not in ablation_modes.KNOCKOUT_KEYS:
                 raise ValueError(f"ablation.keys must be one of {ablation_modes.KNOCKOUT_KEYS}, got {a.get('keys')!r}")
-            if self.tokens is None or self.tokens.ablation_tokens is None or self.tokens.ablation_keys is None:
-                raise ValueError("mask_object_attention needs the case's hidden frames and input mask")
-            query_tokens, drop_tokens = self.tokens.ablation_tokens, self.tokens.ablation_keys
+            if self.tokens is None or self.tokens.ablation_keys is None:
+                raise ValueError(f"{mode} needs the case's input mask")
+            drop_tokens = self.tokens.ablation_keys
+            if mode == "mask_object_attention":
+                if self.tokens.ablation_tokens is None:
+                    raise ValueError("mask_object_attention needs the case's hidden frames")
+                query_tokens = self.tokens.ablation_tokens
+            else:
+                if self.tokens.boost_tokens is None:
+                    raise ValueError("boost_key_attention needs the input mask at frame 0 (the queries)")
+                query_tokens = self.tokens.boost_tokens
+                if ("target_ratio" in a) == ("scale" in a):
+                    raise ValueError("boost_key_attention needs exactly one of target_ratio (x even, converted "
+                                     "to the attention mass for this case's key set) and scale (a fixed factor)")
+                if "target_ratio" in a:
+                    share = len(drop_tokens) / (2 * self.tokens.num_frames * self.tokens.per_frame)
+                    target_mass = float(a["target_ratio"]) * share
+                    if not 0 < target_mass < 1:
+                        raise ValueError(f"boost_key_attention: target_ratio {a['target_ratio']} x key share "
+                                         f"{share:.4f} = {target_mass:.3f} is not a probability")
+                    self.boost_target_mass = target_mass
         elif a.get("keys") is not None:
-            raise ValueError(f"ablation.keys applies to mask_object_attention only, not {mode!r}")
+            raise ValueError("ablation.keys applies to mask_object_attention and boost_key_attention only, "
+                             f"not {mode!r}")
         if mode in ablation_modes.SWAP_MODES:
             if a.get("token_mask"):
                 raise ValueError(
@@ -247,6 +268,7 @@ class HookManager:
                     self.pipe, blocks, mode,
                     attention=a.get("attention", "identity"), scale=a.get("scale"),
                     active=is_active, warn=False, query_tokens=query_tokens, drop_tokens=drop_tokens,
+                    target_mass=target_mass,
                 )
             )
             return
@@ -540,6 +562,14 @@ class HookManager:
                 "num_ablated_tokens": (None if self.tokens is None or self.tokens.ablation_tokens is None
                                        else int(len(self.tokens.ablation_tokens))),
             }
+            if ablation.get("mode") == "boost_key_attention" and self.tokens is not None:
+                out["ablation"]["boost"] = {
+                    "num_query_tokens": (None if self.tokens.boost_tokens is None
+                                         else int(len(self.tokens.boost_tokens))),
+                    "num_key_tokens": (None if self.tokens.ablation_keys is None
+                                       else int(len(self.tokens.ablation_keys))),
+                    "keys": ablation.get("keys", "input_object"), "target_ratio": ablation.get("target_ratio"),
+                    "target_mass": getattr(self, "boost_target_mass", None), "scale": ablation.get("scale")}
         if self.attn is not None:
             out["attention_log"] = {"blocks": self.attn.blocks, "steps": self.attn.steps,
                                     "num_query_tokens": int(len(self.tokens.query_idx)),

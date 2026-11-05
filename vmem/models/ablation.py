@@ -20,6 +20,7 @@ config surface, ``hooks.ablation.mode``, and both honour ``blocks``, ``steps`` a
 | ``mask_source_attention`` | target queries cannot attend to source keys | everything else |
 | ``scale_source_attention`` | source keys re-weighted by ``scale`` | everything else |
 | ``mask_object_attention`` | chosen queries cannot attend to chosen keys | everything else |
+| ``boost_key_attention`` | chosen queries see chosen keys with a raised logit (a boost, not a cut) | everything else |
 
 ``identity_attention`` means the kernel returns its value input, so every token attends only to
 itself. That, not a zero kernel, is the definition of removing 5d, because it keeps the per-token
@@ -46,7 +47,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from vmem.models import seams
-from vmem.models.attention_scale import attention_with_source_scale, attention_without_keys
+from vmem.models.attention_scale import attention_with_key_boost, attention_with_source_scale, attention_without_keys
 from vmem.models.patching import Patcher, parse_layers
 
 # Modes implemented as forward hooks on an output (vmem.models.hooks); they need no module swap.
@@ -60,6 +61,7 @@ SWAP_MODES = (
     "mask_source_attention",
     "scale_source_attention",
     "mask_object_attention",
+    "boost_key_attention",
 )
 # Key sets mask_object_attention can drop (vmem.data.tokens.knockout_keys): the input video's object tokens, or a
 # control with the same number of input tokens per frame drawn away from the object.
@@ -113,6 +115,11 @@ CAUTIONS = {
     "mask_object_attention": (
         "drops the chosen keys before the softmax, so the remaining keys absorb their attention; any effect is "
         "only meaningful against the same cut of random input keys (keys: random_input)"
+    ),
+    "boost_key_attention": (
+        "raises the chosen keys' logits for the chosen queries, an input the model never saw in training, and "
+        "the other keys lose the same mass; any effect is only meaningful against the same boost of random input "
+        "keys (keys: random_input)"
     ),
 }
 
@@ -200,6 +207,25 @@ def _module_classes():
             return attention_without_keys(self.kernel, q, k, v, query_idx=self.query_idx.to(q.device),
                                           drop_idx=self.drop_idx.to(q.device))
 
+    class KeyBoostedKernel(torch.nn.Module):
+        """The chosen queries see the chosen keys with a raised logit (boost_key_attention)."""
+
+        def __init__(self, kernel, num_heads, query_idx, boost_idx, scale, target_mass, active):
+            super().__init__()
+            self.kernel = kernel
+            self.num_heads = num_heads
+            self.query_idx = torch.as_tensor(query_idx, dtype=torch.long)
+            self.boost_idx = torch.as_tensor(boost_idx, dtype=torch.long)
+            self.scale, self.target_mass = scale, target_mass
+            self.active = active
+
+        def forward(self, q, k, v):
+            if not self.active():
+                return self.kernel(q, k, v)
+            return attention_with_key_boost(self.kernel, q, k, v, query_idx=self.query_idx.to(q.device),
+                                            boost_idx=self.boost_idx.to(q.device), num_heads=self.num_heads,
+                                            scale=self.scale, target_mass=self.target_mass)
+
     class ZeroCameraEncoder(torch.nn.Module):
         def __init__(self, encoder, active):
             super().__init__()
@@ -210,7 +236,7 @@ def _module_classes():
             out = self.encoder(cam_emb)
             return torch.zeros_like(out) if self.active() else out
 
-    return SourceScaledKernel, IdentityKernel, ZeroCameraEncoder, KeyDroppedKernel
+    return SourceScaledKernel, IdentityKernel, ZeroCameraEncoder, KeyDroppedKernel, KeyBoostedKernel
 
 
 def _identity_block_forward(original: Callable, active: Callable[[], bool]) -> Callable:
@@ -242,18 +268,28 @@ def ablated(
     warn: bool = True,
     query_tokens: Any = None,
     drop_tokens: Any = None,
+    target_mass: float | None = None,
 ) -> Iterator[Any]:
     """Apply a module-swap ablation (:data:`SWAP_MODES`) to ``layers`` for the duration of the block.
 
     ``active`` is consulted at every call, so the same step window and CFG-branch selection the
     hook modes use applies here too (``vmem.models.hooks.HookManager`` passes its own predicate).
     Every patch is undone on exit, including on an exception: one pipeline object serves every clip
-    of a run. ``mask_object_attention`` needs ``query_tokens`` and ``drop_tokens`` (token indices).
+    of a run. ``mask_object_attention`` needs ``query_tokens`` and ``drop_tokens`` (token indices);
+    ``boost_key_attention`` needs the same two (``drop_tokens`` are then the keys to raise) and exactly one of
+    ``scale`` (a fixed factor on the odds) or ``target_mass`` (the attention mass to lift each query to).
     """
     check_mode(mode)
-    if mode == "mask_object_attention" and (query_tokens is None or drop_tokens is None
-                                            or len(query_tokens) == 0 or len(drop_tokens) == 0):
-        raise ValueError("mask_object_attention needs non-empty query_tokens and drop_tokens")
+    if mode in ("mask_object_attention", "boost_key_attention") and (
+            query_tokens is None or drop_tokens is None or len(query_tokens) == 0 or len(drop_tokens) == 0):
+        raise ValueError(f"{mode} needs non-empty query_tokens and drop_tokens")
+    if mode == "boost_key_attention":
+        if (scale is None) == (target_mass is None):
+            raise ValueError("boost_key_attention needs exactly one of scale and target_mass")
+        if target_mass is not None and not 0 < float(target_mass) < 1:
+            raise ValueError("boost_key_attention: target_mass must be in (0, 1)")
+        if scale is not None and float(scale) < 1:
+            raise ValueError("boost_key_attention: scale must be >= 1 (a boost, not a cut)")
     if mode in HOOK_MODES:
         raise ValueError(
             f"mode {mode!r} is a forward hook, not a module swap; HookManager applies it "
@@ -261,16 +297,16 @@ def ablated(
         )
     if attention not in ATTENTION_VARIANTS:
         raise ValueError(f"attention must be one of {ATTENTION_VARIANTS}, got {attention!r}")
-    if scale is None:
+    if scale is None and not (mode == "boost_key_attention" and target_mass is not None):
         scale = 0.0 if mode == "mask_source_attention" else 1.0
-    if float(scale) < 0:
+    if scale is not None and float(scale) < 0:
         raise ValueError("scale must be >= 0")
     if warn:
         warn_if_cautioned(mode, f"ablation mode {mode!r}", stacklevel=4)
 
     blocks = seams.dit_blocks(pipe)
     indices = parse_layers(layers, len(blocks))
-    SourceScaledKernel, IdentityKernel, ZeroCameraEncoder, KeyDroppedKernel = _module_classes()
+    SourceScaledKernel, IdentityKernel, ZeroCameraEncoder, KeyDroppedKernel, KeyBoostedKernel = _module_classes()
     patcher = Patcher()
 
     def zero_camera(block):
@@ -288,6 +324,12 @@ def ablated(
                 owner, attribute = seams.attention_kernel_owner(block)
                 patcher.set(owner, attribute, KeyDroppedKernel(seams.attention_kernel(block), query_tokens,
                                                                 drop_tokens, active))
+            elif mode == "boost_key_attention":
+                owner, attribute = seams.attention_kernel_owner(block)
+                kernel = KeyBoostedKernel(seams.attention_kernel(block), seams.attention_heads(block), query_tokens,
+                                          drop_tokens, None if target_mass is not None else float(scale), target_mass,
+                                          active)
+                patcher.set(owner, attribute, kernel)
             elif mode in ("identity_attention", "identity_attention_no_camera"):
                 owner, attribute = seams.attention_kernel_owner(block)
                 patcher.set(owner, attribute, IdentityKernel(getattr(owner, attribute), attention, active))
