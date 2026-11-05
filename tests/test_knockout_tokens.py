@@ -266,7 +266,8 @@ def test_contiguous_boost_settings_reach_the_record_and_run_on_the_stand_in(tmp_
     base = as_array(generate(pipe, case, cfg, None)[0])
     hooks = HookManager(pipe, {"ablation": {"mode": "boost_key_attention", "blocks": [2, 3], "steps": [0, 1],
                                             "queries": "contiguous", "target_ratio": 7.0, "rest_ratio": 1.0,
-                                            "seed_fraction": 0.5, "grow_fraction": 0.2, "floor_ratio": 0.5}}, 3, tokens)
+                                            "seed_fraction": 0.5, "grow_fraction": 0.2, "floor_ratio": 1.0,
+                                            "min_structure_ratio": 1.0}}, 3, tokens)
     try:
         boosted = as_array(generate(pipe, case, cfg, hooks)[0])
         rec = hooks.describe()["ablation"]["boost"]
@@ -276,5 +277,6 @@ def test_contiguous_boost_settings_reach_the_record_and_run_on_the_stand_in(tmp_
     assert not np.allclose(boosted, base)
     np.testing.assert_array_equal(again, base)
     assert rec["selection"]["queries"] == "contiguous" and rec["selection"]["seed_fraction"] == 0.5
+    assert rec["selection"]["min_structure_ratio"] == 1.0 and rec["selection"]["floor_ratio"] == 1.0
     share = len(keys) / (2 * frames * per)
     assert abs(rec["target_mass"] - 7.0 * share) < 1e-9 and abs(rec["selection"]["rest_mass"] - share) < 1e-9

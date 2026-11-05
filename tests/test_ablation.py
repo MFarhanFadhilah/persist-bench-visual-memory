@@ -467,6 +467,11 @@ def test_contiguous_selection_takes_one_structure_with_its_skirt_and_leaves_nois
     assert frames.tolist() == [0, 0, 0, 0, 1, 1, 1, 1]
     assert set(rest.tolist()) == {tok(0, 4, 6), tok(0, 0, 7)}                # B and the stray token are lowered
     assert not any(t >= 2 * per for t in chosen.tolist() + rest.tolist())    # frame 2 untouched
+    # with a minimum structure mean, the weak frame-1 spread (mean 0.08) is no longer lifted or lowered
+    chosen2, _, rest2 = contiguous_queries_per_frame(grid.reshape(-1), cand, per, h, w, high=0.5, low=0.2,
+                                                     floor=0.05, rest_above=0.05, min_mean=0.1)
+    assert set(chosen2.tolist()) == {tok(0, 1, 1), tok(0, 1, 2), tok(0, 1, 3), tok(0, 1, 4)}
+    assert not any(per <= t < 2 * per for t in chosen2.tolist() + rest2.tolist())
 
 
 def test_common_lift_raises_a_structures_mean_mass_and_keeps_its_profile(pipe):

@@ -257,13 +257,15 @@ class HookManager:
                     rest_ratio = float(a.get("rest_ratio", 1.0))
                     contiguous = {"height": self.tokens.height, "width": self.tokens.width,
                                   "high": float(a.get("seed_fraction", 0.5)), "low": float(a.get("grow_fraction", 0.2)),
-                                  "floor": float(a.get("floor_ratio", 0.5)) * share, "rest_above": rest_ratio * share}
+                                  "floor": float(a.get("floor_ratio", 1.0)) * share, "rest_above": rest_ratio * share,
+                                  "min_mean": float(a.get("min_structure_ratio", 1.0)) * share}
                     boost_extra = {"candidate_tokens": np.arange(per, F * per), "tokens_per_frame": per,
                                    "rest_mass": rest_ratio * share, "contiguous": contiguous}
                     self.boost_selection = {"queries": queries, "rest_ratio": rest_ratio,
                                             "rest_mass": rest_ratio * share, "seed_fraction": contiguous["high"],
                                             "grow_fraction": contiguous["low"],
-                                            "floor_ratio": float(a.get("floor_ratio", 0.5))}
+                                            "floor_ratio": float(a.get("floor_ratio", 1.0)),
+                                            "min_structure_ratio": float(a.get("min_structure_ratio", 1.0))}
                 elif queries == "top_per_frame":
                     # the generated video's frames 1.., chosen at every call: the top N readers of the keys per frame
                     per, F = self.tokens.per_frame, self.tokens.num_frames

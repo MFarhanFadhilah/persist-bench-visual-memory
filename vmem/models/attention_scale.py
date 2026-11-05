@@ -210,17 +210,21 @@ def top_queries_per_frame(mass: Any, candidate_idx: Any, tokens_per_frame: int, 
 
 
 def contiguous_queries_per_frame(mass: Any, candidate_idx: Any, tokens_per_frame: int, height: int, width: int, *,
-                                 high: float = 0.5, low: float = 0.2, floor: float = 0.0, rest_above: float = 0.0):
+                                 high: float = 0.5, low: float = 0.2, floor: float = 0.0, rest_above: float = 0.0,
+                                 min_mean: float = 0.0):
     """The localisation term's selection. Per latent frame of the candidates, on the frame's grid of ``mass``:
     seeds are tokens with mass >= max(high x the frame's peak, floor); each seed grows through 8-connected neighbours
     with mass >= low x peak; the seed-containing region with the largest total mass is the frame's structure. Returns
     (chosen, chosen_frame, rest): the structures' tokens with their frame, and the other candidates of those frames
-    whose mass is above ``rest_above`` (the ones to lower). A frame without a seed contributes nothing to either."""
+    whose mass is above ``rest_above`` (the ones to lower). A frame without a seed, or whose structure's mean mass is
+    below ``min_mean`` (nothing already placed there to boost), contributes nothing to either."""
     import numpy as np
     import torch
 
     cand = torch.as_tensor(candidate_idx, dtype=torch.long)
     m = mass.detach().float().cpu().numpy()
+    if len(m) != len(cand):
+        raise ValueError(f"mass ({len(m)}) must be aligned with candidate_idx ({len(cand)}), one value per candidate")
     frames = (cand // tokens_per_frame).numpy()
     chosen, chosen_frame, rest = [], [], []
     for f in np.unique(frames):
@@ -244,6 +248,8 @@ def contiguous_queries_per_frame(mass: Any, candidate_idx: Any, tokens_per_frame
             if total > best_mass:
                 best, best_mass = lab, total
         structure = labels == best
+        if grid[structure].mean() < min_mean:
+            continue
         flat = structure.reshape(-1)
         chosen.append(cand[sel][flat])
         chosen_frame.append(torch.full((int(flat.sum()),), int(f)))

@@ -251,7 +251,7 @@ def _module_classes():
                 c = self.contiguous
                 chosen, groups, rest = contiguous_queries_per_frame(
                     mass, cand.cpu(), self.tokens_per_frame, c["height"], c["width"], high=c["high"], low=c["low"],
-                    floor=c["floor"], rest_above=c["rest_above"])
+                    floor=c["floor"], rest_above=c["rest_above"], min_mean=c.get("min_mean", 0.0))
                 chosen, rest = chosen.to(q.device), rest.to(q.device)
                 if len(chosen) == 0:
                     return self.kernel(q, k, v)
@@ -328,7 +328,8 @@ def ablated(
         raise ValueError("boost_key_attention with candidate_tokens needs top_per_frame >= 1 and tokens_per_frame")
     if dynamic and contiguous is not None:
         need = {"height", "width", "high", "low", "floor", "rest_above"}
-        if tokens_per_frame is None or set(contiguous) != need or not 0 < contiguous["low"] <= contiguous["high"] <= 1:
+        if (tokens_per_frame is None or not need <= set(contiguous) or not set(contiguous) <= need | {"min_mean"}
+                or not 0 < contiguous["low"] <= contiguous["high"] <= 1):
             raise ValueError(f"boost_key_attention: contiguous needs {sorted(need)} with 0 < low <= high <= 1, "
                              "and tokens_per_frame")
     if dynamic and rest_mass is not None and not 0 < float(rest_mass) < 1:

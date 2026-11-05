@@ -69,3 +69,11 @@ Written 5 Nov 2026, before the first clip. Not yet committed or run.
    keeps the tower nearer the requested position than the baseline. Same primary outcome and decision rule as H1
    (visible-frame IoU with the requested footprint +0.15, hidden frames with the object +2), judged per condition;
    no control clip (amendment 1 applies). Budget: +1 clip, about +$0.55; cap raised to $1.50.
+
+3. **5 Nov 2026, before the first clip (Jiwon):** no lift from nothing. Seeds must already read the object at
+   >= 1 x even (floor 1 x even instead of 0.5), and a frame's structure is lifted only if its mean reading before the
+   lift is >= 1 x even (`min_structure_ratio: 1.0`); otherwise the frame is left entirely alone. Computed on the E3R
+   maps of the lost clip (`scripts/e3m/e3b_plan.py`) this lifts frame 1 at block 2 and frames 1-3 and 14 (step 0) /
+   1-7 (step 10) at block 3, structures of 100-330 tokens reading 1.0-2.2 x even, with factors 5-11 - instead of
+   12-20 frames with factors up to 80 under amendment 2. Kept would be lifted in frames 1-5 (block 2) and every
+   frame (block 3), structures of 70-170 tokens reading 1.0-6.5 x, factors 1.1-8.
