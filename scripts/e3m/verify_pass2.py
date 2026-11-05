@@ -7,7 +7,11 @@ V2  Tracking: in frame t, enrichment on the object's position in frame t vs on i
               Control: the same for hidden-frame background and near queries (object salience would make them track too).
 V3  Position: attention on the query's own (h, w) positions in the input frames, per block, vs on the object.
 V4  Stability: per-block frame profiles, step 0 vs later steps, from A (27 steps), not B1.
+
+Also writes the per-block numbers behind V1, V3 and V4 to analysis/blocks.json for the results page.
 """
+
+import json
 
 import _paths  # noqa: E402  (puts the repository on sys.path; locations come from the environment)
 import numpy as np
@@ -19,7 +23,9 @@ CASES = {"kept": "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000", "lost": "Film_Anim
 F, H, W = 21, 30, 52
 MID = list(range(15, 26))
 EDGE = [3, 8, 28]
+SAVED = {}
 for name, uid in CASES.items():
+    saved = SAVED[name] = {"early": {}, "profileCorr": {}, "spot": {}, "onObject": {}}
     c = Clip.load(OUT + uid + "_s0")
     gen_obj, inp_obj = c.object_grids()
     vis = [t for t in c.input_visible if inp_obj[t].sum() >= 4]
@@ -48,8 +54,12 @@ for name, uid in CASES.items():
               f"block 18 object {po[18]:.2f}")
 
     # ---------------- V4 stability from A
+    saved["earlySteps"], saved["earlyFrames"] = steps_m, early
+    saved["early"] = {"object": [prof[s][OBJECT][:, early].sum(1).tolist() for s in steps_m],
+                      "background": [prof[s][BACKGROUND][:, early].sum(1).tolist() for s in steps_m], "uniform": uniform}
     for step in (10, 30, 49):
         r = [np.corrcoef(prof[0][OBJECT][b], prof[step][OBJECT][b])[0, 1] for b in range(30)]
+        saved["profileCorr"][step] = r
         print(f"V4 (from A) frame profile step 0 vs {step}: median r {np.median(r):.2f}, blocks below 0.5: "
               f"{[b for b in range(30) if r[b] < 0.5]}")
 
@@ -83,9 +93,11 @@ for name, uid in CASES.items():
                 ratios[b], spot[b], onobj[b] = np.nanmean(rr), np.nanmean(ss), np.nanmean(oo)
             line[label] = (ratios, spot, onobj)
         o, n, bg = line["object"], line["near"], line["background"]
+        saved["spot"][step], saved["onObject"][step] = o[1].tolist(), o[2].tolist()
         print(f"V2 step {step:2d} matched/mismatched (>1 = follows the object), blocks 15-25 median: object queries "
               f"{np.nanmedian(o[0][MID]):.2f}, near {np.nanmedian(n[0][MID]):.2f}, background {np.nanmedian(bg[0][MID]):.2f}; "
               f"block 18: {o[0][18]:.2f} / {n[0][18]:.2f} / {bg[0][18]:.2f}")
         print(f"V3 step {step:2d} object queries, x area: on the query's own spot (object excluded) blocks 3/8/28 "
               f"{np.round(o[1][EDGE], 1)}, blocks 15-25 median {np.nanmedian(o[1][MID]):.1f}; on the object blocks 3/8/28 "
               f"{np.round(o[2][EDGE], 1)}, blocks 15-25 median {np.nanmedian(o[2][MID]):.1f}")
+(_paths.ANALYSIS / "blocks.json").write_text(json.dumps(SAVED, separators=(",", ":")))

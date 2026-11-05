@@ -1,5 +1,9 @@
-"""Data for the E3M map explorer: the saved attention maps as compressed byte files, one per (case, step),
-plus every frame as the model saw it and the region outlines, inlined into explorer.html."""
+"""Data for the E3M map explorer: the saved head-averaged attention maps of five query regions, as compressed byte
+files (base64 text, since the artifact host serves no binary files), one per (case, step); plus every frame as the
+model saw it and the region outlines, inlined into the page.
+
+Values are true multiples of an even share: the saved maps are probability x 32,760 (the keys of one video), but
+the model's softmax runs over both videos' 65,520 keys, so an even share is 0.5 in saved units."""
 import base64
 import gzip
 import io
@@ -20,12 +24,14 @@ MAPS = HERE / "maps"
 CASES = {"kept": "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000", "lost": "Film_Animation_vwTFMeeFads_0000017_obj_0003"}
 GRID = TokenGrid()
 F = GRID.f
-QUERIES = [("object", 18, OBJECT), ("near", 18, NEAR), ("background", 18, BACKGROUND), ("object", 6, OBJECT)]
+QUERIES = [("object", 18, OBJECT), ("near", 18, NEAR), ("background", 18, BACKGROUND), ("object", 6, OBJECT), ("object", 2, OBJECT)]
+TO_EVEN_SHARE = 2.0                     # saved units (x keys of one video) -> x an even share over both videos
+DECADES = 3.3                           # codes 1..255 span (1, 10**3.3] = (1, ~2000] times an even share
 
 
 def enc(v: np.ndarray) -> np.ndarray:
-    """0 = at or below a uniform share; 1..255 = log10 of the multiple of uniform over (1, 1000]."""
-    return np.where(v <= 1, 0, np.clip(np.round(1 + 254 * np.log10(np.maximum(v, 1)) / 3), 1, 255)).astype(np.uint8)
+    """0 = at or below an even share; 1..255 = log10 of the multiple of an even share over (1, 10**DECADES]."""
+    return np.where(v <= 1, 0, np.clip(np.round(1 + 254 * np.log10(np.maximum(v, 1)) / DECADES), 1, 255)).astype(np.uint8)
 
 
 def frames_as_model_sees(path):
@@ -52,20 +58,14 @@ meta = {"queries": [{"kind": k, "frame": f} for k, f, _ in QUERIES], "cases": {}
 total = 0
 for name, uid in CASES.items():
     c = Clip.load(OUT + uid + "_s0")
-    maps, hm = c.array("maps"), c.array("head_maps")
+    maps = c.array("maps")
     q = [c.gid(0, f, kind) for _, f, kind in QUERIES]
     assert all(c.sizes[g] > 0 for g in q), (name, [int(c.sizes[g]) for g in q])
-    assert c.blocks["maps"] == list(range(30)) and c.blocks["head_maps"] == list(range(30))
+    assert c.blocks["maps"] == list(range(30))
     for si, step in enumerate(c.steps["maps"]):
-        b = enc(np.asarray(maps[si][:, q], np.float64))                   # (30 blocks, 4 queries, 42, 30, 52)
-        z = gzip.compress(b.tobytes(), 9)
-        (MAPS / f"avg_{name}_s{step:02d}.bin").write_bytes(z)
-        total += len(z)
-    hmg = [int(g) for g in np.load(OUT + uid + "_s0/logs.npz")["attn_groups_head_map_groups"]]
-    for si, step in enumerate(c.steps["head_maps"]):
-        b = enc(np.asarray(hm[si][:, hmg.index(q[0])], np.float64))       # (30 blocks, 12 heads, 21, 30, 52)
-        z = gzip.compress(b.tobytes(), 9)
-        (MAPS / f"heads_{name}_s{step:02d}.bin").write_bytes(z)
+        b = enc(TO_EVEN_SHARE * np.asarray(maps[si][:, q], np.float64))   # (30 blocks, 5 queries, 42, 30, 52)
+        z = base64.b64encode(gzip.compress(b.tobytes(), 9))
+        (MAPS / f"{name}_s{step:02d}.txt").write_bytes(z)
         total += len(z)
     gen_obj, inp_obj = c.object_grids()
     tg = c.token_group
@@ -80,7 +80,7 @@ for name, uid in CASES.items():
         "queryRegion": [bits((tg[:F * 1560] == g).reshape(F, 30, 52)[f]) for g, (_, f, _) in zip(q, QUERIES)],
         "queryTokens": [int(c.sizes[g]) for g in q],
     }
-    meta["stepsAvg"], meta["stepsHeads"] = c.steps["maps"], c.steps["head_maps"]
+    meta["steps"], meta["decades"] = c.steps["maps"], DECADES
     print(name, "done")
 (HERE / "explorer_data.json").write_text(json.dumps(meta, separators=(",", ":")))
 print("map files %.1f MB; inline data %.1f MB" % (total / 1e6, (HERE / "explorer_data.json").stat().st_size / 1e6))

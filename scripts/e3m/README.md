@@ -9,7 +9,7 @@ Set where things are (see `_paths.py`):
 ```bash
 export E3M_RESULTS=~/e3m_results          # outputs/ (from gs://persistbench-e3m-outputs/vmem-e3m/outputs), analysis/, ...
 export E3M_MEDIA=~/e3m_media              # prepared case media (vmem.data.prepare)
-export SAM2_CHECKPOINT=~/models/sam2/sam2.1_hiera_small.pt   # track_output_object.py only
+export SAM2_CHECKPOINT=~/models/sam2/sam2.1_hiera_small.pt   # the two tracking scripts only
 ```
 
 | Script | What it does | Writes |
@@ -20,6 +20,24 @@ export SAM2_CHECKPOINT=~/models/sam2/sam2.1_hiera_small.pt   # track_output_obje
 | `looking_back.py` | Where the hidden-frame object's attention goes, by destination; per-head picture | `analysis/looking_back.json` |
 | `frame_matrix.py` | Generated frame x input frame attention matrices | `analysis/frame_matrix.json` |
 | `breakdown.py` | Per generated frame: share on the input object (same moment / +-2 / further), rest of input, generated video | `analysis/breakdown.json` |
-| `track_output_object.py` | SAM2 tracking of the object through each output (prompt: the input mask at frame 0) | `output_masks/<case>.npz` |
-| `build_data.py`, `build_findings.py`, `build_explorer.py` | Data for the results page, the findings page and the map explorer | `site/` |
-| `*_template.html`, `template.html` | The pages; the builders' output is substituted for `__DATA__` | - |
+| `track_output_object.py` | SAM2 tracking of the object through each output, read from the E3R clips (kept, lost, Ll9U, YMZw; prompt: the input mask at frame 0) | `output_masks/<case>.npz` |
+| `track_clip.py` | The same SAM2 tracking for any generated clip (used for the E3K conditions) | `output_masks/<name>.npz` |
+| `key_view.py` | The attention seen from the key side: which regions of both videos read the input's object, at the 11 map steps, with each frame's near-ring tokens for the site's viewer | `analysis/key_view.json` |
+| `e3r_flow.py` | E3R, per token: one-hop reading by region per block, the 0.5 rollout per block, exact-k hop profiles and the two-hop split, localisation inside the hidden frames, which input frame is read | `analysis/e3r_flow.json` |
+| `e3r_frames.py` | E3R, frame by frame against the drawn object (the SAM2 track): reading on drawn / reference / rest, top-1% readers, x-centres, hidden-frame hop profiles | `analysis/e3r_frames.json` |
+| `build_e3r.py` | The E3R page: per-step block tables, frame x block grids, hops, input-side pooling, the per-token sprites (needs the four tracks), then inlines the data into `e3r_template.html` | `analysis/e3r_page.json`, `site/e3r/` |
+| `e3r_compare.py` | The four cases side by side: input object path, requested footprint, both cameras' rotation, the drawn object's track (when it leaves the requested position, when it disappears), and which input frame the drawn object reads | `analysis/e3r_compare.json` |
+| `e3r_scenarios.py` | Failure scenarios per case, block and frame set: is there a signal reading the input object, is it localised, is it at the requested spot, the drawn spot or elsewhere, and how strong against kept; steps 0 / 10 / 30 | `analysis/e3r_scenarios.json` |
+| `e3m_scenarios_q.py` | The same scenarios in the other direction, from E3M's maps: query = the object region at the requested position, keys = all tokens; on the input object, localised, own spot, which input frames; kept and lost | `analysis/e3m_scenarios_q.json` |
+| `e3r_depth.py` | Per block and step, where the strongest readers of the input object sit: distance to the drawn, input and requested positions (where the camera-dependent placement first shows) | `analysis/e3r_depth.json` |
+| `build_ledger.py` | The block ledger page: one row per block with the three measurements and a per-row conclusion, from `e3r_page.json`, `e3r_depth.json`, `e3m_scenarios_q.json`, `e3r_hops.json` (its Hops page), `ledger_viz.json` (Visualizer), `e3b_plan.json` (Test 1 / Test 2 tabs); inlines `ledger_template.html` | `analysis/ledger.json`, `site/ledger/` |
+| `build_ledger_viz.py` | Sprites and masks for the ledger's Visualizer tab: the E3R one-hop sprites (Data 1 / 2) and new E3M sprites of the requested-spot region's maps per block and hidden query frame (Data 3, kept and lost, steps 0 and 10) | `analysis/ledger_viz.json`, `site/ledger/*.png` |
+| `e3b_plan.py` | What E3B's two interventions touch, computed on the E3R maps before any boosted clip exists: test 1's queries and lift, test 2's real per-frame selection (structure, lowered, untouched), factors and before/after values; the ledger's Test 1 / Test 2 tabs | `analysis/e3b_plan.json` |
+| `e3r_hops.py` | The hop maps by region after the last block: mass in exactly k = 1..30 hops and the two-hop split by first-hop region, per case and step; the split by block for the hidden-frame regions (the ledger's Hops page) | `analysis/e3r_hops.json` |
+| `flow.py` | Attention rollout read against each destination's token share | `analysis/flow.json` |
+| `early_blocks.py` | When a region reads the input at its own screen spot (per block, generated frame, step); E3K position shift | `analysis/early_blocks.json` |
+| `flow_paths.py` | Flow composed block by block: where the input object's flow enters the generated video and by which route; the two-step route for every block pair | `analysis/flow_paths.json` |
+| `e3k.py` | E3K's pre-registered outcome (tracked area vs baseline, decision rule) and PSNR/SSIM; frame tiles | `analysis/e3k.json`, `figures/e3k_frames.png` |
+| `build_data.py`, `build_findings.py`, `build_explorer.py` | Page data: readout figures, findings figures, the map explorer (and its map files) | `site/*.json`, `site/maps/` |
+| `build_site.py`, `site_template.html` | The results as one page with in-page tabs, from the data above and three figures | `site/index.html` |
+| `*_template.html`, `template.html`, `videos.html` | The earlier separate pages, superseded by `site_template.html` | - |

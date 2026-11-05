@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E3 Generated Clips</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one group per run; the clips in a group play in lockstep from one control bar. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --ink: #14171a; --ink-2: #4a5058; --muted: #7b828b;
+  --line: #e2e5e9; --accent: #2a78d6; --hidden: #eda100; --hidden-wash: rgba(237, 161, 0, 0.18);
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #101214; --surface: #171a1d; --ink: #eef0f2; --ink-2: #b9bfc6; --muted: #858c94;
+    --line: #262b30; --accent: #3987e5; --hidden: #c98500; --hidden-wash: rgba(201, 133, 0, 0.22); color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #101214; --surface: #171a1d; --ink: #eef0f2; --ink-2: #b9bfc6; --muted: #858c94;
+  --line: #262b30; --accent: #3987e5; --hidden: #c98500; --hidden-wash: rgba(201, 133, 0, 0.22); color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font-body); }
+.page { max-width: 1240px; margin: 0 auto; padding-block: 32px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 36px; }
+.eyebrow { font: 500 12px/1.3 var(--font-data); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: clamp(26px, 3.6vw, 34px); line-height: 1.15; font-weight: 600; margin: 6px 0 10px; text-wrap: balance; }
+h2 { font-size: 20px; font-weight: 600; margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 72ch; color: var(--ink-2); }
+section { display: grid; gap: 12px; }
+.group { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 12px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; position: sticky; top: env(safe-area-inset-top, 0px);
+  background: var(--surface); z-index: 3; padding-block: 6px; border-bottom: 1px solid var(--line); }
+button, select { font: 500 13px var(--font-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scrub { position: relative; flex: 1 1 260px; min-width: 200px; height: 28px; display: flex; align-items: center; }
+.scrub input { width: 100%; position: relative; z-index: 2; background: transparent; accent-color: var(--ink); }
+.scrub .hid { position: absolute; top: 6px; bottom: 6px; background: var(--hidden-wash); border-left: 2px solid var(--hidden); border-radius: 2px; z-index: 1; }
+.frame { font: 500 13px var(--font-data); min-width: 11ch; color: var(--ink-2); }
+.frame b { color: var(--ink); }
+.frame .tag { color: var(--hidden); font-weight: 600; }
+.note { font-size: 12.5px; color: var(--muted); }
+.clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.clip { display: grid; gap: 6px; min-width: 0; }
+.clip video { width: 100%; aspect-ratio: 832 / 480; background: #000; border-radius: 4px; display: block; }
+.clip .name { font-weight: 600; font-size: 13.5px; }
+.clip .name small { display: block; font-weight: 400; color: var(--muted); font-family: var(--font-data); font-size: 11.5px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="eyebrow">E3 · generated outputs</div>
+    <h1>Generated clips</h1>
+    <p>The videos our runs generated, nothing else. Each group plays in lockstep: play, step one frame with ‹ › (or the arrow keys while the bar has focus), or drag the scrubber. The shaded part of the scrubber is the hidden window, the frames PersistBench scores as out of the input's view.</p>
+  </header>
+  <div id="groups" style="display:grid; gap:36px"></div>
+</div>
+<script>
+const FPS = 30, FRAMES = 81;
+const GROUPS = [
+  {title: "E3K · knockout runs, kept case (building by the snowy path)", hidden: [64, 80],
+   note: "Three runs cut what the hidden frames could read from the input; the baseline is byte-identical to E3M's kept clip.",
+   clips: [["e3k_baseline.mp4", "Baseline", "no cut"], ["e3k_cut_b18.mp4", "Cut at block 18", "hidden frames cannot attend to the input object"],
+           ["e3k_cut_b15_25.mp4", "Cut at blocks 15–25", "same cut, eleven blocks"], ["e3k_random_b15_25.mp4", "Control", "as many random input tokens cut, blocks 15–25"]]},
+  {title: "E3S · screening runs, two candidate failure cases", hidden: null,
+   note: "Hidden frames: 63–80 for the first, 57–80 for the second (the scrubber shades the first).",
+   hiddenEach: [[63, 80], [57, 80]],
+   clips: [["e3s_ll9u.mp4", "Candidate 1", "Entertainment_Ll9U_MyJ-fw_0000007_obj_0002"], ["e3s_ymz.mp4", "Candidate 2", "Howto_Style_YMZwrwxbEsA_0000002_obj_0001"]]},
+  {title: "E3M · the logged runs", hidden: null,
+   note: "Hidden frames: 64–80 for the kept case, 60–80 for the former lost case (the scrubber shades the first).",
+   hiddenEach: [[64, 80], [60, 80]],
+   clips: [["e3m_kept.mp4", "Kept case", "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000"], ["e3m_lost.mp4", "Former lost case", "Film_Animation_vwTFMeeFads_0000017_obj_0003"]]},
+];
+const frameOf = v => Math.min(FRAMES - 1, Math.round(v.currentTime * FPS));
+function makeGroup(g) {
+  const hidden = g.hidden || g.hiddenEach[0];
+  const sec = document.createElement("section");
+  sec.innerHTML = `<h2>${g.title}</h2><p>${g.note}</p>`;
+  const box = document.createElement("div"); box.className = "group";
+  const bar = document.createElement("div"); bar.className = "bar"; bar.tabIndex = 0;
+  bar.setAttribute("aria-label", `Controls for ${g.title}`);
+  const btn = (text, title) => Object.assign(document.createElement("button"), {type: "button", textContent: text, title: title || ""});
+  const play = btn("Play"), prev = btn("‹", "Previous frame"), next = btn("›", "Next frame");
+  const speed = document.createElement("select");
+  speed.innerHTML = `<option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option><option value="1">1×</option>`;
+  speed.setAttribute("aria-label", "Speed");
+  const loop = document.createElement("label"); loop.className = "note"; loop.innerHTML = `<input type="checkbox" checked> loop`;
+  const scrub = document.createElement("div"); scrub.className = "scrub";
+  const hid = document.createElement("div"); hid.className = "hid";
+  hid.style.left = `${100 * hidden[0] / (FRAMES - 1)}%`; hid.style.width = `${100 * (hidden[1] - hidden[0]) / (FRAMES - 1)}%`;
+  const range = Object.assign(document.createElement("input"), {type: "range", min: 0, max: FRAMES - 1, step: 1, value: 0});
+  range.setAttribute("aria-label", "Frame");
+  scrub.append(hid, range);
+  const label = document.createElement("span"); label.className = "frame";
+  bar.append(play, prev, next, speed, loop, scrub, label);
+  const clips = document.createElement("div"); clips.className = "clips";
+  const videos = g.clips.map(([file, name, sub]) => {
+    const c = document.createElement("div"); c.className = "clip";
+    const n = document.createElement("div"); n.className = "name"; n.innerHTML = `${name}<small>${sub}</small>`;
+    const v = document.createElement("video");
+    Object.assign(v, {src: `videos/${file}`, muted: true, playsInline: true, preload: "auto"});
+    v.setAttribute("aria-label", name);
+    c.append(n, v); clips.appendChild(c);
+    return v;
+  });
+  box.append(bar, clips); sec.appendChild(box);
+  const master = videos[0];
+  const show = f => {
+    range.value = f;
+    label.innerHTML = `frame <b>${String(f).padStart(2, "0")}</b>${f >= hidden[0] ? ' <span class="tag">hidden</span>' : ""}`;
+  };
+  const seek = f => { for (const v of videos) v.currentTime = Math.min(f, FRAMES - 1) / FPS + 0.5 / FPS; show(f); };
+  let playing = false, raf = 0;
+  function tick() {
+    show(frameOf(master));
+    for (const v of videos.slice(1)) if (Math.abs(v.currentTime - master.currentTime) > 1.5 / FPS) v.currentTime = master.currentTime;
+    if (master.ended || master.currentTime >= (FRAMES - 0.5) / FPS) {
+      if (loop.querySelector("input").checked) { seek(0); for (const v of videos) v.play().catch(() => {}); }
+      else { stop(); return; }
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  function start() { playing = true; play.textContent = "Pause"; for (const v of videos) { v.playbackRate = +speed.value; v.play().catch(() => {}); } raf = requestAnimationFrame(tick); }
+  function stop() { playing = false; play.textContent = "Play"; for (const v of videos) v.pause(); cancelAnimationFrame(raf); show(frameOf(master)); }
+  play.addEventListener("click", () => (playing ? stop() : start()));
+  prev.addEventListener("click", () => { stop(); seek(Math.max(0, frameOf(master) - 1)); });
+  next.addEventListener("click", () => { stop(); seek(Math.min(FRAMES - 1, frameOf(master) + 1)); });
+  range.addEventListener("input", () => { stop(); seek(+range.value); });
+  speed.addEventListener("change", () => { for (const v of videos) v.playbackRate = +speed.value; });
+  bar.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") { e.preventDefault(); prev.click(); }
+    if (e.key === "ArrowRight") { e.preventDefault(); next.click(); }
+    if (e.key === " ") { e.preventDefault(); play.click(); }
+  });
+  for (const v of videos) v.addEventListener("loadedmetadata", () => { v.playbackRate = +speed.value; });
+  show(0);
+  return sec;
+}
+const root = document.getElementById("groups");
+for (const g of GROUPS) root.appendChild(makeGroup(g));
+</script>
+</body>
+</html>

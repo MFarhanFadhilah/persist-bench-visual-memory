@@ -3,7 +3,9 @@ frame 0 copies the input's frame 0). Tracks one video frame per latent frame (0,
 memory; the token grid then uses that one frame per latent frame (the requested-view grid takes the union of four).
 Saves the masks and the token grid, and prints how the tracked object compares with where the requested view has it.
 
-    python track_output_object.py <case: kept|lost>
+    python track_output_object.py <case: kept|lost|Ll9U|YMZw|lost_boost1|lost_boost2>
+
+The four cases are read from the E3R run (byte-identical to the E3M / E3S clips); the E3B boosted clips from their run.
 """
 import os
 import sys
@@ -20,14 +22,20 @@ from vmem.analysis.e3m import Clip  # noqa: E402
 from vmem.data.inputs import load_mask  # noqa: E402
 from vmem.data.tokens import TokenGrid, mask_to_token_grid  # noqa: E402
 
-OUT = str(_paths.OUT) + "/"
-MEDIA = str(_paths.MEDIA / "static") + "/"
-CASES = {"kept": "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000", "lost": "Film_Animation_vwTFMeeFads_0000017_obj_0003"}
+LOST = "Film_Animation_vwTFMeeFads_0000017_obj_0003"
+CASES = {"kept": ("static", "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000", "E3R/baseline"),
+         "lost": ("static", LOST, "E3R/baseline"),
+         "Ll9U": ("dynamic", "Entertainment_Ll9U_MyJ-fw_0000007_obj_0002", "E3R/baseline"),
+         "YMZw": ("dynamic", "Howto_Style_YMZwrwxbEsA_0000002_obj_0001", "E3R/baseline"),
+         "lost_boost1": ("static", LOST, "E3B/boost_b1_t3.5"),          # E3B test 1
+         "lost_boost2": ("static", LOST, "E3B/localize_b23_t7")}        # E3B test 2
 CKPT = os.environ["SAM2_CHECKPOINT"]           # e.g. sam2.1_hiera_small.pt
 CFG = "configs/sam2.1/sam2.1_hiera_s.yaml"
 G = TokenGrid()
 name = sys.argv[1]
-uid = CASES[name]
+subset, uid, run = CASES[name]
+OUT = str(_paths.RESULTS / "outputs" / run) + "/"
+MEDIA = str(_paths.MEDIA / subset) + "/"
 dest = _paths.MASKS
 dest.mkdir(parents=True, exist_ok=True)
 
