@@ -1,4 +1,5 @@
-"""Read one case from Guangzhao's PersistBench archive (motion_persistence_v7_sampled_2k).
+"""Read one case from Guangzhao's PersistBench archive (motion_persistence_v7_sampled_2k), or, with
+:class:`DatasetCase`, from his second archive in PersistBench's own layout (end of this file).
 
 Layout (archive README):
     <archive>/{static,dynamic}/<uid>/{input,reference}/{video.mp4, camera_params.npy, masks.npz}
@@ -85,3 +86,57 @@ class ArchiveCase:
 
     def video(self, view: str) -> tuple[np.ndarray, float]:
         return read_video(self.root / view / "video.mp4")
+
+
+# ----------------------------------------------------------------- PersistBench's own layout
+# Guangzhao's second archive (persistbench_data/, the request_46 cases) is in the dataset layout
+# PersistBench's evaluator reads:
+#     <root>/{static,dynamic}/<uid>/{view_0,center}/{frames/frame_NNNN.png, masks/mask_NNNN.png,
+#                                                    camera_params.npy}
+# view_0 is the first archive's input and center its reference. Checked on the 45 cases both archives
+# hold (19 Oct, vmem.data.scoring_dataset): identical masks and cameras; frames are the original PNGs,
+# which the first archive has as mp4. Frames carry no rate; the first archive's videos are all 30 fps.
+DATASET_VIEWS = {"input": "view_0", "reference": "center"}
+DATASET_FPS = 30.0
+
+
+def _images(d: Path) -> list[Path]:
+    return sorted(p for p in d.iterdir() if p.suffix.lower() == ".png") if d.is_dir() else []
+
+
+def missing_dataset_files(root: str | Path, subset: str, uid: str) -> list[str]:
+    d = case_dir(root, subset, uid)
+    missing = []
+    for view in DATASET_VIEWS.values():
+        missing += [f"{view}/{sub}/*.png" for sub in ("frames", "masks") if not _images(d / view / sub)]
+        if not (d / view / "camera_params.npy").is_file():
+            missing.append(f"{view}/camera_params.npy")
+    return missing
+
+
+@dataclass
+class DatasetCase(ArchiveCase):
+    """One case in PersistBench's layout, read through ArchiveCase's interface (input / reference)."""
+
+    @classmethod
+    def open(cls, root: str | Path, subset: str, uid: str) -> DatasetCase:
+        missing = missing_dataset_files(root, subset, uid)
+        if missing:
+            raise FileNotFoundError(f"{subset}/{uid}: missing {missing}")
+        return cls(subset, uid, case_dir(root, subset, uid))
+
+    def _read(self, view: str, sub: str) -> np.ndarray:
+        import imageio.v2 as imageio
+
+        return np.stack([np.asarray(imageio.imread(p)) for p in _images(self.root / DATASET_VIEWS[view] / sub)])
+
+    def masks(self, view: str) -> np.ndarray:
+        m = self._read(view, "masks")
+        return (m[..., 0] if m.ndim == 4 else m) > 0
+
+    def camera(self, view: str) -> dict:
+        return load_camera(self.root / DATASET_VIEWS[view] / "camera_params.npy")
+
+    def video(self, view: str) -> tuple[np.ndarray, float]:
+        frames = self._read(view, "frames")
+        return (frames[..., :3] if frames.shape[-1] == 4 else frames), DATASET_FPS

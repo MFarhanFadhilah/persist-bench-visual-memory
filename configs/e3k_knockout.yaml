@@ -1,0 +1,38 @@
+# E3K - does the kept case need its lookup of the input object? Pre-registration: prereg/E3K.md.
+#
+# In E3M the kept case's generated object, in the frames where the input no longer shows it, attended to the
+# input's object in earlier frames and followed it as it moved, in blocks 15-25 and most at block 18
+# (docs/e3m_notes.md). Attention is not causation, so here that lookup is cut: for every generated token in the
+# hidden frames, the input object's tokens are removed from the keys (mask_object_attention), at every step and
+# in both CFG passes. The token sets come from the input view only (AGENTS.md rule 12): the hidden frames from
+# the input-view visibility labels, the keys from the input mask. A control cuts as many random input tokens per
+# frame, away from the object. Same case, seed, prompt and camera as E3M; no logging.
+inherit: base.yaml
+experiment: E3K
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<table with the team's captions>
+  uids:
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000
+
+conditions:
+  - name: baseline                   # no ablation: the noise floor against E3M's kept clip
+  - name: cut_b18
+    override:
+      hooks: {ablation: {mode: mask_object_attention, keys: input_object, blocks: [18], steps: all,
+                         branches: [cond, uncond]}}
+  - name: cut_b15_25
+    override:
+      hooks: {ablation: {mode: mask_object_attention, keys: input_object, blocks: [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+                         steps: all, branches: [cond, uncond]}}
+  - name: random_b15_25              # the control: same count of input tokens per frame, away from the object
+    override:
+      hooks: {ablation: {mode: mask_object_attention, keys: random_input, seed: 0,
+                         blocks: [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25], steps: all, branches: [cond, uncond]}}
+
+compute:                             # the L4 as measured in E3M (configs/e3_maps.yaml)
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 2.50

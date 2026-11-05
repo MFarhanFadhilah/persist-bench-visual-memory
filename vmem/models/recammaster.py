@@ -17,12 +17,17 @@ import torch
 from vmem.data.tokens import (
     TokenGrid,
     grid_query_tokens,
+    knockout_keys,
     latent_frames_from_video_frames,
+    map_tokens,
     mask_to_token_grid,
     parse_frame_ranges,
+    sample_group_queries,
     select_query_tokens,
     source_object_key_mask,
+    token_groups,
 )
+from vmem.models import attention_groups, attention_maps
 from vmem.models.hooks import EarlyStop, HookManager, TokenInfo
 
 # Default negative prompt from inference_recammaster.py (Wan's standard one).
@@ -117,7 +122,10 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
     hooks = cfg.get("hooks") or {}
     alog = hooks.get("attention_log") or {}
     abl = hooks.get("ablation") or {}
-    if not alog and not abl.get("token_mask"):
+    amaps = hooks.get("attention_maps") or {}
+    agroups = hooks.get("attention_groups") or {}
+    knockout = abl.get("mode") == "mask_object_attention"
+    if not alog and not abl.get("token_mask") and not knockout and not amaps and not agroups:
         return None
     hidden_lat = latent_frames_from_video_frames(parse_frame_ranges(case.hidden_frames), grid)
     q_frames = hidden_lat if (alog.get("query_frames") == "hidden" and hidden_lat) else None
@@ -134,12 +142,54 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
     src = load_mask(case.source_mask, grid)
     src_obj = source_object_key_mask(mask_to_token_grid(src, grid), grid) if src is not None else None
 
-    abl_tokens = None
-    if abl.get("token_mask") == "hidden_target":
+    abl_tokens = abl_keys = None
+    if abl.get("token_mask") == "hidden_target" or knockout:
         abl_tokens = np.concatenate([np.arange(k * grid.per_frame, (k + 1) * grid.per_frame)
                                      for k in hidden_lat]) if hidden_lat else None
+    if knockout:
+        # Ablations may use the input view only (AGENTS.md rule 12): the hidden frames (input-view visibility)
+        # pick the queries, the input mask picks the keys. Never the reference mask.
+        if abl_tokens is None:
+            raise ValueError(f"{case.uid}: mask_object_attention needs hidden_frames")
+        if src is None:
+            raise ValueError(f"{case.uid}: mask_object_attention needs the input mask (source_mask)")
+        abl_keys = knockout_keys(mask_to_token_grid(src, grid), grid, kind=abl.get("keys", "input_object"),
+                                 seed=int(abl.get("seed", 0)))
+
+    # Attention maps: object tokens where the object is in each video - the reference mask on the
+    # generated side (logging only observes, so rule 12 allows it), the input mask on the input side -
+    # plus background tokens away from it. No mask, or an empty one: grid tokens.
+    chosen = None
+    if amaps:
+        s = attention_maps.settings(amaps)
+        n_obj, n_bg, seed = s["tokens"]["object"], s["tokens"]["background"], s["tokens"]["seed"]
+        # tokens.frames: hidden puts every generated-side token in the frames where the object is out
+        # of the input's view; the input side always samples where the object is.
+        gen_frames = None
+        if s["tokens"]["frames"] == "hidden":
+            if not hidden_lat:
+                raise ValueError(f"{case.uid}: attention_maps.tokens.frames is 'hidden' but the case "
+                                 "has no hidden_frames")
+            gen_frames = hidden_lat
+        objects = {"generated_to_input": (mask_to_token_grid(ref, grid) if ref is not None else None, False,
+                                          gen_frames),
+                   "input_to_generated": (mask_to_token_grid(src, grid) if src is not None else None, True, None)}
+        chosen = {d: map_tokens(objects[d][0], grid, n_obj, n_bg, seed=seed, source=objects[d][1],
+                                frames=objects[d][2])
+                  for d in s["directions"]}
+    # Group-level attention: every token's group (object / near / background per frame of each video,
+    # from the same two masks) and the sampled query tokens.
+    groups = queries = None
+    if agroups:
+        s = attention_groups.settings(agroups)
+        groups = token_groups(mask_to_token_grid(ref, grid) if ref is not None else None,
+                              mask_to_token_grid(src, grid) if src is not None else None,
+                              grid, near_radius=s["near_radius"])
+        queries = sample_group_queries(groups, s["max_queries_per_group"], seed=s["seed"])
     return TokenInfo(num_frames=grid.f, per_frame=grid.per_frame, query_idx=qidx, query_frame=qfr,
-                     source_object=src_obj, ablation_tokens=abl_tokens, query_source=qsrc)
+                     source_object=src_obj, ablation_tokens=abl_tokens, ablation_keys=abl_keys, query_source=qsrc,
+                     height=grid.h, width=grid.w, map_tokens=chosen,
+                     groups=groups, group_queries=queries, hidden_latent=hidden_lat)
 
 
 def generate(pipe, case, cfg: dict, hooks: HookManager | None):

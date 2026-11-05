@@ -83,3 +83,18 @@ def attention_with_source_scale(
         )
         target_rows = mixed.to(q.dtype).view(b, t, nd)
     return torch.cat([target_rows, source_rows], dim=1)
+
+
+def attention_without_keys(kernel: Any, q: Any, k: Any, v: Any, *, query_idx: Any, drop_idx: Any) -> Any:
+    """Self-attention where the queries in ``query_idx`` cannot attend to the keys in ``drop_idx``: those keys get
+    a -inf logit before the softmax, so the remaining keys share all of the attention. Exact, and every other
+    query is unchanged. Costs one extra kernel call over the chosen queries and the kept keys."""
+    import torch
+
+    out = kernel(q, k, v)
+    keep = torch.ones(k.shape[1], dtype=torch.bool, device=k.device)
+    keep[drop_idx] = False
+    kept = keep.nonzero().squeeze(1)
+    out = out.clone()
+    out[:, query_idx] = kernel(q[:, query_idx], k[:, kept], v[:, kept])
+    return out

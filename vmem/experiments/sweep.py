@@ -27,6 +27,7 @@ grouped by device and a shared filesystem is checked once against the total.
 from __future__ import annotations
 
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 
 from vmem.models.ablation import PLAN_VARIANTS, warn_if_cautioned
@@ -109,20 +110,27 @@ def sweep_conditions(sweep: dict) -> list[dict]:
 
 # ----------------------------------------------------------------- disk pre-flight
 def projected_output_bytes(clips: int, tweedie_steps: int, *, latent_frames: int = 21,
-                           height: int = 480, width: int = 832, score: bool = False) -> dict[str, int]:
+                           height: int = 480, width: int = 832, score: bool = False,
+                           attention_map_bytes: Sequence[int] = ()) -> dict[str, int]:
     """Bytes the sweep writes, per destination, because on a pod those are different filesystems.
 
     * ``clips``: ``video.mp4`` plus ``logs.npz`` per generated clip, under ``paths.persist_root`` -
       the **volume** on RunPod, so they outlive the pod. ``logs.npz`` is dominated by the Tweedie
-      latents, which are exact: ``16 x F x H/8 x W/8`` float16 per kept step.
+      latents, which are exact: ``16 x F x H/8 x W/8`` float16 per kept step. Attention maps
+      (``attention_map_bytes``, one entry per clip, :func:`vmem.models.attention_maps.projected_bytes`)
+      are separate files in the same folder.
+    * ``staging``: the largest clip's attention maps on the **container disk** (``paths.stage_root``),
+      where a clip is written before it is copied to the volume. Zero without maps: the rest is small.
     * ``scoring``: the ``input/`` and ``prediction/`` frames ``persistbench infer`` stages, under
       ``paths.metrics_root`` - the **container disk**, because PersistBench's run directories need
       POSIX locks the network volume does not have. Only projected when ``score`` is set.
     """
     latents = tweedie_steps * 16 * latent_frames * (height // 8) * (width // 8) * 2
     frames = 2 * 81 * height * width * PNG_BYTES_PER_PIXEL
+    maps = [int(b) for b in attention_map_bytes]
     return {
-        "clips": int(clips * (MP4_BYTES_PER_CLIP + latents)),
+        "clips": int(clips * (MP4_BYTES_PER_CLIP + latents) + sum(maps)),
+        "staging": max(maps, default=0),
         "scoring": int(clips * frames) if score else 0,
     }
 

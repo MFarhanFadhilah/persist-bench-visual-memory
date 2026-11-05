@@ -211,6 +211,55 @@ def test_mask_source_attention_cuts_source_keys_for_target_queries(pipe):
     torch.testing.assert_close(got[:, :target], reference, atol=1e-4, rtol=1e-3)
 
 
+def swap_kwargs(mode):
+    """Token sets for the modes that need them (mask_object_attention)."""
+    if mode != "mask_object_attention":
+        return {}
+    return {"query_tokens": torch.arange(PER, 2 * PER), "drop_tokens": torch.arange(S // 2 + 10, S // 2 + 40)}
+
+
+def brute_force_without_keys(q, k, v, heads, query_idx, drop_idx):
+    """Plain softmax attention per head, with the dropped keys at -inf for the chosen queries only."""
+    b, s, nd = q.shape
+    d = nd // heads
+    qh, kh, vh = (t.view(b, -1, heads, d).transpose(1, 2).double() for t in (q, k, v))
+    logits = qh @ kh.transpose(-1, -2) / d ** 0.5                        # [b, heads, s_q, s_k]
+    mask = torch.zeros(s, k.shape[1], dtype=torch.bool)
+    mask[query_idx.unsqueeze(1), drop_idx.unsqueeze(0)] = True
+    logits = logits.masked_fill(mask, float("-inf"))
+    out = torch.softmax(logits, -1) @ vh
+    return out.transpose(1, 2).reshape(b, s, nd).to(q.dtype)
+
+
+def test_mask_object_attention_is_a_masked_softmax_for_the_chosen_queries_only(pipe):
+    """Chosen queries lose exactly the chosen keys (a -inf logit); every other query is untouched."""
+    block = pipe.dit.blocks[0]
+    kernel = seams.attention_kernel(block)
+    torch.manual_seed(5)
+    q, k, v = (torch.randn(1, S, DIM) for _ in range(3))
+    query_idx = torch.arange(PER, 2 * PER)                                  # generated frame 1
+    drop_idx = torch.tensor(sorted(set(range(S // 2 + 100, S // 2 + 160)) | {S - 1}))   # some input keys
+    with torch.no_grad():
+        plain = kernel(q, k, v)
+        with ablation.ablated(pipe, [0], "mask_object_attention", warn=False,
+                              query_tokens=query_idx, drop_tokens=drop_idx):
+            got = block.self_attn.attn(q, k, v)
+        want = brute_force_without_keys(q, k, v, HEADS, query_idx, drop_idx)
+    torch.testing.assert_close(got[:, query_idx], want[:, query_idx], atol=1e-4, rtol=1e-3)
+    others = torch.ones(S, dtype=torch.bool)
+    others[query_idx] = False
+    torch.testing.assert_close(got[:, others], plain[:, others])
+    assert not torch.allclose(got[:, query_idx], plain[:, query_idx], atol=1e-5)    # it did something
+
+
+def test_mask_object_attention_refuses_missing_token_sets(pipe):
+    three = torch.arange(3)
+    for kwargs in ({}, {"query_tokens": three}, {"query_tokens": three, "drop_tokens": torch.arange(0)}):
+        with pytest.raises(ValueError, match="query_tokens and drop_tokens"), \
+                ablation.ablated(pipe, [0], "mask_object_attention", warn=False, **kwargs):
+            pass
+
+
 def test_scale_one_is_a_no_op(pipe):
     """scale_source_attention with scale 1 re-derives the same attention through a different path."""
     block = pipe.dit.blocks[0]
@@ -229,7 +278,7 @@ def test_scale_one_is_a_no_op(pipe):
 def test_every_swap_mode_restores_the_block_exactly(pipe, x, mode):
     before = snapshot(pipe.dit.blocks[0])
     plain = pipe.forward(0, x)
-    with ablation.ablated(pipe, [0], mode, warn=False):
+    with ablation.ablated(pipe, [0], mode, warn=False, **swap_kwargs(mode)):
         pass
     after = snapshot(pipe.dit.blocks[0])
     for key, value in before.items():
@@ -240,7 +289,7 @@ def test_every_swap_mode_restores_the_block_exactly(pipe, x, mode):
 @pytest.mark.parametrize("mode", ablation.SWAP_MODES)
 def test_an_exception_still_restores(pipe, mode):
     before = snapshot(pipe.dit.blocks[0])
-    with pytest.raises(RuntimeError, match="boom"), ablation.ablated(pipe, [0], mode, warn=False):
+    with pytest.raises(RuntimeError, match="boom"), ablation.ablated(pipe, [0], mode, warn=False, **swap_kwargs(mode)):
         raise RuntimeError("boom")
     after = snapshot(pipe.dit.blocks[0])
     for key, value in before.items():

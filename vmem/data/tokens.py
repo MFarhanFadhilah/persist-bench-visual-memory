@@ -115,8 +115,10 @@ def mask_to_token_grid(mask: np.ndarray, grid: TokenGrid, min_fraction: float = 
 
 
 def select_query_tokens(ref_grid: np.ndarray, grid: TokenGrid, frames: list[int] | None = None,
-                        max_tokens: int = 64, seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
-    """Target-side query tokens at the object's reference location.
+                        max_tokens: int = 64, seed: int = 0,
+                        source: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """Query tokens at the object's location: the reference location on the target side, or the
+    input mask's location with ``source=True`` (token indices then fall in the source half).
 
     Returns (token_idx, latent_frame) arrays, sorted by token index. Tokens
     are spread evenly over frames before subsampling so long hidden windows
@@ -127,7 +129,90 @@ def select_query_tokens(ref_grid: np.ndarray, grid: TokenGrid, frames: list[int]
     for k in frames:
         ii, jj = np.nonzero(ref_grid[k])
         if len(ii):
-            per_frame.append((k, np.array([grid.token(k, i, j) for i, j in zip(ii, jj)])))
+            per_frame.append((k, np.array([grid.token(k, i, j, source) for i, j in zip(ii, jj)])))
+    return _spread_over_frames(per_frame, max_tokens, seed)
+
+
+def background_tokens(obj_grid: np.ndarray | None, grid: TokenGrid, frames: list[int] | None = None,
+                      max_tokens: int = 16, seed: int = 0, source: bool = False,
+                      stride: int = 4) -> tuple[np.ndarray, np.ndarray]:
+    """Tokens on a ``stride`` grid that are not object in their frame, spread evenly over frames.
+
+    They are the baseline an object token's attention is read against. With ``obj_grid=None`` every
+    grid point qualifies, which is the fallback when a case has no mask.
+    """
+    frames = list(range(grid.f)) if frames is None else list(frames)
+    per_frame = []
+    for k in frames:
+        toks = [grid.token(k, i, j, source)
+                for i in range(stride // 2, grid.h, stride) for j in range(stride // 2, grid.w, stride)
+                if obj_grid is None or not obj_grid[k, i, j]]
+        if toks:
+            per_frame.append((k, np.array(toks)))
+    return _spread_over_frames(per_frame, max_tokens, seed)
+
+
+def map_tokens(obj_grid: np.ndarray | None, grid: TokenGrid, n_object: int, n_background: int,
+               seed: int = 0, source: bool = False,
+               frames: list[int] | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The single tokens whose attention maps are saved, on one side of the sequence.
+
+    ``n_object`` tokens at the object's location, then ``n_background`` away from it, all in
+    ``frames`` (latent frames; every frame if None). Without an object (no mask, or an empty one) all
+    ``n_object + n_background`` are grid tokens. Returns (token_idx, latent_frame, kind), kind one of
+    ``object`` / ``background`` / ``grid``; the latent frame counts within that token's own video,
+    0-20 on either side.
+    """
+    rng = np.random.default_rng(seed + 1)   # the top-ups' own stream: the samplers' picks stay theirs
+    if obj_grid is None or not obj_grid.any():
+        n = n_object + n_background
+        idx, fr = background_tokens(None, grid, frames, max_tokens=n, seed=seed, source=source)
+        idx, fr = _top_up(idx, fr, _candidates(None, grid, source, frames, stride=4), n, rng)
+        return idx, fr, np.full(len(idx), "grid")
+    oi, of = select_query_tokens(obj_grid, grid, frames, max_tokens=n_object, seed=seed, source=source)
+    oi, of = _top_up(oi, of, _candidates(obj_grid, grid, source, frames), n_object, rng)
+    bi, bf = background_tokens(obj_grid, grid, frames, max_tokens=n_background, seed=seed, source=source)
+    bi, bf = _top_up(bi, bf, _candidates(~obj_grid, grid, source, frames, stride=4), n_background, rng)
+    kinds = np.array(["object"] * len(oi) + ["background"] * len(bi))
+    return np.concatenate([oi, bi]), np.concatenate([of, bf]), kinds
+
+
+def _candidates(where: np.ndarray | None, grid: TokenGrid, source: bool, frames: list[int] | None = None,
+                stride: int = 1) -> tuple[np.ndarray, np.ndarray]:
+    """Every token on a ``stride`` grid where ``where`` is true (everywhere if None), in ``frames``
+    (all if None): (idx, frame)."""
+    idx, fr = [], []
+    for k in range(grid.f) if frames is None else frames:
+        for i in range(stride // 2, grid.h, stride) if stride > 1 else range(grid.h):
+            for j in range(stride // 2, grid.w, stride) if stride > 1 else range(grid.w):
+                if where is None or where[k, i, j]:
+                    idx.append(grid.token(k, i, j, source))
+                    fr.append(k)
+    return np.array(idx, dtype=np.int64), np.array(fr, dtype=np.int64)
+
+
+def _top_up(idx: np.ndarray, frame: np.ndarray, candidates: tuple[np.ndarray, np.ndarray], wanted: int,
+            rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    """Fill a pick up to ``wanted`` from the candidates it did not take, sorted by token index.
+
+    The per-frame quota of :func:`_spread_over_frames` rounds down (48 tokens over 21 frames is 2 each,
+    42 in all), so a map run would otherwise get fewer tokens than it asked for.
+    """
+    short = wanted - len(idx)
+    cand_idx, cand_frame = candidates
+    spare = ~np.isin(cand_idx, idx)
+    if short <= 0 or not spare.any():
+        return idx, frame
+    extra = rng.choice(np.flatnonzero(spare), min(short, int(spare.sum())), replace=False)
+    idx = np.concatenate([idx, cand_idx[extra]])
+    frame = np.concatenate([frame, cand_frame[extra]])
+    order = np.argsort(idx)
+    return idx[order], frame[order]
+
+
+def _spread_over_frames(per_frame: list[tuple[int, np.ndarray]], max_tokens: int,
+                        seed: int) -> tuple[np.ndarray, np.ndarray]:
+    """At most ``max_tokens`` of the candidates, an equal quota per frame, sorted by token index."""
     if not per_frame:
         return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
     rng = np.random.default_rng(seed)
@@ -163,3 +248,80 @@ def source_object_key_mask(src_grid: np.ndarray, grid: TokenGrid) -> np.ndarray:
     full = np.zeros(grid.seq_len, dtype=bool)
     full[grid.f * grid.per_frame:] = src_grid.reshape(-1)
     return full
+
+
+def knockout_keys(src_grid: np.ndarray, grid: TokenGrid, kind: str = "input_object", seed: int = 0) -> np.ndarray:
+    """Input-video key tokens for ``mask_object_attention``, from the input mask only (AGENTS.md rule 12).
+
+    ``input_object``: every token of the input's object, in every frame that shows it. ``random_input``: the
+    control - in each input frame, as many tokens as the object has there, drawn from that frame's other tokens.
+    """
+    obj = np.asarray(src_grid, dtype=bool).reshape(grid.f, grid.per_frame)
+    offset = grid.f * grid.per_frame
+    rng = np.random.default_rng(seed)
+    parts = []
+    for t in range(grid.f):
+        where = np.flatnonzero(obj[t])
+        if kind == "random_input":
+            where = np.sort(rng.choice(np.flatnonzero(~obj[t]), size=len(where), replace=False))
+        elif kind != "input_object":
+            raise ValueError(f"knockout keys must be input_object or random_input, got {kind!r}")
+        parts.append(offset + t * grid.per_frame + where)
+    out = np.concatenate(parts).astype(np.int64)
+    if out.size == 0:
+        raise ValueError("the input mask has no object tokens: nothing to knock out")
+    return out
+
+
+# ----------------------------------------------------------------- token groups
+GROUP_KINDS = ("object", "near", "background")
+VIDEOS = ("generated", "input")
+
+
+def dilate(mask: np.ndarray, radius: int) -> np.ndarray:
+    """(F, h, w) bool -> the mask grown by ``radius`` tokens within each frame (a square neighbourhood)."""
+    if radius <= 0:
+        return mask.copy()
+    F, h, w = mask.shape
+    padded = np.pad(mask, ((0, 0), (radius, radius), (radius, radius)))
+    out = np.zeros_like(mask)
+    for di in range(2 * radius + 1):
+        for dj in range(2 * radius + 1):
+            out |= padded[:, di:di + h, dj:dj + w]
+    return out
+
+
+def token_groups(gen_object: np.ndarray | None, input_object: np.ndarray | None, grid: TokenGrid,
+                 near_radius: int = 2) -> np.ndarray:
+    """The group of every token in the sequence (generated video first, then input), as one id:
+    ``video * F * 3 + frame * 3 + kind``, kind 0 ``object``, 1 ``near`` (within ``near_radius`` tokens of
+    the object, not on it), 2 ``background``. A missing mask makes that video's tokens background."""
+    F = grid.f
+    out = np.empty(grid.seq_len, dtype=np.int16)
+    for video, obj in enumerate((gen_object, input_object)):
+        obj = np.zeros((F, grid.h, grid.w), dtype=bool) if obj is None else obj.astype(bool)
+        kind = np.full(obj.shape, 2, dtype=np.int16)
+        kind[dilate(obj, near_radius) & ~obj] = 1
+        kind[obj] = 0
+        ids = video * F * 3 + np.arange(F, dtype=np.int16)[:, None, None] * 3 + kind
+        out[video * F * grid.per_frame:(video + 1) * F * grid.per_frame] = ids.reshape(-1)
+    return out
+
+
+def group_labels(num_frames: int) -> list[str]:
+    """``video/fNN/kind`` for every group id of :func:`token_groups`, in id order."""
+    return [f"{video}/f{frame:02d}/{kind}" for video in VIDEOS for frame in range(num_frames)
+            for kind in GROUP_KINDS]
+
+
+def sample_group_queries(groups: np.ndarray, max_per_group: int, seed: int = 0) -> np.ndarray:
+    """Query tokens for group-level attention: all of a group's tokens up to ``max_per_group``, a seeded
+    random subset beyond that (a big background group needs no more to have a stable mean). Sorted."""
+    rng = np.random.default_rng(seed)
+    picks = []
+    for group in np.unique(groups):
+        members = np.flatnonzero(groups == group)
+        if len(members) > max_per_group:
+            members = rng.choice(members, max_per_group, replace=False)
+        picks.append(members)
+    return np.sort(np.concatenate(picks)).astype(np.int64)

@@ -1,0 +1,538 @@
+<title>E3M Attention Readout</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a lab readout. One reading column for prose; figures take the full measure beside it. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --ink: #14171a; --ink-2: #4a5058; --muted: #7b828b;
+  --line: #e2e5e9; --axis: #c3c7cc;
+  --kept: #2a78d6; --lost: #eb6834;
+  --hi: #256abf; --mid: #f0efec; --lo: #e34948;
+  --heat: 42, 120, 214;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101214; --surface: #171a1d; --ink: #eef0f2; --ink-2: #b9bfc6; --muted: #858c94;
+    --line: #262b30; --axis: #3a4047;
+    --kept: #3987e5; --lost: #d95926;
+    --hi: #3987e5; --mid: #383835; --lo: #e66767;
+    --heat: 92, 160, 240;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101214; --surface: #171a1d; --ink: #eef0f2; --ink-2: #b9bfc6; --muted: #858c94;
+  --line: #262b30; --axis: #3a4047;
+  --kept: #3987e5; --lost: #d95926;
+  --hi: #3987e5; --mid: #383835; --lo: #e66767;
+  --heat: 92, 160, 240;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font-body); }
+.page { max-width: 1120px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 44px; }
+header { display: grid; gap: 14px; }
+.eyebrow { font: 500 12px/1.3 var(--font-data); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: clamp(28px, 4.2vw, 40px); line-height: 1.12; font-weight: 600; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font-size: 21px; line-height: 1.25; font-weight: 600; margin: 0; text-wrap: balance; }
+h3 { font-size: 14px; font-weight: 600; margin: 0; }
+p { margin: 0; max-width: 68ch; color: var(--ink-2); }
+p strong { color: var(--ink); font-weight: 600; }
+.lede { font-size: 17px; color: var(--ink-2); max-width: 70ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 12.5px/1.5 var(--font-data); color: var(--muted); }
+.facts span b { color: var(--ink-2); font-weight: 500; }
+.cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.case { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 4px; min-width: 0; }
+.case .tag { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+.case code { font: 12px/1.4 var(--font-data); color: var(--ink-2); overflow-wrap: anywhere; }
+.case .meta { font-size: 13px; color: var(--muted); }
+section { display: grid; gap: 16px; }
+.sec-head { display: grid; gap: 8px; }
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.panel { display: grid; gap: 6px; min-width: 0; }
+.panel h3 small { font-weight: 400; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend .line { width: 18px; height: 0; border-top: 2px solid; display: inline-block; }
+.note { font-size: 13px; color: var(--muted); max-width: 80ch; }
+.callout { border-left: 3px solid var(--axis); padding: 4px 0 4px 14px; display: grid; gap: 6px; }
+.callout p { color: var(--ink); }
+svg text { fill: var(--muted); font: 11px var(--font-body); font-variant-numeric: tabular-nums; }
+svg .axis path, svg .axis line { stroke: var(--axis); }
+svg .grid line { stroke: var(--line); }
+svg .grid path { display: none; }
+svg .ref { stroke: var(--axis); stroke-width: 1; }
+svg .reflabel { fill: var(--muted); font-size: 10.5px; }
+svg .band { fill: var(--ink); opacity: .05; }
+svg .bandlabel { fill: var(--ink-2); font-size: 10.5px; }
+svg .label-kept { fill: var(--kept); }
+.tooltip { position: fixed; pointer-events: none; z-index: 20; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: 12px/1.45 var(--font-body);
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; font-variant-numeric: tabular-nums; }
+.tooltip b { font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex-wrap: wrap; }
+.seg button { font: 500 12.5px var(--font-body); color: var(--ink-2); background: var(--surface); border: 0; padding: 6px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.seg button:focus-visible, summary:focus-visible { outline: 2px solid var(--kept); outline-offset: 2px; }
+.strip-row { display: grid; gap: 6px; }
+.strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.strip figure { margin: 0; display: grid; gap: 3px; min-width: 0; }
+.strip canvas, .query canvas, .frames img { width: 100%; height: auto; aspect-ratio: 52 / 30; display: block; border-radius: 3px; background: var(--line); }
+.strip figcaption, .frames figcaption, .query figcaption { font: 11px var(--font-data); color: var(--muted); }
+.strip figure.gone figcaption { color: var(--ink-2); }
+.query { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-width: 420px; }
+.query figure { margin: 0; display: grid; gap: 3px; }
+.scale { display: flex; align-items: center; gap: 8px; font: 11px var(--font-data); color: var(--muted); flex-wrap: wrap; }
+.scale .bar { width: 160px; height: 8px; border-radius: 2px; border: 1px solid var(--line); }
+.frames { display: grid; gap: 10px; }
+.frames .row { display: grid; grid-template-columns: 92px repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; }
+.frames .row > span { font-size: 12.5px; color: var(--ink-2); }
+.frames figure { margin: 0; display: grid; gap: 3px; min-width: 0; }
+@media (max-width: 560px) {
+  .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .frames .row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .frames .row > span { grid-column: 1 / -1; }
+}
+a { color: var(--kept); }
+a.cta { font-weight: 600; }
+ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); max-width: 78ch; }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+summary { cursor: pointer; font-weight: 500; }
+.tablewrap { overflow-x: auto; margin-top: 10px; }
+table { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; min-width: 640px; }
+th, td { padding: 4px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; }
+tr.hl td { background: color-mix(in srgb, var(--kept) 10%, transparent); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="page">
+  <header>
+    <div class="eyebrow">E3M · pre-registered, prereg/E3M.md amendments 1–4</div>
+    <h1>Where ReCamMaster looks for an object it can no longer see</h1>
+    <p class="lede">Normal sampling on two cases, one where the object survives leaving the input view and one where it is lost. For every region of both videos (object, a ring around it, background, per latent frame) we saved what it attends to at every head, block and step. These figures read the attention from the generated video's object in the frames where the input no longer shows it.</p>
+    <div class="facts">
+      <span><b>ReCamMaster</b> fcf98bc</span><span><b>repo</b> 8863939</span><span><b>seed</b> 0, same noise for both</span>
+      <span><b>50 steps</b>, CFG 5, conditional pass logged</span><span><b>GPU</b> NVIDIA L4</span><span><b>analysis</b> vmem/analysis/e3m.py, checked 28 Oct</span>
+    </div>
+    <p><a class="cta" href="findings.html">What we found, shown</a> · <a class="cta" href="explorer.html">Map explorer</a></p>
+    <div class="cases" id="cases"></div>
+  </header>
+
+  <section>
+    <div class="sec-head"><h2>The two outputs</h2>
+      <p>Generated frames against the reference camera that keeps the object in view. The third column is the first frame the benchmark scores as hidden.</p></div>
+    <div class="figure frames" id="frames"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>The pre-registered measures, block by block</h2>
+      <p><strong>R</strong>: how much more the generated object in the hidden frames attends to the input's object than the generated background in the same frames does (head-averaged). <strong>P</strong>: at the same token positions, attention where the input object is there divided by where it is not, so position alone cannot produce it. Both at step 10.</p></div>
+    <div class="figure">
+      <div class="legend" id="legend-cases"></div>
+      <div class="grid2">
+        <div class="panel"><h3>R, retrieval ratio <small>log scale</small></h3><div id="chart-r"></div></div>
+        <div class="panel"><h3>P, position-matched ratio <small>log scale</small></h3><div id="chart-p"></div></div>
+      </div>
+      <div class="callout" id="verdict"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>R at every logged step</h2>
+      <p>Rows are denoising steps (0 is pure noise, 49 the last), columns are blocks. Blue: the object attends to the input object more than the background does. Red: less.</p></div>
+    <div class="figure">
+      <div class="scale" id="scale-r"></div>
+      <div class="grid2">
+        <div class="panel"><h3>Kept</h3><div id="heat-kept"></div></div>
+        <div class="panel"><h3>Lost</h3><div id="heat-lost"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Where block 18 looks</h2>
+      <p>Attention from the generated object in hidden frame <span id="qf"></span> over seven input frames, block 18, step 10, in multiples of a uniform share. The outline is the input's object. In the kept case the attention sits on the object in frames 0–12 (2.7–12.9 times uniform; head 5 alone up to 23), and below half of uniform elsewhere. In the lost case it avoids the object (0.0–0.3 times uniform on it) and lands around it.</p>
+      <p><a class="cta" href="explorer.html">Open the map explorer</a>: every block, every saved step, single heads, four query regions, both videos.</p></div>
+    <div class="figure">
+      <div class="scale"><div class="seg" role="group" aria-label="Heads" id="heads"></div><span id="scale-map"></span></div>
+      <div id="strips" style="display:grid; gap:16px;"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Hidden frames against visible frames</h2>
+      <p>The within-case control. Attention from the generated object to the input object, in multiples of the input object's share of all tokens: in the frames where the input still shows it, and in the hidden frames. Step 10.</p></div>
+    <div class="figure">
+      <div class="legend" id="legend-hv"></div>
+      <div class="grid2">
+        <div class="panel"><h3>Kept</h3><div id="hv-kept"></div></div>
+        <div class="panel"><h3>Lost</h3><div id="hv-lost"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Paths from the visible object to the hidden frames</h2>
+      <p>Direct: the hidden-frame object reads the input object. Two hops: the generated object in visible frames reads the input object, and the hidden-frame object reads the generated object in visible frames. Mean over steps 0–20, in multiples of uniform.</p></div>
+    <div class="figure">
+      <div class="legend" id="legend-paths"></div>
+      <div class="grid3">
+        <div class="panel"><h3>Direct <small>input → hidden</small></h3><div id="path-direct"></div></div>
+        <div class="panel"><h3>First hop <small>input → visible generated</small></h3><div id="path-hop1"></div></div>
+        <div class="panel"><h3>Second hop <small>visible → hidden, generated</small></h3><div id="path-hop2"></div></div>
+      </div>
+      <div class="grid2">
+        <div class="panel"><h3>Direct path by head, kept</h3><div id="heads-kept"></div></div>
+        <div class="panel"><h3>Direct path by head, lost</h3><div id="heads-lost"></div></div>
+      </div>
+      <div class="scale" id="scale-heads"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>What block 18 writes</h2>
+      <p>Cosine between what block 18's attention adds to the generated object (object minus background) and the input object's direction in the same block. 1 means it pushes the generated object toward the input object.</p></div>
+    <div class="figure">
+      <div class="legend" id="legend-write"></div>
+      <div id="chart-write"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>How far this goes</h2></div>
+    <ul class="plain">
+      <li>Two cases. Nothing here is a claim about ReCamMaster in general.</li>
+      <li>The contrast is already there at step 0, when both generated videos are the same noise, and the lost case is weaker in its visible frames too. Much of the difference belongs to the case (scene, camera, an object 2.5–2.75 times larger), not to a failure during denoising.</li>
+      <li>Attention is not causation. The test is to cut, at block 18 only, attention from the hidden frames to the input object (defined from the input view) and see whether the object disappears.</li>
+      <li>Checked: the regions match the case masks exactly, the three attention arrays agree with each other within 2e-5, and R, P and the rule were recomputed with separate code. An independent review found one bug, in a measure not shown here, now fixed.</li>
+    </ul>
+    <details><summary>Numbers by block, step 10</summary><div class="tablewrap"><table id="table"></table></div></details>
+  </section>
+</div>
+<div class="tooltip" id="tip" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+const DATA = __DATA__;
+const BLOCKS = d3.range(30);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const fmt = v => v == null || !isFinite(v) ? "–" : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+const tip = document.getElementById("tip");
+function showTip(ev, html) {
+  tip.innerHTML = html; tip.hidden = false;
+  const r = tip.getBoundingClientRect(), pad = 12;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - pad;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - pad;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+// One resize observer per chart; redraw only when the width changes (drawing changes the height).
+function mount(el, draw) {
+  el._draw = draw;
+  if (!el._obs) {
+    let w = el.clientWidth;
+    el._obs = new ResizeObserver(() => { if (el.clientWidth !== w) { w = el.clientWidth; el._draw(); } });
+    el._obs.observe(el);
+  }
+  draw();
+}
+const CASES = [{key: "kept", label: "Kept", color: () => css("--kept")}, {key: "lost", label: "Lost", color: () => css("--lost")}];
+
+// ---------------------------------------------------------------- header
+const casesEl = document.getElementById("cases");
+for (const c of CASES) {
+  const d = DATA.cases[c.key], h = d.hidden;
+  const el = document.createElement("div"); el.className = "case";
+  el.innerHTML = `<span class="tag"><span class="swatch" style="background:var(--${c.key})"></span>${c.label}</span>
+    <code></code><span class="meta">hidden latent frames ${h[0]}–${h[h.length - 1]} · object ${d.objectTokens.generated.toLocaleString()} tokens (generated), ${d.objectTokens.input.toLocaleString()} (input)</span>`;
+  el.querySelector("code").textContent = d.uid;
+  casesEl.appendChild(el);
+}
+document.getElementById("qf").textContent = DATA.queryFrame;
+
+function legend(id, items) {
+  const el = document.getElementById(id); el.innerHTML = "";
+  for (const it of items) {
+    const s = document.createElement("span");
+    s.innerHTML = `<span class="line" style="border-color:${it.color}; opacity:${it.opacity ?? 1}"></span>`;
+    s.append(it.label); el.appendChild(s);
+  }
+}
+
+// ---------------------------------------------------------------- output frames
+(function frames() {
+  const el = document.getElementById("frames");
+  for (const c of CASES) {
+    const d = DATA.cases[c.key].outputFrames;
+    for (const kind of ["generated", "reference"]) {
+      const row = document.createElement("div"); row.className = "row";
+      const label = document.createElement("span");
+      label.innerHTML = `<b>${c.label}</b><br>${kind === "generated" ? "generated" : "reference view"}`;
+      row.appendChild(label);
+      d[kind].forEach((src, i) => {
+        const f = document.createElement("figure");
+        const img = new Image(); img.src = src; img.alt = `${c.label}, ${kind}, frame ${d.frames[i]}`;
+        const cap = document.createElement("figcaption"); cap.textContent = `frame ${d.frames[i]}${i === 2 ? " · first hidden" : ""}`;
+        f.append(img, cap); row.appendChild(f);
+      });
+      el.appendChild(row);
+    }
+  }
+})();
+
+// ---------------------------------------------------------------- line charts over blocks
+function blockChart(id, series, opts = {}) {
+  const el = document.getElementById(id);
+  const draw = () => {
+    el.innerHTML = "";
+    const width = Math.max(260, el.clientWidth), height = opts.height || 220;
+    const m = {top: 10, right: 12, bottom: 30, left: 40};
+    const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`)
+      .attr("role", "img").attr("aria-label", opts.aria || "");
+    const x = d3.scaleLinear().domain(opts.xDomain || [0, 29]).range([m.left, width - m.right]);
+    const xs = opts.xValues || BLOCKS;
+    const all = series.flatMap(s => s.values).filter(v => v > 0 && isFinite(v));
+    const yDomain = opts.yDomain || [Math.min(...all, 1) * 0.8, Math.max(...all, 2) * 1.25];
+    const y = (opts.linear ? d3.scaleLinear() : d3.scaleLog()).domain(yDomain).range([height - m.bottom, m.top]).nice();
+    const ticks = opts.linear ? y.ticks(5) : [0.1, 0.3, 1, 3, 10, 30, 100].filter(t => t >= y.domain()[0] && t <= y.domain()[1]);
+    svg.append("g").attr("class", "grid").attr("transform", `translate(${m.left},0)`)
+      .call(d3.axisLeft(y).tickValues(ticks).tickSize(-(width - m.left - m.right)).tickFormat(""));
+    if (opts.band != null) {
+      svg.append("rect").attr("class", "band").attr("x", x(opts.band - 0.5)).attr("width", x(1) - x(0))
+        .attr("y", m.top).attr("height", height - m.top - m.bottom);
+      svg.append("text").attr("class", "bandlabel").attr("x", x(opts.band)).attr("y", m.top + 10).attr("text-anchor", "middle").text(`b${opts.band}`);
+    }
+    for (const r of opts.refs || []) {
+      if (r.y < y.domain()[0] || r.y > y.domain()[1]) continue;
+      svg.append("line").attr("class", "ref").attr("x1", m.left).attr("x2", width - m.right).attr("y1", y(r.y)).attr("y2", y(r.y));
+      svg.append("text").attr("class", "reflabel").attr("x", width - m.right - 2).attr("y", y(r.y) - 4).attr("text-anchor", "end").text(r.label);
+    }
+    svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - m.bottom})`)
+      .call(d3.axisBottom(x).tickValues(opts.xTicks || [0, 5, 10, 15, 20, 25, 29]).tickSizeOuter(0));
+    svg.append("g").attr("class", "axis").attr("transform", `translate(${m.left},0)`)
+      .call(d3.axisLeft(y).tickValues(ticks).tickFormat(d3.format("~g")).tickSizeOuter(0));
+    svg.append("text").attr("x", width - m.right).attr("y", height - 2).attr("text-anchor", "end").text(opts.xLabel || "block");
+    const line = d3.line().defined(d => d[1] > 0 && isFinite(d[1])).x(d => x(d[0])).y(d => y(Math.max(d[1], y.domain()[0])));
+    for (const s of series) {
+      svg.append("path").attr("fill", "none").attr("stroke", s.color).attr("stroke-width", s.width || 2)
+        .attr("stroke-opacity", s.opacity ?? 1).attr("stroke-linejoin", "round")
+        .attr("d", line(xs.map((b, i) => [b, s.values[i]])));
+      svg.append("g").selectAll("circle").data(xs.map((b, i) => [b, s.values[i]]).filter(d => d[1] > 0 && isFinite(d[1])))
+        .join("circle").attr("cx", d => x(d[0])).attr("cy", d => y(Math.max(d[1], y.domain()[0]))).attr("r", 2.4)
+        .attr("fill", s.color).attr("fill-opacity", s.opacity ?? 1);
+    }
+    const hover = svg.append("line").attr("class", "ref").attr("y1", m.top).attr("y2", height - m.bottom).attr("visibility", "hidden");
+    svg.append("rect").attr("x", m.left).attr("y", m.top).attr("width", width - m.left - m.right).attr("height", height - m.top - m.bottom)
+      .attr("fill", "transparent")
+      .on("pointermove", ev => {
+        const [px] = d3.pointer(ev);
+        const i = d3.leastIndex(xs, b => Math.abs(x(b) - px));
+        hover.attr("x1", x(xs[i])).attr("x2", x(xs[i])).attr("visibility", "visible");
+        showTip(ev, `<b>${opts.xLabel === "step" ? "step" : "block"} ${xs[i]}</b><br>` +
+          series.map(s => `<span class="swatch" style="background:${s.color};opacity:${s.opacity ?? 1}"></span> ${s.name}: ${fmt(s.values[i])}`).join("<br>"));
+      })
+      .on("pointerleave", () => { hover.attr("visibility", "hidden"); hideTip(); });
+  };
+  mount(el, draw);
+}
+
+const caseSeries = field => CASES.map(c => ({name: c.label, color: c.color(), values: DATA.cases[c.key][field]}));
+function drawLines() {
+  legend("legend-cases", CASES.map(c => ({label: c.label, color: c.color()})));
+  blockChart("chart-r", caseSeries("R10"), {refs: [{y: 1, label: "1, no preference"}, {y: 2, label: "2, threshold"}], band: 18, aria: "R by block, kept and lost"});
+  blockChart("chart-p", caseSeries("P10"), {refs: [{y: 1, label: "1, no preference"}], band: 18, aria: "P by block, kept and lost"});
+  legend("legend-hv", [{label: "visible frames", color: css("--ink-2"), opacity: 0.45}, {label: "hidden frames", color: css("--ink-2")}]);
+  for (const c of CASES) {
+    const e = DATA.cases[c.key].enrich;
+    blockChart(`hv-${c.key}`, [{name: "visible frames", color: c.color(), values: e.visible, opacity: 0.45},
+                               {name: "hidden frames", color: c.color(), values: e.hidden}],
+               {refs: [{y: 1, label: "uniform"}], band: 18, yDomain: [0.05, 40], aria: `${c.label}: input-object attention, hidden vs visible frames`});
+  }
+  legend("legend-paths", CASES.map(c => ({label: c.label, color: c.color()})));
+  for (const p of ["direct", "hop1", "hop2"])
+    blockChart(`path-${p}`, CASES.map(c => ({name: c.label, color: c.color(), values: DATA.cases[c.key].paths[p]})),
+               {refs: [{y: 1, label: "uniform"}], band: 18, yDomain: [0.05, 40], height: 200, aria: `${p} path by block`});
+  const w = DATA.cases.kept.write18;
+  legend("legend-write", CASES.flatMap(c => [{label: `${c.label}, hidden frames`, color: c.color()}, {label: `${c.label}, visible frames`, color: c.color(), opacity: 0.45}]));
+  blockChart("chart-write", CASES.flatMap(c => [
+      {name: `${c.label}, hidden`, color: c.color(), values: DATA.cases[c.key].write18.hidden},
+      {name: `${c.label}, visible`, color: c.color(), values: DATA.cases[c.key].write18.visible, opacity: 0.45}]),
+    {linear: true, yDomain: [-0.2, 1], xValues: w.steps, xDomain: [0, 49], xTicks: w.steps, xLabel: "step",
+     refs: [{y: 0, label: "0, unrelated"}], aria: "Block 18 attention write alignment by step"});
+}
+
+// ---------------------------------------------------------------- R heatmaps
+function rColor(v) {
+  const t = Math.max(-1, Math.min(1, Math.log10(v) / Math.log10(30)));      // log R, saturates at 30x and 1/30x
+  return t >= 0 ? d3.interpolateRgb(css("--mid"), css("--hi"))(t) : d3.interpolateRgb(css("--mid"), css("--lo"))(-t);
+}
+function heat(id, key) {
+  const el = document.getElementById(id), d = DATA.cases[key];
+  const draw = () => {
+    el.innerHTML = "";
+    const width = Math.max(260, el.clientWidth), m = {top: 6, right: 6, bottom: 28, left: 34};
+    const cw = (width - m.left - m.right) / 30, ch = 7, height = m.top + m.bottom + ch * d.Rsteps.length;
+    const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`)
+      .attr("role", "img").attr("aria-label", `R by step and block, ${key}`);
+    d.Rgrid.forEach((row, si) => row.forEach((v, b) => {
+      svg.append("rect").attr("x", m.left + b * cw).attr("y", m.top + si * ch).attr("width", cw - 1).attr("height", ch - 1)
+        .attr("fill", rColor(v))
+        .on("pointermove", ev => showTip(ev, `<b>${key}, step ${d.Rsteps[si]}, block ${b}</b><br>R = ${fmt(v)}`))
+        .on("pointerleave", hideTip);
+    }));
+    const x = d3.scaleLinear().domain([0, 30]).range([m.left, width - m.right]);
+    svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - m.bottom + 2})`)
+      .call(d3.axisBottom(x).tickValues([0.5, 5.5, 10.5, 15.5, 18.5, 20.5, 25.5, 29.5]).tickFormat(t => Math.floor(t)).tickSizeOuter(0));
+    const labels = [0, 10, 20, 30, 40, 49];
+    for (const s of labels) {
+      const si = d.Rsteps.indexOf(s);
+      svg.append("text").attr("x", m.left - 6).attr("y", m.top + si * ch + ch - 1).attr("text-anchor", "end").text(s);
+    }
+    svg.append("text").attr("x", 0).attr("y", m.top + 8).text("step");
+    svg.append("text").attr("x", width - m.right).attr("y", height - 2).attr("text-anchor", "end").text("block");
+  };
+  mount(el, draw);
+}
+function scaleR() {
+  const el = document.getElementById("scale-r");
+  const stops = d3.range(0, 1.0001, 0.1).map(t => rColor(Math.pow(30, 2 * t - 1)));
+  el.innerHTML = `<span>R ≤ 1/30</span><span class="bar" style="background:linear-gradient(90deg, ${stops.join(",")})"></span><span>R ≥ 30</span><span>· gray = 1, no preference</span>`;
+}
+
+// ---------------------------------------------------------------- per-head heatmaps
+function headHeat(id, key) {
+  const el = document.getElementById(id), d = DATA.cases[key].directHeads;
+  const color = v => `rgba(${css("--heat")},${Math.max(0, Math.min(1, Math.log10(Math.max(v, 1)) / Math.log10(20)))})`;
+  const draw = () => {
+    el.innerHTML = "";
+    const width = Math.max(260, el.clientWidth), m = {top: 6, right: 6, bottom: 28, left: 40};
+    const cw = (width - m.left - m.right) / 30, ch = 11, height = m.top + m.bottom + 12 * ch;
+    const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`)
+      .attr("role", "img").attr("aria-label", `direct path by block and head, ${key}`);
+    svg.append("rect").attr("x", m.left).attr("y", m.top).attr("width", width - m.left - m.right).attr("height", 12 * ch).attr("fill", css("--bg"));
+    d.forEach((row, b) => row.forEach((v, h) => {
+      svg.append("rect").attr("x", m.left + b * cw).attr("y", m.top + h * ch).attr("width", cw - 1).attr("height", ch - 1)
+        .attr("fill", color(v))
+        .on("pointermove", ev => showTip(ev, `<b>${key}, block ${b}, head ${h}</b><br>${fmt(v)}× uniform`))
+        .on("pointerleave", hideTip);
+    }));
+    const x = d3.scaleLinear().domain([0, 30]).range([m.left, width - m.right]);
+    svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - m.bottom + 2})`)
+      .call(d3.axisBottom(x).tickValues([0.5, 5.5, 10.5, 15.5, 18.5, 20.5, 25.5, 29.5]).tickFormat(t => Math.floor(t)).tickSizeOuter(0));
+    for (const h of [0, 5, 8, 11]) svg.append("text").attr("x", m.left - 6).attr("y", m.top + h * ch + ch - 2).attr("text-anchor", "end").text(`h${h}`);
+    svg.append("text").attr("x", width - m.right).attr("y", height - 2).attr("text-anchor", "end").text("block");
+  };
+  mount(el, draw);
+  document.getElementById("scale-heads").innerHTML =
+    `<span>1× (uniform) or less</span><span class="bar" style="background:linear-gradient(90deg, rgba(${css("--heat")},0), rgba(${css("--heat")},1))"></span><span>≥ 20×</span>`;
+}
+
+// ---------------------------------------------------------------- spatial strips
+const decode = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+const unbits = (s, n = 1560) => { const b = decode(s), out = new Uint8Array(n); for (let i = 0; i < n; i++) out[i] = (b[i >> 3] >> (7 - (i & 7))) & 1; return out; };
+const toValue = byte => Math.pow(10, (byte - 100) / 40);
+let headKey = "avg";
+function drawFrame(canvas, src, cells, mask, vmax, outlineColor) {
+  const S = 2, W = 208 * S, H = 120 * S;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d"), img = new Image();
+  img.onload = () => {
+    ctx.drawImage(img, 0, 0, W, H);
+    ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(0, 0, W, H);           // dim the frame so the attention reads
+    const cw = W / 52, chh = H / 30, heat = css("--heat");
+    if (cells) for (let i = 0; i < 1560; i++) {
+      const v = toValue(cells[i]); if (v <= 1) continue;
+      const a = Math.min(1, Math.log10(v) / Math.log10(vmax));
+      ctx.fillStyle = `rgba(${heat},${0.15 + 0.8 * a})`;
+      ctx.fillRect((i % 52) * cw, Math.floor(i / 52) * chh, cw, chh);
+    }
+    if (mask) {
+      ctx.strokeStyle = outlineColor; ctx.lineWidth = 2; ctx.beginPath();
+      const on = (r, c) => r >= 0 && r < 30 && c >= 0 && c < 52 && mask[r * 52 + c];
+      for (let r = 0; r < 30; r++) for (let c = 0; c < 52; c++) {
+        if (!on(r, c)) continue;
+        const x0 = c * cw, y0 = r * chh;
+        if (!on(r - 1, c)) { ctx.moveTo(x0, y0); ctx.lineTo(x0 + cw, y0); }
+        if (!on(r + 1, c)) { ctx.moveTo(x0, y0 + chh); ctx.lineTo(x0 + cw, y0 + chh); }
+        if (!on(r, c - 1)) { ctx.moveTo(x0, y0); ctx.lineTo(x0, y0 + chh); }
+        if (!on(r, c + 1)) { ctx.moveTo(x0 + cw, y0); ctx.lineTo(x0 + cw, y0 + chh); }
+      }
+      ctx.stroke();
+    }
+  };
+  img.src = src;
+}
+function strips() {
+  const root = document.getElementById("strips"); root.innerHTML = "";
+  const vmax = Math.max(...CASES.map(c => DATA.cases[c.key].mapMax[headKey]));
+  document.getElementById("scale-map").innerHTML =
+    `<span>×uniform: 1</span><span class="bar" style="background:linear-gradient(90deg, rgba(${css("--heat")},0.15), rgba(${css("--heat")},0.95))"></span><span>${Math.round(vmax)} (log)</span><span>· outline: input object</span>`;
+  for (const c of CASES) {
+    const d = DATA.cases[c.key];
+    const row = document.createElement("div"); row.className = "strip-row";
+    const head = document.createElement("div"); head.style.cssText = "display:flex; gap:16px; align-items:end; flex-wrap:wrap;";
+    const title = document.createElement("h3"); title.innerHTML = `<span class="swatch" style="background:var(--${c.key}); margin-right:6px"></span>${c.label}: what the hidden-frame object reads in the input`;
+    const q = document.createElement("div"); q.className = "query";
+    for (const [kind, label] of [["reference", "query region, reference view"], ["generated", "generated"]]) {
+      const f = document.createElement("figure"); const cv = document.createElement("canvas");
+      cv.setAttribute("aria-label", `${c.label}, ${label}, frame ${d.queryFrames.video}`);
+      drawFrame(cv, d.queryFrames[kind], null, kind === "reference" ? unbits(d.queryObject) : null, 1, "#ffffff");
+      const cap = document.createElement("figcaption"); cap.textContent = `${label} · frame ${d.queryFrames.video}`;
+      f.append(cv, cap); q.appendChild(f);
+    }
+    head.append(title);
+    const strip = document.createElement("div"); strip.className = "strip";
+    DATA.strip.forEach((t, k) => {
+      const f = document.createElement("figure");
+      const visible = d.inputVisible.includes(t);
+      if (!visible) f.className = "gone";
+      const cv = document.createElement("canvas");
+      cv.setAttribute("aria-label", `${c.label}, input latent frame ${t}`);
+      drawFrame(cv, d.inputFrames[k], decode(d.maps[headKey][k]), unbits(d.inputObject[k]), vmax, "#ffffff");
+      const cap = document.createElement("figcaption"); cap.textContent = `input f${t}${visible ? "" : " · object gone"}`;
+      f.append(cv, cap); strip.appendChild(f);
+    });
+    row.append(head, q, strip); root.appendChild(row);
+  }
+}
+(function headButtons() {
+  const el = document.getElementById("heads");
+  const opts = [["avg", "All heads"], ...DATA.heads.map(h => [`h${h}`, `Head ${h}`])];
+  for (const [key, label] of opts) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.id = `head-${key}`;
+    b.setAttribute("aria-pressed", key === headKey ? "true" : "false");
+    b.addEventListener("click", () => { headKey = key; el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); strips(); });
+    el.appendChild(b);
+  }
+})();
+
+// ---------------------------------------------------------------- verdict and table
+(function verdict() {
+  const r = DATA.decision.retrieving;
+  document.getElementById("verdict").innerHTML =
+    `<p><strong>Decision rule (amendment 3): ${r.length} of 30 blocks pass</strong>, blocks ${r[0]}–${r[r.length - 1]}, under both readings. A block passes when, at 3 or more of steps 0, 5, 10, 15 and 20, the kept case has R ≥ 2 and P > 1 and the lost case's R is lower.</p>
+     <p>So the rule does not single out a block. What does: block 18 has the highest R in the kept case at every one of those steps and the lowest in the lost case.</p>`;
+  const k = DATA.cases.kept, l = DATA.cases.lost;
+  const cols = [["block", b => b], ["R kept", b => k.R10[b]], ["R lost", b => l.R10[b]], ["P kept", b => k.P10[b]], ["P lost", b => l.P10[b]],
+    ["hidden, kept", b => k.enrich.hidden[b]], ["visible, kept", b => k.enrich.visible[b]], ["hidden, lost", b => l.enrich.hidden[b]], ["visible, lost", b => l.enrich.visible[b]]];
+  const t = document.getElementById("table");
+  t.innerHTML = `<thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${
+    BLOCKS.map(b => `<tr class="${b === 18 ? "hl" : ""}">${cols.map((c, i) => `<td>${i ? fmt(c[1](b)) : b}</td>`).join("")}</tr>`).join("")}</tbody>`;
+})();
+
+function drawAll() { drawLines(); heat("heat-kept", "kept"); heat("heat-lost", "lost"); scaleR(); headHeat("heads-kept", "kept"); headHeat("heads-lost", "lost"); strips(); }
+drawAll();
+const mq = matchMedia("(prefers-color-scheme: dark)");
+mq.addEventListener("change", drawAll);
+new MutationObserver(drawAll).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+</script>

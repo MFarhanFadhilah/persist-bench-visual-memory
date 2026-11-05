@@ -172,3 +172,71 @@ def test_schedule_shape():
     assert set(np.unique(v)) == {0.0, 0.5, 1.0}
     assert (np.diff(v) <= 0).all()                    # visible -> transition -> hidden, never back
     assert v[0] == 1.0 and v[-1] == 0.0 and len(v) == 75
+
+
+def write_dataset_case(archive: Path, out: Path, subset: str, uid: str):
+    """The same case in PersistBench's own layout (view_0/center PNGs), as the second archive has it."""
+    from vmem.data.archive import ArchiveCase
+
+    case = ArchiveCase.open(archive, subset, uid)
+    d = out / subset / uid
+    for view, pb in (("input", "view_0"), ("reference", "center")):
+        frames, _ = case.video(view)
+        (d / pb / "frames").mkdir(parents=True)
+        (d / pb / "masks").mkdir(parents=True)
+        for i, (f, m) in enumerate(zip(frames, case.masks(view))):
+            imageio.imwrite(d / pb / "frames" / f"frame_{i:04d}.png", f)
+            imageio.imwrite(d / pb / "masks" / f"mask_{i:04d}.png", m.astype(np.uint8) * 255)
+        shutil.copyfile(case.root / view / "camera_params.npy", d / pb / "camera_params.npy")
+
+
+def test_dataset_layout_reads_like_the_archive(tmp_path):
+    from vmem.data.archive import ArchiveCase, DatasetCase, missing_dataset_files
+
+    write_case(tmp_path / "v7", "static", "u", n=61, exit_at=40, turn=30)
+    write_dataset_case(tmp_path / "v7", tmp_path / "v2", "static", "u")
+    a, b = ArchiveCase.open(tmp_path / "v7", "static", "u"), DatasetCase.open(tmp_path / "v2", "static", "u")
+    for view in ("input", "reference"):
+        assert (a.masks(view) == b.masks(view)).all()
+        assert np.allclose(a.camera(view)["cam_poses"], b.camera(view)["cam_poses"])
+        (fa, _), (fb, fps) = a.video(view), b.video(view)
+        assert fb.shape == fa.shape and fps == 30.0 and (fa == fb).all()   # the PNGs were written from these
+    shutil.rmtree(tmp_path / "v2" / "static" / "u" / "center" / "masks")
+    assert missing_dataset_files(tmp_path / "v2", "static", "u") == ["center/masks/*.png"]
+    with pytest.raises(FileNotFoundError, match="center/masks"):
+        DatasetCase.open(tmp_path / "v2", "static", "u")
+
+
+def test_prepare_a_few_cases_from_the_dataset_layout(tmp_path, monkeypatch):
+    """--uids writes only those cases' media and checks them against the tables, which stay as they are."""
+    work = tmp_path / "repo"
+    shutil.copytree(ROOT / "data/cases", work / "data/cases")
+    monkeypatch.chdir(work)
+    from vmem.data import prepare
+    from vmem.data.visibility import make_dict
+
+    dev = pd.read_csv(work / "data/cases/dev.csv", dtype=str, keep_default_na=False)
+    r = dev.iloc[0]
+    write_case(tmp_path / "v7", r.subset, r.uid, n=75, exit_at=40, turn=30)
+    v2 = tmp_path / "v2"
+    write_dataset_case(tmp_path / "v7", v2, r.subset, r.uid)
+    np.save(v2 / r.subset / r.uid / "visibility_dict.npy", make_dict(75, 0.3, 0.1), allow_pickle=True)
+    before = {p.name: p.read_text() for p in (work / "data/cases").iterdir() if p.is_file()}
+    out = tmp_path / "prepared"
+    args = ["--layout", "dataset", "--archive", str(v2), "--visibility", str(v2), "--out", str(out),
+            "--uids", r.uid]
+
+    with pytest.raises(SystemExit, match="differ"):              # the synthetic case's window is not the table's
+        prepare.main(args)
+    assert (out / r.subset / r.uid / "source.mp4").is_file()
+    assert [p.name for p in (out / r.subset).iterdir()] == [r.uid]   # only the case asked for
+    dev.loc[0, "hidden_frames"] = "49-80"                         # what the official labels give (see above)
+    dev.to_csv(work / "data/cases/dev.csv", index=False)
+    before["dev.csv"] = (work / "data/cases/dev.csv").read_text()
+    assert prepare.main(args) == 0
+    assert {p.name: p.read_text() for p in (work / "data/cases").iterdir() if p.is_file()} == before
+    want = load_masks(tmp_path / "v7" / r.subset / r.uid / "input/masks.npz")[model_indices(75)]
+    with np.load(out / r.subset / r.uid / "source_mask.npz") as z:
+        assert (z["masks"] == want).all()
+    with pytest.raises(SystemExit, match="not in"):
+        prepare.main(args[:-1] + ["nobody"])
