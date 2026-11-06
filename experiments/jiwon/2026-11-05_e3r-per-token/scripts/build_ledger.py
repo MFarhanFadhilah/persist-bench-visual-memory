@@ -47,6 +47,7 @@ for cond, key in (("boost_b1_audit_s0", "boost1"), ("localize_b23_t7", "boost2")
                    "structures": (_st.mean(e["n_structures"] for e in a if "n_structures" in e) if any("n_structures" in e for e in a) else None),
                    "perCall": [{k: e.get(k) for k in ("step", "branch", "block", "n_chosen", "n_rest", "n_structures", "chosen_before", "chosen_after", "rest_before", "rest_after")} for e in a]}
 plan["audits"] = audits
+plan["psnr"] = json.load(open(A / "e3b_psnr.json")) if (A / "e3b_psnr.json").exists() else None
 STEP = 10
 CASES = ["kept", "lost", "Ll9U", "YMZw"]
 FAIL = ["lost", "Ll9U", "YMZw"]

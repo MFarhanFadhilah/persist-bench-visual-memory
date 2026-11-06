@@ -460,8 +460,13 @@ function resultBlock(id, key, label) {
   const verdict = (o(X, "iouVisible") - o(B, "iouVisible") >= 0.15 && o(X, "hiddenWithObject") - o(B, "hiddenWithObject") >= 2);
   el.innerHTML += `<p class="claim ${verdict ? "" : "lost"}"><b>${verdict ? "Helps" : "Does not help"}</b> by the pre-registered rule (both clauses needed) (IoU over frames 4–14 up by ≥ 0.15 and ≥ 2 more hidden frames with the object): IoU ${fp(o(B, "iouVisible"))} → ${fp(o(X, "iouVisible"))}, hidden frames with the object ${o(B, "hiddenWithObject")} → ${o(X, "hiddenWithObject")} of 6, last frame with the object ${o(B, "lastFrameDrawn")} → ${o(X, "lastFrameDrawn")}.</p>`;
   const fr = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20];
+  const P = D.plan.psnr, pk = key === "boost1" ? "test 1" : "test 2";
+  el.innerHTML += `<h3>Is the clip actually different? Frames and pixel difference against the baseline</h3>` +
+    `<p class="small">Rows: baseline, test 1, test 2 at latent frames 0, 2, 4, … 20 (video frames 0, 8, 16, … 80). Calibration: the same clip saved twice gives 99 dB, a different scene 10 dB; 23 dB is plainly visible, 30 dB a clear but smaller change.</p>` +
+    `<div class="wrap"><img src="e3b_strip.jpg" alt="baseline, test 1 and test 2 frames side by side" style="display:block;max-width:none;height:180px"></div>`;
   el.innerHTML += `<h3>Where the object is drawn (SAM2 track), baseline vs ${label}</h3><div class="wrap"><table>` +
     `<tr><th>latent frame</th>${fr.map(f => `<th>${f}${X.hidden.includes(f) ? "·h" : ""}</th>`).join("")}</tr>` +
+    (P ? `<tr><td>PSNR of ${label} vs baseline (dB)</td>${fr.map(f => `<td>${P.psnr[pk][f].toFixed(1)}</td>`).join("")}</tr>` : "") +
     [["IoU with the requested footprint", "iouRequested", fp], ["drawn tokens", "drawn", v => v], ["x-centre of the drawn object", "xDrawn", v => v == null ? "–" : v.toFixed(1)]].flatMap(([lab, k, f]) =>
       [[B, "baseline"], [X, label]].map(([c, n]) => `<tr><td>${n} · ${lab}</td>${fr.map(i => `<td>${f(c.track[i][k])}</td>`).join("")}</tr>`)).join("") + `</table></div>`;
   const bl = [1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 15, 18, 22, 24];
