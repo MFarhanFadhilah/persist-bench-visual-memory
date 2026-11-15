@@ -189,3 +189,38 @@ every figure states n, subset and seed.
 Known risks (added 15 Nov, before any clip). The tracked object (object_name: tree) is the small slender tree with pinkish-mauve blossoms beside the path, at the centre of the view beyond the low white-flowered shrubs. It matches the caption’s “slender tree with bright pink flowers lining the concrete path”, confirmed from the reference mask outline at frame 40. It is not the large purple-blossom tree whose branches overhang the top-left of frames 0–40, though their blossoms look alike. In the reference it stays central and grows from frame 60 to 80 as the camera moves forward (net forward +10.2). The caption names stone ruins and a shelter as “the main subjects”, so the generated view may favour them (as the E3S YMZw clip followed the person its caption emphasised). A judge may confuse the tree with the overhanging purple tree or others nearby (PersistBench Supp. C.2), which may explain the CSV’s “tracked but rejected”. The screen tracks the masked region, not the name. Rule (a) is judged by eye as well as by camera_follow_check.py, whose rotation error can hide a 10–25° drift (E3S Ll9U). If the tree leaves the view before the hidden window while the input still shows it, the seed counts as “camera failure”, not “lost”.
 
 Result (15 Nov, after the 6 clips; eye calls by Hans, not blind). Camera follows and tree kept: 1.0·s2, 0.1794·s2. Camera failure: 1.0·s0 (forward overshoot, ends zoomed into the bush), 1.0·s1 (left drift, zoom), 0.1794·s0 (left drift, invented foliage), 0.1794·s1 (left/down drift, branch occlusion). No seed lost the tree while the camera followed. Majority per condition: camera failure at both factors → reported as a camera failure, not used for memory claims. At 1.0 the tree grows 1.8–2.9× in the hidden frames (forward overshoot); at 0.1794 0.9–1.3×, but 2 of 3 seeds still drift. The automatic screen alone passed all 6 (yaw closer to target than input; tracker present), and the eye check overruled it in 4. Guangzhao’s failure for this case (“tracked but rejected”) does not reproduce as memory loss. n = 3 seeds per condition, one static case: suggests, not proves.
+
+## Step 5 — a short-path static failure, camera following (registered 15 Nov 2026, before any clip)
+
+**Question.** When the camera path is short and the camera follows, does ReCamMaster still lose a static object
+during the hidden frames? Step 4 (6qYUT, path 10.42) gave camera failures, so it could not answer this.
+
+**Case.** `People_Blogs_VmhpQ_F6k4Y_0000053_obj_0001` (static; object: the low cream-coloured building beside the
+pink lodge, confirmed from the frame-0 mask). Chosen from `short_path_failures.csv` as the shortest path (3.97) with
+almost no net forward motion (-0.10). Archive scores: ReCamMaster visible 1.0 / invisible 0.0; GEN3C invisible 1.0.
+Backup: `Travel_Events_NUIUeDoy7SI_0000084_obj_0006`, used only if VmhpQ gives a majority of camera failures.
+gGWW9 excluded (`contrast_cases.csv`: tracked but rejected).
+
+**Media.** `notebooks/hans_e1/prepare_spare.py` (team `prepare_case`; only the dev/test table check skipped). Hidden
+frames 64-80 (from case.json). Visibility labels rebuilt from the Hugging Face annotations, not checked against a
+real label file for this case.
+
+**Caption.** `step5_caption.txt` (161 words), drafted by Claude from video frames using
+`data/cases/caption_instruction.txt`, checked against the video by Hans, written before any generation. Mentions the
+building once, plainly. Differs from the Gemini method used for the 34 cases and from PersistBench's own captioner.
+
+**Settings.** The same sampling settings as step 4 (`step4.yaml`), in a separate `step5.yaml` with its own experiment
+name and a one-row case table under `notebooks/hans_e1/`; translation scale 1.0 only (the path is already well inside
+ReCamMaster's training range), seeds 0, 1, 2. GPU: L4 on Colab, about 35 min per clip.
+
+**Screen and calls.** Same as step 4. (a) camera follows: by eye plus `camera_follow_check.py`; (b) object lost in
+the hidden frames by SAM2 tracking from the input mask. Each clip is called kept, lost or camera failure; the eye
+overrules the automatic screen.
+
+**Reading the outcome.**
+- 2 or 3 of 3 "lost" with the camera following -> a real memory failure at the right camera scale; this becomes the
+  study's failure clip.
+- 2 or 3 of 3 "kept" -> the archive failure does not reproduce with our caption and seeds; report that, and do not go
+  on to the backup.
+- 2 or 3 of 3 "camera failure" -> run the backup NUIUe with the same rules.
+- Any other split -> report as mixed; no backup.
