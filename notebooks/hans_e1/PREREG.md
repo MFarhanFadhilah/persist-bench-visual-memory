@@ -141,3 +141,47 @@ reported with every result. What Step 3 then targets: the tower dragged along wi
   steps 0-16. Now the anchoring idea can matter: from latent 8 the input moves, so its first frames differ from the
   frames read at that moment. The anchor-to-input-frames-0-2 mode is built only if the blocks 0-8 rows point that
   way.
+
+## Step 4 — a static failure at in-range camera size (registered 15 Nov 2026, before any clip)
+
+**Why.** Across 1,903 archive cases (Test videos excluded; `archive_camera_paths.csv`, exploratory),
+ReCamMaster's invisible permanence falls with camera path length over the 21 latent poses
+(Spearman -0.45; static success 90 / 82 / 80 / 31 % by path quartile, dynamic 75 / 61 / 40 / 12 %),
+while GEN3C, given the same cameras, shows no trend (+0.01). In the longest quartile ReCamMaster also
+loses objects that are still visible (visible permanence < 0.8 in 21 % static / 32 % dynamic, vs 3-10 %).
+vwTFMeeFads_0000017_obj_0003 (path 23.2) kept the tower in 2 of 3 seeds when translations were scaled by
+0.1794. So a failure counts as a memory failure only if it happens at an in-range camera size.
+
+**Clip.** static Dev `Travel_Events_6qYUTQMay3Q_0000132_obj_0002`: path 10.4 over the 21 latent poses
+(the only static Dev failure in range; the kept case 4AEMa_Zt4_4_0000007_obj_0000 is 12.5), net move
++10.2 forward. Guangzhao's ReCamMaster score: invisible permanence 0, "tracked but rejected" (SAM2
+tracked, the judge rejected), so the screen below decides whether the object is really lost.
+
+**Settings.** As E0: 50 steps, CFG 5.0, 832x480, 81 frames, prompt = caption_final from
+data/cases/captions.csv, poses relative to the first input pose. Two conditions:
+`camera_translation_scale` 1.0 and 0.1794 (prereg/E0C.md's factor). Seeds 0, 1, 2. 6 clips.
+
+**Measured per clip.**
+(a) camera follows: generated final yaw closer to the target than to the input
+(scripts/camera_follow_check.py; valid only where its error on this case's reference and source videos
+is small next to the target-input gap), and the object's tracked position overlaps the requested one
+over the visible latent frames;
+(b) object lost: in the hidden frames the object is absent or clearly changed (tracked area at most
+50 % of its visible-frame average, or an identity change shown with the frames).
+A seed is "lost" if (a) and (b) hold, "kept" if (a) holds and (b) does not, "camera failure" if (a) fails.
+
+**Decision rule** (majority of the 3 seeds per condition):
+
+| at 1.0 | at 0.1794 | reading |
+|---|---|---|
+| kept | any | the CSV failure was the judge or the seed; no in-range static Dev failure is left: plan B is the dynamic YMZwrwxbEsA_0000002_obj_0001 (path 5.4), which is Jiwon's E3S: tell her, don't run it |
+| lost | kept | another camera-size failure; supports the archive trend |
+| lost | lost | memory-failure candidate at in-range camera size: the replacement for vwTFM |
+| camera failure | - | reported as a camera failure; not used for memory claims |
+
+**Reporting.** Counts per condition (n = 3 seeds, one static case); "suggests", never "significant";
+every figure states n, subset and seed.
+
+**Budget.** 6 clips on an L4 on Colab, as in the pilot (about 2.5 h per 4 full clips; Colab bills compute units: check the rate in Colab's Resources panel first). Stop if a clip fails to generate twice.
+
+**Not done.** No tuning on Test. The archive check is exploratory and is reported as such.
