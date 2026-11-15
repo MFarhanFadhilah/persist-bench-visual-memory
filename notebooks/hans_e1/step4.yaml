@@ -1,0 +1,35 @@
+# hans_e1 step 4 - a static failure at in-range camera size: Travel_Events_6qYUTQMay3Q_0000132_obj_0002.
+# Pre-registration: notebooks/hans_e1/PREREG.md, "Step 4" (registered 15 Nov 2026, before any clip).
+# Notebook: notebooks/hans_e1/step4_6qyut.ipynb.
+#
+# Full clips (50 steps, no early stop: the camera check needs finished videos), no hooks. Two conditions, three
+# seeds each; the runner expands conditions first, then seeds, so the three scale-1.0 clips come first.
+# The scale is main's sampling.camera_translation_scale, now on this branch. It gives the same camera input as the
+# pilot's camera_units.py --build-table copies (checked on this case: max difference 6e-21).
+#
+# Run with --set cases.table=<captioned table> (the notebook builds it with scripts/case_table_with_captions.py
+# from data/cases/captions.csv, so the prompt is caption_final).
+inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
+experiment: hans_e1_step4
+
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<captioned table>; see above
+  uids:
+    - Travel_Events_6qYUTQMay3Q_0000132_obj_0002   # static Dev failure, path 10.4 over the 21 latent poses
+
+seeds: [0, 1, 2]
+
+conditions:                          # names = the output folder prefix (scale<f>_s<seed>), see step4.py
+  - name: scale1.0
+    override:
+      sampling: {camera_translation_scale: 1.0}
+  - name: scale0.1794                # prereg/E0C.md's factor, 2.0 / 11.146
+    override:
+      sampling: {camera_translation_scale: 0.1794}
+
+compute:
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units (its Resources panel shows the rate)
+  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4 (E3S: 33.2 min)
+  vae_minutes: 1.9
+  max_usd: 4.00                      # 6 full clips
