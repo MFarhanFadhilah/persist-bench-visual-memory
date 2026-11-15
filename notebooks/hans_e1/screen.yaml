@@ -1,0 +1,44 @@
+# hans_e1 quick screen - which training-free settings are worth a full run? Pre-registration: notebooks/hans_e1/PREREG.md.
+# Notebook: notebooks/hans_e1_colab.ipynb (its free checks come first and decide whether this screen is read at all).
+#
+# Every clip stops after step 10 of 50 and saves the model's estimate of the finished clip at that step as its
+# video.mp4 (hooks.tweedie.stop_after). Generation is deterministic, so that is exactly what a full run shows at
+# step 10, and the baseline here should equal the existing baseline clip's saved tweedie_s10.mp4. The layout was
+# found to be set by about step 10; the notebook's free check B tests that the step-10 verdict matches the final one
+# before any screen result is trusted.
+#
+# Conditions use existing modes and input-view information only (AGENTS.md rule 12). Both clips under every
+# condition: the kept clip is the do-no-harm check. The lost clip's extra seeds are seeds.yaml (same folder).
+# The head-blurring guidance (PREREG.md, next step) is added here once its hook exists.
+inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
+experiment: hans_e1_screen
+
+cases:
+  table: data/cases/dev.csv          # prompts are empty here: pass --set cases.table=<captioned table>
+  uids:
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000    # kept
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # lost
+
+seeds: [0]
+
+hooks:
+  tweedie:
+    stop_after: 10                   # 11 steps of work instead of 50
+
+conditions:
+  - name: baseline                   # should equal the baseline clip's tweedie_s10.mp4 (determinism check)
+  - name: src_x2_b0_8                # read the input twice as strongly in the early blocks
+    override:
+      hooks: {ablation: {mode: scale_source_attention, scale: 2.0, blocks: {start: 0, end: 9},
+                         steps: early_third, branches: [cond, uncond]}}
+  - name: src_x2_b15_25              # ... in the middle blocks, where the object lookup was found
+    override:
+      hooks: {ablation: {mode: scale_source_attention, scale: 2.0, blocks: {start: 15, end: 26},
+                         steps: early_third, branches: [cond, uncond]}}
+
+compute:                             # L4 timings measured on the baseline clips
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units (its Resources panel shows the rate)
+  est_minutes_per_clip: 34.0         # a full 50-step clip; the planner scales it to 11 steps
+  vae_minutes: 1.9
+  max_usd: 2.00
