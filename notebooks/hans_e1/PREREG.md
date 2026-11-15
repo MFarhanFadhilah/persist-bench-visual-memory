@@ -224,3 +224,22 @@ overrules the automatic screen.
   on to the backup.
 - 2 or 3 of 3 "camera failure" -> run the backup NUIUe with the same rules.
 - Any other split -> report as mixed; no backup.
+
+Result (15 Nov 2026, after the 3 clips; eye calls by Hans, not blind). Scale 1.0: s0 camera failure (drifts left and
+low; building still visible), s1 camera failure (pans left; building still visible), s2 lost (camera mostly follows,
+tilts up slightly less than the reference; the cream building is replaced by a snow slope with a dark artifact in
+frames 64-80). Majority camera failure, so per the rule the backup NUIUe is run next. Note: camera failures occurred
+at path 3.97, inside the training range. n = 3 seeds, one static case: suggests, not proves.
+
+**Backup (registered 15 Nov 2026, before any NUIUe clip).** Case `Travel_Events_NUIUeDoy7SI_0000084_obj_0006`
+(static; object: pillar; path 5.93, net forward +0.69; hidden frames 61-80 from case.json). Caption
+`step5b_caption.txt`, drafted by Claude from video frames and checked by Hans; mentions the pillars once. Everything
+else identical to Step 5: scale 1.0, seeds 0-2, same screen and calls (`step5b.yaml`, `step5b_cases.csv`,
+`step5b_nuiue.ipynb`).
+Reading:
+- 2 or 3 of 3 "lost" with the camera following -> the study's failure clip.
+- 2 or 3 of 3 "kept" -> does not reproduce.
+- 2 or 3 of 3 "camera failure" -> stop; report that short-path static cases also fail on the camera.
+- Any other split -> mixed.
+
+No further backups.
