@@ -67,3 +67,18 @@ push the tower out of view: in the hidden frames 60-80 its reference mask spans 
 to the left) puts its right edge at 20.5 deg at most (pure-rotation approximation). Not covered: cases
 with much longer paths (up to 221 units over 21 latent poses; scale report 3 Nov), which stay at factor
 1.0 until evidence says otherwise.
+
+### 2026-11-15: outcome 2 withdrawn for vwTFM; translation, not rotation (Hans)
+
+The 3 Nov check (scripts/camera_follow_check.py) measured the camera's ROTATION only, and the edge check
+assumed a pure turn, so neither could see the translation overshoot. Later evidence:
+- hans_e1 pilot (notebooks/hans_e1): in the unscaled clip the tower drifts right and grows 2.3x; with
+  translations scaled by 0.1794 the tower is kept in 2 of 3 seeds.
+- Archive check (notebooks/hans_e1/archive_camera_paths.csv, 1,903 cases, Test videos excluded,
+  exploratory): ReCamMaster's invisible permanence falls with camera path length over the 21 latent poses
+  (Spearman -0.45; static success 90 % in the shortest quartile vs 31 % in the longest), while GEN3C's does
+  not (+0.01).
+So for Film_Animation_vwTFMeeFads_0000017_obj_0003 the reading is now outcome 1-like: the loss is mostly a
+camera-size effect, not memory. The yaw measurements above remain correct as rotation measurements.
+n = 1 case, 3 seeds: suggests, not proves. Later experiments still run at factor 1.0 unless their own
+prereg says otherwise; path length should be reported (and matched) when comparing kept and lost cases.
