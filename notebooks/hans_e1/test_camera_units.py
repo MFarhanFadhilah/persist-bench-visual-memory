@@ -1,0 +1,84 @@
+"""notebooks/hans_e1/camera_units.py: the scaled copy equals main's camera_translation_scale, through the branch's
+own camera code; the path report and the table copy (no GPU, no network, no real data)."""
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+_spec = importlib.util.spec_from_file_location("hans_e1_camera_units", Path(__file__).with_name("camera_units.py"))
+cu = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(cu)
+
+
+def _rot_y(deg):
+    a = np.radians(deg)
+    return np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+
+
+def _poses(n, rng):
+    out = np.tile(np.eye(4), (n, 1, 1))
+    for i in range(n):
+        out[i, :3, :3] = _rot_y(rng.uniform(-40, 40)) @ _rot_y(0)
+        out[i, :3, 3] = rng.normal(size=3) * 5
+    return out
+
+
+def test_scaling_matches_mains_relative_translation_scale():
+    """main: rel = inv(ref0) @ target; rel[:, :3, 3] *= s. Here: scale the centres, then the same relative pose."""
+    rng = np.random.default_rng(0)
+    target, ref = _poses(81, rng), _poses(81, rng)
+    s = 0.1794
+    mains = np.linalg.inv(ref[0]) @ target
+    mains[:, :3, 3] *= s
+    ours = np.linalg.inv(ref[0]) @ cu.scale_translations(target, ref, s)
+    np.testing.assert_allclose(ours, mains, atol=1e-10)
+    np.testing.assert_allclose(cu.scale_translations(target, ref, s)[:, :3, :3], target[:, :3, :3])   # no turn
+    np.testing.assert_allclose(cu.scale_translations(target, ref, 1.0), target)
+    with pytest.raises(ValueError):
+        cu.scale_translations(target, ref, 0.0)
+
+
+def test_the_branchs_camera_embedding_sees_exactly_the_scaled_translation():
+    """Through vmem.data.inputs (the code the runs use): rotation columns unchanged, translation column x scale."""
+    torch = pytest.importorskip("torch")
+    from vmem.data.inputs import _relative_embedding
+
+    rng = np.random.default_rng(1)
+    target, ref = _poses(21, rng), _poses(21, rng)
+    base = _relative_embedding(list(target), ref).reshape(21, 3, 4)
+    scaled = _relative_embedding(list(cu.scale_translations(target, ref, 0.25)), ref).reshape(21, 3, 4)
+    torch.testing.assert_close(scaled[:, :, :3], base[:, :, :3])
+    torch.testing.assert_close(scaled[:, :, 3], 0.25 * base[:, :, 3])
+
+
+def test_path_table_reads_a_sideways_slide():
+    poses = np.tile(np.eye(4), (81, 1, 1))
+    poses[:, 0, 3] = np.arange(81) * 0.1                 # 0.1 to the right per video frame
+    t = cu.path_table(poses, None)
+    assert len(t) == 21
+    assert t["sideways_x"].iloc[5] == pytest.approx(2.0)
+    assert t["distance_so_far"].iloc[-1] == pytest.approx(8.0)
+    assert t["yaw_deg"].abs().max() == pytest.approx(0.0)
+    with pytest.raises(ValueError, match="embedding"):
+        cu.path_table(np.zeros((21, 12)), None)
+
+
+def test_build_table_points_the_camera_column_at_scaled_copies(tmp_path):
+    rng = np.random.default_rng(2)
+    data = tmp_path / "data"
+    case = data / "static" / "uid1"
+    case.mkdir(parents=True)
+    target, ref = _poses(81, rng), _poses(81, rng)
+    np.save(case / "target_c2w.npy", target)
+    np.save(case / "input_c2w.npy", ref)
+    table = tmp_path / "cases.csv"
+    pd.DataFrame([{"uid": "uid1", "camera": "static/uid1/target_c2w.npy",
+                   "camera_reference": "static/uid1/input_c2w.npy", "prompt": "a dam"}]).to_csv(table, index=False)
+    out_table = tmp_path / "units.csv"
+    cu.build_table(table, data, 0.5, tmp_path / "units", out_table)
+    row = pd.read_csv(out_table, dtype=str, keep_default_na=False).iloc[0]
+    assert Path(row["camera"]).is_absolute() and row["camera"].endswith("units/uid1/target_c2w.npy")
+    assert row["camera_reference"] == "static/uid1/input_c2w.npy" and row["prompt"] == "a dam"   # rest unchanged
+    np.testing.assert_allclose(np.load(row["camera"]), cu.scale_translations(target, ref, 0.5))

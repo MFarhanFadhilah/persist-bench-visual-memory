@@ -38,6 +38,7 @@ EXPLAINED_DEG = 5.0      # the camera estimator's own error on these cases is up
 MOVED_DEG = 10.0         # twice that: beyond it, the object moved by itself
 PRESENT_FRACTION = 0.25  # "present" = tracked area at least this share of the requested-view area
 MIN_PIXELS = 200         # below this a tracked mask is noise: no direction is computed
+STARTED_DEG = 3.0        # "has started to move" = this far from its frame-0 direction (raw, in the picture)
 
 
 # ------------------------------------------------------------------ camera model (as camera_follow_check.py)
@@ -104,19 +105,23 @@ def parse_hidden(spec: str | None) -> set[int]:
 
 # ------------------------------------------------------------------ per-frame table and summary
 def frame_table(tracked: dict[int, np.ndarray], requested: np.ndarray, k: np.ndarray,
-                yaw: pd.Series | None = None) -> pd.DataFrame:
-    """One row per tracked video frame. ``requested``: (T, H, W) requested-view masks at model resolution."""
+                yaw: pd.Series | None = None, source: np.ndarray | None = None) -> pd.DataFrame:
+    """One row per tracked video frame. ``requested``: (T, H, W) requested-view masks at model resolution;
+    ``source``: the input video's object masks, same size (the input video is cropped the same way, so the same
+    intrinsics give the input tower's direction: does the output tower move before the input tower does?)."""
     rows = []
     for v in sorted(tracked):
         m = tracked[v]
         r = requested[min(v, len(requested) - 1)]
         inter, union = int((m & r).sum()), int((m | r).sum())
         cx, rx = centroid_x(m), centroid_x(r)
+        sx = centroid_x(source[min(v, len(source) - 1)]) if source is not None else math.nan
         rows.append({
             "video_frame": v, "latent_frame": v // 4, "area": int(m.sum()), "requested_area": int(r.sum()),
             "iou": inter / union if union else math.nan,
             "direction_deg": direction_deg(cx, k) if not math.isnan(cx) else math.nan,
             "requested_direction_deg": direction_deg(rx, k) if not math.isnan(rx) else math.nan,
+            "input_direction_deg": direction_deg(sx, k) if not math.isnan(sx) else math.nan,
             "camera_yaw_deg": float(yaw.get(v, math.nan)) if yaw is not None else math.nan,
         })
     t = pd.DataFrame(rows)
@@ -142,6 +147,8 @@ def summarize_frames(t: pd.DataFrame, hidden: set[int]) -> dict:
         else math.nan,
         "max_unexplained_deg": float(moved.max()) if moved.notna().any() else math.nan,
     }
+    out["first_latent_output_moved"] = first_moved(t, "direction_deg")
+    out["first_latent_input_moved"] = first_moved(t, "input_direction_deg")
     m = out["max_unexplained_deg"]
     if math.isnan(m):
         out["reading"] = "no camera check given (or object never tracked): position only"
@@ -152,6 +159,14 @@ def summarize_frames(t: pd.DataFrame, hidden: set[int]) -> dict:
     else:
         out["reading"] = "unclear: within twice the camera estimator's error"
     return out
+
+
+def first_moved(t: pd.DataFrame, column: str) -> int | None:
+    """First latent frame whose direction is STARTED_DEG or more from frame 0's (None if never, or no data)."""
+    if column not in t or t[column].isna().all() or math.isnan(t[column].iloc[0]):
+        return None
+    off = t[(t[column] - t[column].iloc[0]).abs() >= STARTED_DEG]
+    return int(off["latent_frame"].min()) if len(off) else None
 
 
 # ------------------------------------------------------------------ SAM2 (GPU part)
@@ -186,7 +201,8 @@ def check_video(case_dir: Path, video: Path, checkpoint: str, out: Path, hidden:
     reader.close()
     assert every[0].shape[:2] == (grid.height, grid.width), f"{video}: {every[0].shape}, expected 480x832"
     picked = list(range(0, len(every), grid.temporal_stride))            # one video frame per latent frame
-    prompt = load_mask(str(case_dir / "source_mask.npz"), grid)[0]       # input object, frame 0
+    source = load_mask(str(case_dir / "source_mask.npz"), grid)          # input object, every frame
+    prompt = source[0]                                                   # SAM2 is prompted with frame 0
     requested = load_mask(str(case_dir / "reference_mask.npz"), grid)    # where the requested view has it
     ref = imageio.get_reader(str(case_dir / "reference.mp4"))
     src_h, src_w = np.asarray(ref.get_data(0)).shape[:2]
@@ -195,7 +211,7 @@ def check_video(case_dir: Path, video: Path, checkpoint: str, out: Path, hidden:
 
     masks = track([every[i] for i in picked], prompt, checkpoint, device)
     yaw = pd.read_csv(camera_csv, index_col=0)["generated_est_yaw"] if camera_csv else None
-    table = frame_table(dict(zip(picked, masks)), requested, k, yaw)
+    table = frame_table(dict(zip(picked, masks)), requested, k, yaw, source)
     summary = {"video": str(video), "case": case_dir.name, **summarize_frames(table, hidden)}
 
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -209,7 +225,8 @@ def check_video(case_dir: Path, video: Path, checkpoint: str, out: Path, hidden:
 def summarize_dir(folder: Path) -> pd.DataFrame:
     rows = [{"name": p.stem, **json.loads(p.read_text())} for p in sorted(Path(folder).glob("*.json"))]
     cols = ["name", "present_visible", "present_hidden", "iou_visible", "iou_hidden", "area_hidden",
-            "first_latent_off_position", "camera_final_yaw_deg", "max_unexplained_deg", "reading"]
+            "first_latent_off_position", "first_latent_output_moved", "first_latent_input_moved",
+            "camera_final_yaw_deg", "max_unexplained_deg", "reading"]
     return pd.DataFrame(rows, columns=cols)
 
 

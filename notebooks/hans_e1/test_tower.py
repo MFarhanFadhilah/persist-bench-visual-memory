@@ -119,3 +119,17 @@ def test_check_video_end_to_end_with_a_stub_tracker(tmp_path, monkeypatch):
     assert (tmp_path / "checks" / "lost_final_masks.npz").exists()
     row = tower.summarize_dir(tmp_path / "checks").iloc[0]
     assert row["name"] == "lost_final" and row["reading"].startswith("the object moved by itself")
+
+
+def test_input_direction_and_who_moved_first():
+    """Output tower slides from latent 1 while the input tower holds still until latent 4."""
+    k = tower.generated_intrinsic(np.array([[700.0, 0, 512], [0, 700.0, 384], [0, 0, 1]]), (1024, 768))
+    picked = [0, 4, 8, 12, 16]
+    tracked = dict(zip(picked, _boxes(5, [400, 460, 520, 580, 640])))
+    source = _boxes(17, [400] * 16 + [600])               # input: still, then moves at video frame 16
+    t = tower.frame_table(tracked, _boxes(17, [400] * 17), k, None, source)
+    assert t["input_direction_deg"].iloc[0] == pytest.approx(t["direction_deg"].iloc[0])
+    s = tower.summarize_frames(t, set())
+    assert s["first_latent_output_moved"] == 1
+    assert s["first_latent_input_moved"] == 4
+    assert tower.first_moved(t.drop(columns="input_direction_deg"), "input_direction_deg") is None

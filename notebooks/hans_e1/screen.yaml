@@ -1,5 +1,6 @@
 # hans_e1 quick screen - which training-free settings are worth a full run? Pre-registration: notebooks/hans_e1/PREREG.md.
-# Notebook: notebooks/hans_e1_colab.ipynb (its free checks come first and decide whether this screen is read at all).
+# Notebook: notebooks/hans_e1_colab.ipynb. Runs only after the camera-units run (units.yaml) shows the tower still
+# slides at ReCamMaster's camera size (PREREG.md, amendment 2026-11-15).
 #
 # Every clip stops after step 10 of 50 and saves the model's estimate of the finished clip at that step as its
 # video.mp4 (hooks.tweedie.stop_after). Generation is deterministic, so that is exactly what a full run shows at
@@ -31,7 +32,11 @@ conditions:
     override:
       hooks: {ablation: {mode: scale_source_attention, scale: 2.0, blocks: {start: 0, end: 9},
                          steps: early_third, branches: [cond, uncond]}}
-  - name: src_x2_b15_25              # ... in the middle blocks, where the object lookup was found
+  - name: src_x05_b0_8               # the opposite dose in the early blocks: shows which direction helps
+    override:
+      hooks: {ablation: {mode: scale_source_attention, scale: 0.5, blocks: {start: 0, end: 9},
+                         steps: early_third, branches: [cond, uncond]}}
+  - name: src_x2_b15_25              # ... in the middle blocks, where the object lookup was found (control)
     override:
       hooks: {ablation: {mode: scale_source_attention, scale: 2.0, blocks: {start: 15, end: 26},
                          steps: early_third, branches: [cond, uncond]}}
@@ -41,4 +46,4 @@ compute:                             # L4 timings measured on the baseline clips
   gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units (its Resources panel shows the rate)
   est_minutes_per_clip: 34.0         # a full 50-step clip; the planner scales it to 11 steps
   vae_minutes: 1.9
-  max_usd: 2.00
+  max_usd: 2.50
