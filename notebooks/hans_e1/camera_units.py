@@ -71,15 +71,22 @@ def path_table(target_c2w: np.ndarray, reference_c2w: np.ndarray | None) -> pd.D
     })
 
 
-def build_table(table: Path, data_root: Path, scale: float, out_dir: Path, out_table: Path) -> pd.DataFrame:
-    """Write scaled copies of every row's requested camera under out_dir/<uid>/ and a table pointing at them."""
+def build_table(table: Path, data_root: Path, scale: float, out_dir: Path, out_table: Path,
+                uids: list[str] | None = None) -> pd.DataFrame:
+    """Write scaled copies of the requested camera of every row (or only the rows in ``uids``) under
+    out_dir/<uid>/, and a table pointing at them; other rows keep their camera unchanged."""
     df = pd.read_csv(table, dtype=str, keep_default_na=False)
 
     def resolve(p: str) -> Path | None:
         return None if not p else (Path(p) if Path(p).is_absolute() else Path(data_root) / p)
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    unknown = sorted(set(uids or []) - set(df["uid"]))
+    if unknown:
+        raise ValueError(f"--uids not in {table}: {unknown}")
     for i, row in df.iterrows():
+        if uids is not None and row["uid"] not in uids:
+            continue
         target, ref = resolve(row["camera"]), resolve(row.get("camera_reference", ""))
         if target is None or target.suffix != ".npy":
             raise ValueError(f"{row['uid']}: camera {row['camera']!r} is not a c2w .npy file; nothing to scale")
@@ -105,6 +112,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--scale", type=float, default=0.1794)
     ap.add_argument("--out-dir", type=Path, help="where the scaled camera files go")
     ap.add_argument("--out-table", type=Path, help="the new case table")
+    ap.add_argument("--uids", nargs="+", help="scale only these cases (default: every row)")
     a = ap.parse_args(argv)
     pd.set_option("display.width", 200)
     if a.report:
@@ -121,8 +129,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.build_table is None or a.data_root is None or a.out_dir is None or a.out_table is None:
         ap.error("--build-table needs --data-root, --out-dir and --out-table (or use --report)")
-    df = build_table(a.build_table, a.data_root, a.scale, a.out_dir, a.out_table)
-    print(f"scaled the requested cameras by {a.scale} for {len(df)} cases -> {a.out_table}")
+    df = build_table(a.build_table, a.data_root, a.scale, a.out_dir, a.out_table, a.uids)
+    print(f"scaled the requested cameras by {a.scale} for {len(a.uids) if a.uids else len(df)} of {len(df)} "
+          f"cases -> {a.out_table}")
     for _, row in df.iterrows():
         print(f"  {row['uid']}: {row['camera']}")
     return 0

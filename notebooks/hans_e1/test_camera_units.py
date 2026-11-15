@@ -82,3 +82,25 @@ def test_build_table_points_the_camera_column_at_scaled_copies(tmp_path):
     assert Path(row["camera"]).is_absolute() and row["camera"].endswith("units/uid1/target_c2w.npy")
     assert row["camera_reference"] == "static/uid1/input_c2w.npy" and row["prompt"] == "a dam"   # rest unchanged
     np.testing.assert_allclose(np.load(row["camera"]), cu.scale_translations(target, ref, 0.5))
+
+
+def test_build_table_can_scale_only_some_cases(tmp_path):
+    rng = np.random.default_rng(3)
+    data = tmp_path / "data"
+    rows = []
+    for uid in ("kept", "lost"):
+        case = data / "static" / uid
+        case.mkdir(parents=True)
+        np.save(case / "target_c2w.npy", _poses(81, rng))
+        np.save(case / "input_c2w.npy", _poses(81, rng))
+        rows.append({"uid": uid, "camera": f"static/{uid}/target_c2w.npy",
+                     "camera_reference": f"static/{uid}/input_c2w.npy"})
+    table = tmp_path / "cases.csv"
+    pd.DataFrame(rows).to_csv(table, index=False)
+    out = cu.build_table(table, data, 0.1794, tmp_path / "units", tmp_path / "lost_only.csv", uids=["lost"])
+    cams = dict(zip(out["uid"], out["camera"]))
+    assert cams["kept"] == "static/kept/target_c2w.npy"               # untouched
+    assert cams["lost"].endswith("units/lost/target_c2w.npy")
+    assert not (tmp_path / "units" / "kept").exists()
+    with pytest.raises(ValueError, match="not in"):
+        cu.build_table(table, data, 0.5, tmp_path / "u2", tmp_path / "x.csv", uids=["nope"])

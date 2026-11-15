@@ -95,3 +95,49 @@ output tower is already off position by frame 20.
   blocks 15-25 (control; expected no change in position), steps 0-16, both clips, judged on tower position. An
   "anchor to input frames 0-2" mode is built only if the blocks 0-8 rows show promise. Head-blurring guidance and
   early re-noising are deferred.
+
+### 2026-11-15 (second): check C and the camera-units run done; new working setup for Step 3 (Hans)
+
+**Check C.** Lost: the output tower starts moving at latent 2 (direction -0.3 -> 3.2 -> 6.5 deg over latent 0-4),
+the input tower only at latent 8; the output then lands on the input tower's position around latent 12-14. The
+requested camera moves 3.8 units left and 5.2 forward by latent 5 (11.2 left, 10.6 forward, 23.25 units in all)
+while turning < 2 deg; a left slide shifts the picture right, the tower's direction. The output tower grows 2.3x by
+latent 11 (49.6k -> 113.6k px) while it keeps its size in the requested view (~50k): the model moves its camera much
+closer than the requested view does. Kept: requested camera moves 12 units back; the building halves in both the
+requested view and the output, so its scale matches. Each scene's unit is arbitrary (prereg/E0C.md).
+
+**Camera-units run (step-10 previews; translations x0.1794).**
+
+| clip | first latent off position | iou_visible | iou_hidden | output / input tower first moves |
+|---|---|---|---|---|
+| lost, seed 0 / 1 / 2 (x1.0) | 5 / 2 / 7 | 0.15 / 0.09 / 0.27 | 0 / 0 / 0 | 2 / 1 / 5 vs 8 |
+| lost, x0.1794 | 11 | 0.38 | 0 | 8 vs 8 |
+| kept, x1.0 | never | 0.49 | 0.29 | 8 vs 4 |
+| kept, x0.1794 | never | 0.27 | 0.14 | 13 vs 4 |
+
+Reading: the scaling removes the lost clip's early drift (holds position through latent 5, no longer moves before
+the input, grows 1.2x not 2.3x), but from latent 8, when the input tower starts moving, the output tower slides
+right along with it (3.5 -> 20.8 deg; input 4.6 -> 28 deg), leaves its position at latent 11 and is at its
+requested position in no hidden frame. The kept clip is harmed: its camera barely moves back, the building stays at
+~23-26k px against 12k requested, and its overlap halves. Seeds 0-2 disagree on timing but all lose the tower.
+
+**The decision rule above gave a misleading answer.** By its letter the lost clip "stays put" (off at 11 >= 7 + 3,
+iou_visible above every seed) and the kept clip passes do-no-harm (area_hidden 113,911 >= 90% of 62,155), which
+would say "units problem, drop the clip". It had two gaps: it did not require the tower to be at its position in the
+hidden frames, and its one-sided size test cannot catch an object that is too big. Not followed; recorded here.
+
+**Working setup for Step 3 (fixed now, before any attention method).** Lost clip at camera x0.1794 (removes the
+units-driven early drift), kept clip at x1.0 (its scale was right): one case table, `camera_units.py --build-table
+... --uids <lost>`. Choosing a scale per clip after seeing results is not principled; it is a fixed input setting,
+reported with every result. What Step 3 then targets: the tower dragged along with the input's turn from latent 8.
+
+- **Seed spread at the new setup:** lost x0.1794 at seeds 1-2 (`seeds_units.yaml`) plus the camera-units seed 0.
+- **Primary outcome (lost, step 10):** first_latent_off_position, iou_visible and iou_hidden (position at step 10
+  matches the finished clip, check B). A setting goes on only if it beats all three seeds at the new setup on
+  first_latent_off_position (by >= 3 latent frames, or never off) and on iou_hidden.
+- **Do no harm (kept x1.0, two-sided):** present_hidden = 1, and iou_visible and iou_hidden each >= 90% of
+  baseline_kept_step10's (0.49, 0.29); by eye the same layout.
+- **Screen (`screen.yaml`, unchanged settings):** baseline, x2 and x0.5 in blocks 0-8, x2 in blocks 15-25 (control),
+  steps 0-16. Now the anchoring idea can matter: from latent 8 the input moves, so its first frames differ from the
+  frames read at that moment. The anchor-to-input-frames-0-2 mode is built only if the blocks 0-8 rows point that
+  way.

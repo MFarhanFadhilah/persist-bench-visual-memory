@@ -1,16 +1,16 @@
 # hans_e1 quick screen - which training-free settings are worth a full run? Pre-registration: notebooks/hans_e1/PREREG.md.
-# Notebook: notebooks/hans_e1_colab.ipynb. Runs only after the camera-units run (units.yaml) shows the tower still
-# slides at ReCamMaster's camera size (PREREG.md, amendment 2026-11-15).
+# Notebook: notebooks/hans_e1_colab.ipynb, Step 3. Run with --set cases.table=<the lost-only scaled table>
+# (PREREG.md, second amendment of 2026-11-15): the lost clip's camera translations are scaled by 0.1794 (that
+# removes its early, units-driven drift; the tower is still dragged along with the input's turn from latent 8),
+# the kept clip keeps its own camera (its scale was already right).
 #
 # Every clip stops after step 10 of 50 and saves the model's estimate of the finished clip at that step as its
-# video.mp4 (hooks.tweedie.stop_after). Generation is deterministic, so that is exactly what a full run shows at
-# step 10, and the baseline here should equal the existing baseline clip's saved tweedie_s10.mp4. The layout was
-# found to be set by about step 10; the notebook's free check B tests that the step-10 verdict matches the final one
-# before any screen result is trusted.
+# video.mp4 (hooks.tweedie.stop_after); check B showed the step-10 tower position matches the finished clip's.
+# The baseline here should equal the camera-units run's lost clip and the existing kept clip's tweedie_s10.mp4.
 #
 # Conditions use existing modes and input-view information only (AGENTS.md rule 12). Both clips under every
-# condition: the kept clip is the do-no-harm check. The lost clip's extra seeds are seeds.yaml (same folder).
-# The head-blurring guidance (PREREG.md, next step) is added here once its hook exists.
+# condition: the kept clip is the do-no-harm check. The seed spread is seeds_units.yaml (lost, seeds 1-2) plus the
+# camera-units run's seed 0.
 inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
 experiment: hans_e1_screen
 
