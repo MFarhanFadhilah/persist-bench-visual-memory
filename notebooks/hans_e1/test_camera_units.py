@@ -104,3 +104,30 @@ def test_build_table_can_scale_only_some_cases(tmp_path):
     assert not (tmp_path / "units" / "kept").exists()
     with pytest.raises(ValueError, match="not in"):
         cu.build_table(table, data, 0.5, tmp_path / "u2", tmp_path / "x.csv", uids=["nope"])
+
+
+def test_cap_shortens_only_long_paths(tmp_path):
+    poses = np.tile(np.eye(4), (81, 1, 1))
+    poses[:, 0, 3] = np.arange(81) * 0.25                # 20 units over the 21 latent poses
+    assert cu.cap_scale(poses, None, 10.0) == pytest.approx(0.5)
+    assert cu.cap_scale(poses, None, 25.0) == 1.0
+    scaled = cu.scale_translations(poses, None, cu.cap_scale(poses, None, 10.0))
+    assert cu.path_table(scaled, None)["distance_so_far"].iloc[-1] == pytest.approx(10.0)
+
+    data = tmp_path / "data"
+    rows = []
+    for uid, step in (("long", 0.25), ("short", 0.05)):  # 20 units and 4 units
+        d = data / "static" / uid
+        d.mkdir(parents=True)
+        p = np.tile(np.eye(4), (81, 1, 1))
+        p[:, 0, 3] = np.arange(81) * step
+        np.save(d / "target_c2w.npy", p)
+        rows.append({"uid": uid, "camera": f"static/{uid}/target_c2w.npy", "camera_reference": ""})
+    table = tmp_path / "cases.csv"
+    pd.DataFrame(rows).to_csv(table, index=False)
+    out = cu.build_table(table, data, 0.1794, tmp_path / "cap", tmp_path / "cap.csv", cap=10.0)
+    by = out.set_index("uid")
+    assert float(by.loc["long", "scale"]) == pytest.approx(0.5)
+    assert by.loc["long", "camera"].endswith("cap/long/target_c2w.npy")
+    assert float(by.loc["short", "scale"]) == 1.0 and by.loc["short", "camera"] == "static/short/target_c2w.npy"
+    assert cu.path_table(np.load(by.loc["long", "camera"]), None)["distance_so_far"].iloc[-1] == pytest.approx(10.0)

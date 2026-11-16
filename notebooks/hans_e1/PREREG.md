@@ -408,3 +408,11 @@ iou_hidden ≥ 0.15.
 - Six clips can only screen. This is not an estimate of an effect size.
 
 **Budget.** About 48 × 9.5 min ≈ 7.5 h on an L4, ≈ 15–17 Colab units. Stop if units fall below 25.
+
+### E2 amendment (16 Nov 2026, before any E2 clip) (Hans)
+The cap is applied as 10 in the case's own pose units (the path measured by camera_units.path_table).
+Calling it "10 m" assumes those units are metres. That holds if the archive poses are ViPE metric, as the
+Depth check section states, but prereg/E0C.md says PersistBench translations are not metres. The setting
+and the decision rule are unchanged either way: E2 tests "shorten requested paths longer than 10 units to
+10". If the units are not metres, a positive result supports a length threshold but not the link to
+ReCamMaster's 10 m training range.
