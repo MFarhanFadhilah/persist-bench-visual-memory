@@ -226,10 +226,9 @@ overrules the automatic screen.
 - Any other split -> report as mixed; no backup.
 
 Result (15 Nov 2026, after the 3 clips; eye calls by Hans, not blind). Scale 1.0: s0 camera failure (drifts left and
-low; building still visible), s1 camera failure (pans left; building still visible), s2 lost (camera mostly follows,
-tilts up slightly less than the reference; the cream building is replaced by a snow slope with a dark artifact in
-frames 64-80). Majority camera failure, so per the rule the backup NUIUe is run next. Note: camera failures occurred
-at path 3.97, inside the training range. n = 3 seeds, one static case: suggests, not proves.
+low; building still visible), s1 camera failure (pans left; building still visible), s2 lost, borderline (camera
+mostly follows, tilts up slightly less than the reference; the cream building is replaced by a snow slope with a dark
+artifact in frames 64-80). Majority camera failure, so the backup was run.
 
 **Backup (registered 15 Nov 2026, before any NUIUe clip).** Case `Travel_Events_NUIUeDoy7SI_0000084_obj_0006`
 (static; object: pillar; path 5.93, net forward +0.69; hidden frames 61-80 from case.json). Caption
@@ -243,3 +242,9 @@ Reading:
 - Any other split -> mixed.
 
 No further backups.
+
+Result (15 Nov 2026, after the 3 NUIUe clips; eye calls by Hans, not blind). Scale 1.0: s0 camera failure (pans too
+far right and forward; pillar off the left edge by frame 31), s1 kept, s2 kept. Majority kept: the archive failure
+does not reproduce. No further backups; study closed. Note: 3 of 6 clips were camera failures at paths 3.97 and 5.93,
+inside the training range; VmhpQ s2 is the only clip lost with the camera roughly following. n = 3 seeds per case,
+two static cases: suggests, not proves.
