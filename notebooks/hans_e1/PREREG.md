@@ -285,3 +285,126 @@ with `rcm_vis`; GEN3C's `gen3c_inv` as the control (expected near 0 for every pr
 **Limits.** Monocular depth on one frame per case; the archive's poses are ViPE metric but the depth is Depth Pro's,
 so their scales can disagree case by case. Correlations, not causes. The baseline correlation (-0.449) was seen
 before this registration; the depth-based predictors were not.
+
+### Depth check — result (16 Nov 2026) (Hans)
+
+Registered verdict: **NOT BETTER**. Dividing the camera path by the scene's 20th-percentile depth (Depth Pro, in the
+band ReCamMaster sees) does not predict ReCamMaster's losses better than the path alone. Spearman with rcm_inv:
+path −0.449; path ÷ depth_p20 −0.484; gain +0.035, 95% CI [−0.003, +0.070]. The rule needed a gain ≥ 0.05 with a
+CI that excludes 0, and neither condition holds. The gain doesn't hold up within subsets either (static −0.053,
+dynamic −0.097). For GEN3C the ratio does worse (−0.084). Conclusion: E2 uses the absolute camera path, not a
+depth-normalised one.
+
+Full output of `depth_check.py compare`:
+```
+hans_e1 depth check: 1903 of 1903 archive cases have a depth row (1903 rows in depth_stats.csv); Depth Pro focal estimate / given fx: median 1.14
+
+Spearman correlation (negative = larger value, lower score):
+  predictor                    subset       n  rcm_inv  rcm_vis gen3c_inv
+  path                         all       1903   -0.449   -0.280    +0.006
+  path                         static     945   -0.472   -0.263    -0.034
+  path                         dynamic    958   -0.526   -0.309    +0.054
+  path / depth_p20 (primary)   all       1903   -0.484   -0.311    -0.084
+  path / depth_p20 (primary)   static     945   -0.419   -0.222    -0.141
+  path / depth_p20 (primary)   dynamic    958   -0.429   -0.372    -0.056
+  path / depth_median          all       1903   -0.493   -0.309    -0.092
+  path / depth_median          static     945   -0.395   -0.209    -0.157
+  path / depth_median          dynamic    958   -0.449   -0.386    -0.066
+  path / object depth          all          0     +nan     +nan      +nan
+  path / object depth          static       0     +nan     +nan      +nan
+  path / object depth          dynamic      0     +nan     +nan      +nan
+
+Gain = |rho(path/depth, rcm_inv)| - |rho(path, rcm_inv)| on the same cases, paired bootstrap (2000 resamples, seed 0), 95% interval:
+  path / depth_p20 (primary)   all      n= 1903  gain +0.035  [-0.003, +0.070]
+  path / depth_p20 (primary)   static   n=  945  gain -0.053  [-0.108, -0.000]
+  path / depth_p20 (primary)   dynamic  n=  958  gain -0.097  [-0.141, -0.051]
+  path / depth_median          all      n= 1903  gain +0.044  [+0.005, +0.082]
+  path / depth_median          static   n=  945  gain -0.077  [-0.135, -0.020]
+  path / depth_median          dynamic  n=  958  gain -0.078  [-0.119, -0.032]
+  path / object depth          all      n=    0  gain +nan  [+nan, +nan]
+  path / object depth          static   n=    0  gain +nan  [+nan, +nan]
+  path / object depth          dynamic  n=    0  gain +nan  [+nan, +nan]
+
+Pre-registered verdict (primary measure, all cases): NOT BETTER: path / depth does not beat path alone by the registered margin (gain +0.035, needs >= 0.05 with the interval above 0).
+```
+
+### Exploratory, NOT pre-registered: path and depth as separate predictors (16 Nov 2026) (Hans)
+
+This analysis came after the verdict above and doesn't change it. Logistic regression of success (rcm_inv ≥ 0.5,
+the same success as archive_check_summary.txt) on log path, log depth_p20 and forward motion (the camera ends further
+forward than it started). The pooled model also includes subset. Path and depth coefficients are log-odds per
+doubling; forward is log-odds for forward vs. not.
+- ReCamMaster (pooled): path −1.35, depth +0.26, forward −1.15.
+- GEN3C (pooled): path −0.13, depth +0.38, forward −0.46.
+
+Reading: ReCamMaster's losses follow the absolute size of the camera move. A depth-relative reading would need a
+depth coefficient of about +1.35, and it is +0.26. Depth helps both models by a similar amount, so it looks like
+general scene difficulty rather than something specific to ReCamMaster. Forward motion hurts ReCamMaster much more
+than GEN3C. This is a hypothesis for later work, not a result.
+
+Output of the regression cell:
+```
+median depth_p20 (m): static 3.96, dynamic 1.98
+Spearman of depth_p20 with rcm_inv: all +0.158, static -0.019, dynamic +0.034
+
+Logistic regression of success on log path, log depth, forward (+ subset when pooled). Coefficients per
+doubling: x ln2. 'absolute' predicts depth ~ 0; 'relative' predicts depth ~ -path (the ratio).
+
+outcome    subset       n            path x2           depth x2 forward p(depth=0)  p(sum=0)  reading
+rcm_kept   all       1903  -1.35 [-1.50,-1.21]  +0.26 [+0.15,+0.36]   -1.15   2.62e-06  9.11e-42  neither cleanly
+rcm_kept   static     945  -1.59 [-1.83,-1.36]  +0.20 [+0.04,+0.36]   -1.19     0.0165  5.42e-27  neither cleanly
+rcm_kept   dynamic    958  -1.18 [-1.36,-1.00]  +0.33 [+0.18,+0.49]   -1.18   1.57e-05  3.72e-15  neither cleanly
+gen3c_kept all       1903  -0.13 [-0.24,-0.02]  +0.38 [+0.26,+0.50]   -0.46   1.89e-10   0.00108  neither cleanly
+gen3c_kept static     945  -0.23 [-0.39,-0.08]  +0.35 [+0.20,+0.51]   -0.59   9.32e-06     0.223  relative (fits the ratio)
+gen3c_kept dynamic    958  +0.00 [-0.16,+0.17]  +0.43 [+0.24,+0.61]   -0.31   5.54e-06   0.00046  neither cleanly
+```
+
+## E2 — camera-scale fix on six clips (registered 16 Nov 2026, before any E2 clip) (Hans)
+
+**Hypothesis.** ReCamMaster loses objects when the requested camera path is longer than anything it saw in
+training (at most 10 m, ICCV supplement). Shortening the path should keep the object at its requested position.
+
+**Clips (6).** Path length in dataset units in brackets. Kept clip, used as the do-no-harm check:
+People_Blogs_4AEMa_Zt4_4_0000007_obj_0000 (12.49). Failure clips:
+- Film_Animation_vwTFMeeFads_0000017_obj_0003 (23.25)
+- Travel_Events_yd5rmt7dn0s_0000035_obj_0001 (47.16)
+- Travel_Events_6qYUTQMay3Q_0000132_obj_0002 (10.42)
+- People_Blogs_VmhpQ_F6k4Y_0000053_obj_0001 (3.97, step5_cases.csv)
+- Travel_Events_NUIUeDoy7SI_0000084_obj_0006 (5.93, step5b_cases.csv)
+
+**Settings.**
+- x1.0: the requested camera as given.
+- x0.1794: every translation multiplied by 0.1794.
+- cap10m: each translation multiplied by min(1, 10 / path), computed per case. That gives factors of about 0.80,
+  0.43, 0.21 and 0.96 for 4AEMa, vwTFM, yd5rm and 6qYUT.
+
+VmhpQ and NUIUe have paths under 10 m, so the cap leaves them unchanged. Their cap10m result is their x1.0 clip,
+not a second generation. Rotations are never changed. Poses are relative to the first input pose. Only
+input-view information is used (AGENTS.md rule 12).
+
+**Run.** Seeds 0, 1 and 2. Every clip stops after step 10 of 50 (hooks.tweedie.stop_after: 10). 832×480, 81
+frames, CFG 5. 48 clips in total. Configs: e2_x1.yaml, e2_fixed.yaml, e2_cap.yaml. Notebook: e2_colab.ipynb.
+
+**Primary outcome.** tower.py on each clip. SAM2 is prompted with the input's source_mask at frame 0. The
+reference_mask is used for evaluation only. A clip-seed counts as *in place* when present_hidden ≥ 0.5 and
+iou_hidden ≥ 0.15.
+
+**Decision rule** (applied by e2_read.py):
+- A setting **helps** if, across the 5 failure clips × 3 seeds = 15, it has at least 4 more clip-seeds in place
+  than x1.0.
+- It **does no harm** if the kept clip is in place in at least 2 of its 3 seeds, and the kept clip's mean
+  iou_hidden is at least 90% of x1.0's.
+- A setting passes if it both helps and does no harm. Among the settings that pass, the one with the most
+  failure clip-seeds in place goes on to full 50-step runs. On a tie, cap10m goes on, because it leaves in-range
+  cameras untouched.
+- If neither setting passes, no camera-scale fix goes to full runs.
+- If any check is missing, the verdict is incomplete and must not be used.
+
+**Limits.**
+- Judging at step 10 was validated on 2 clips only (check B). A winner must be confirmed with full runs before any
+  claim.
+- The reference mask comes from the requested camera, so "in place" means "matches the requested view". That is
+  what PersistBench scores.
+- Six clips can only screen. This is not an estimate of an effect size.
+
+**Budget.** About 48 × 9.5 min ≈ 7.5 h on an L4, ≈ 15–17 Colab units. Stop if units fall below 25.
