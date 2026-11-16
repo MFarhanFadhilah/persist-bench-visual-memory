@@ -416,3 +416,29 @@ Depth check section states, but prereg/E0C.md says PersistBench translations are
 and the decision rule are unchanged either way: E2 tests "shorten requested paths longer than 10 units to
 10". If the units are not metres, a positive result supports a length threshold but not the link to
 ReCamMaster's 10 m training range.
+
+## E2 — result (16 Nov 2026) (Hans)
+
+All 48 clips were made and checked: x1.0 18, x0.1794 18, cap10m 12. For VmhpQ and NUIUe, cap10m reuses their x1.0
+clips, as registered. Verdict from e2_read.py, applying the registered rule: **neither setting passes, so no
+camera-scale fix goes to full runs.**
+- x0.1794: failure clip-seeds in place 6/15, against 1/15 for x1.0 (gain +5, needed +4), so it **helps**. But the
+  kept clip is in place in only 2/3 seeds, with mean iou_hidden 0.26 against x1.0's 0.35 (needed ≥ 0.315), so it
+  **harms** the kept clip.
+- cap10m: 2/15 (gain +1), so it **does not help**. The kept clip is in place 3/3, with iou_hidden 0.35 (no harm).
+
+In place per clip (of 3), as x1.0 / x0.1794 / cap10m: 4AEMa (kept) 3/2/3, vwTFM 0/2/0, yd5rm 0/1/1, 6qYUT 0/1/0,
+VmhpQ 1/2/1, NUIUe 0/0/0.
+
+### Exploratory, NOT pre-registered: observations from the E2 checks
+- vwTFM at x0.1794: in place in seeds 1 and 2 (iou_hidden 0.35, 0.26), with iou_visible 0.74 and 0.84, against
+  0.09–0.27 at x1.0. Shrinking fixes this clip, but the cap's ×0.43 does not. The kept clip, with a path of 12.5,
+  is harmed by the same shrink: iou_visible about 0.47 at x1.0 against about 0.30 at x0.1794. Any cap that leaves
+  the kept clip alone cannot shrink vwTFM enough, so path length alone does not set the right camera size.
+- Three of the five failure clips are off position while still visible at x1.0: iou_visible is yd5rm 0.00
+  (off from latent 1), VmhpQ 0.03–0.07, NUIUe 0.04–0.08. For these, the failure is not one of memory for an object
+  that has left the view. yd5rm's 0.00 may also be a tracking failure; its tower masks are unchecked.
+- Determinism: the kept clip's x1.0 seed 0 against the old baseline tweedie_s10.mp4 gives PSNR 26.76 dB (worst
+  frames 69–77), which is not identical. Prompt, seed and camera are the same, so the likely cause is the Colab
+  environment (Python 3.13, newer packages); this is unverified. Comparisons within E2 share one environment and
+  are valid. Exact comparisons with clips from earlier sessions are not.
