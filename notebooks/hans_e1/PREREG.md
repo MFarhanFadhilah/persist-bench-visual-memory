@@ -492,3 +492,23 @@ correlation of start_overlap with path and with start_turn_deg.
 **Limits.** Observational, so start_overlap may stand in for other scene properties; the GEN3C contrast is the
 control. "Success" is PersistBench's object permanence score, and how much it depends on the object's position
 is unverified (TODO: read the scorer).
+
+### Start check — result (16 Nov 2026) (Hans)
+Registered verdict: **GENERAL**. ReCamMaster's start_overlap coefficient is +0.43 [+0.02, +0.85], so its CI is
+above 0. But the ReCamMaster − GEN3C difference is −2.94, bootstrap CI [−3.76, −2.22] (2,000 resamples, 0
+skipped), entirely below 0. GEN3C's coefficient is +3.38 [+2.71, +4.04]. 1,903 cases, none dropped. start_shift
+is 0 for every case. start_turn median 6.8 deg (5–95%: 1.3–25.8). 50.9% of cases have start_overlap < 0.3
+(static 43.3%, dynamic 58.4%). start_overlap vs path: Spearman +0.035. Full output: start_check_result.txt.
+
+**Amendment: consequence of GENERAL** (the registration named none; decided after seeing the result, so it is
+recorded as such). A poor start is not a ReCamMaster-specific explanation of its failures. It is a strong predictor
+of GEN3C's (static success 0.65 at overlap < 0.1 against 0.95 at ≥ 0.5). ReCamMaster results are not split by start
+overlap. The start-convention experiment is dropped.
+
+**Exploratory reading.** ReCamMaster copies the input's first frame (E2 diagnostic), so the requested start barely
+affects its PersistBench score. GEN3C renders the requested view from a 3D reconstruction of the input, so it is
+hurt where the requested first view sees less of what the input's first frame covers. The E2 "never placed"
+pattern came from tower.py's overlap with the reference mask, which penalises a frame-0 offset directly.
+PersistBench's object permanence (VLM-judged) evidently does so much less. E2's outcome measure therefore does not
+match the benchmark's. E2's verdict stands as registered, but any future screen should be checked against
+PersistBench's own scorer.
