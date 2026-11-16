@@ -512,3 +512,22 @@ pattern came from tower.py's overlap with the reference mask, which penalises a 
 PersistBench's object permanence (VLM-judged) evidently does so much less. E2's outcome measure therefore does not
 match the benchmark's. E2's verdict stands as registered, but any future screen should be checked against
 PersistBench's own scorer.
+
+### Start vs motion continuity — exploratory, NOT pre-registered (16 Nov 2026) (Hans)
+start_motion.py, on Guangzhao's official tier-B scores (per_case_scores.csv, not committed), 1,903 cases. The
+start_overlap coefficient is from OLS of each score on log path, forward, subset and start_overlap (overlap 0 → 1):
+ReCamMaster mc_vis +0.379 [+0.352, +0.407], mc_inv +0.152 [+0.112, +0.192] (25.7% null), op_inv +0.058
+[+0.000, +0.116]. GEN3C mc_vis +0.288 [+0.262, +0.314], mc_inv +0.221 [+0.188, +0.253] (4.3% null), op_inv +0.286
+[+0.240, +0.333]. ReCamMaster's visible motion continuity runs from 0.43 / 0.47 (dynamic / static, overlap < 0.1)
+to 0.67 / 0.77 (overlap ≥ 0.5).
+
+Reading. The benchmark's position metric (motion continuity: SAM2 centre distance) penalises a poor start for
+ReCamMaster, even though its permanence (VLM judge) barely does. tower.py's "in place" tracks motion continuity, so
+E2's "never placed" clips do lose benchmark points. Part of the effect is general (GEN3C +0.29), and whether
+ReCamMaster's excess is significant is untested. This qualifies the start check's amendment: ReCamMaster results are
+still not split by start overlap for permanence, but its motion continuity should be reported with start overlap as
+a covariate.
+
+Consequence for screens: from now on, a screen of a memory or camera-size fix uses cases with start_overlap ≥ 0.5
+(from start_offsets.csv), so that ReCamMaster's frame-0 copy does not decide the outcome. Of the E2 clips only vwTFM
+(0.84) qualifies.
