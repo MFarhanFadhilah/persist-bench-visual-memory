@@ -29,7 +29,11 @@ counts how many of the 1536 channels effectively hold $u$; a random direction gi
 
 **Controls.** (1) Random directions of the same norm, projected the same way. (2) The near-ring direction,
 built like $u$ from the near ring instead of the object: it tells whether an effect is specific to the
-object or common to any object-versus-background contrast.
+object or common to any object-versus-background contrast. (3) *Planned, not yet run:* a random region
+of the invisible frames, of the object's size and away from it, scored with the same $u$ and the same
+formula. If its $\pi$ is near 0, $u$ is specific to the object and to where it should be; if it is also
+high, regions in general stand out from the background mean along $u$, and $u$ may be a generic
+foreground or salience direction. E3M kept only region means, so this control needs a new logged run.
 
 **Planned intervention.** At blocks 12–23, remove $u$ from every invisible-frame token,
 $$x \leftarrow x - \frac{x^{\top} u}{\lVert u\rVert^{2}}\, u,$$
@@ -84,5 +88,7 @@ that the model needs $u$.
 tables, the summary and the three figures (`index.html` in this folder explains each step).
 
 **Next steps.** (1) Run the same measurement on a true memory-failure case from the Dev set (camera
-followed, object lost). (2) Run the projection intervention above on the remembered case, with its two
+followed, object lost). (2) Log per-token residuals of the invisible frames at a few blocks (e.g. 17) to
+run the random-region control (3) and map $\pi$ over the whole frame, which shows directly whether $u$
+lights up where the object should be. (3) Run the projection intervention above on the remembered case, with its two
 controls, before any attempt to strengthen $u$ in failures.
