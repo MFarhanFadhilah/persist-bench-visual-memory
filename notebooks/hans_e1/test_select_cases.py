@@ -37,7 +37,7 @@ def test_select_is_deterministic_and_one_case_per_video(tmp_path):
     a, b = sl.select(t, 2, 1), sl.select(t, 2, 1)
     pd.testing.assert_frame_equal(a, b)
     chosen = a[a["pick"] == "chosen"]
-    assert chosen["uid"].map(sl.video_id).is_unique
+    assert a["uid"].map(sl.video_id).is_unique                   # chosen and alternates alike
     per_cell = chosen.groupby(["role", "cell"]).size()
     assert (per_cell.loc["failure"] <= 2).all() and (per_cell.loc["kept"] <= 1).all()
     assert len(per_cell.loc["failure"]) == 6                     # 3 path bins x 2 directions
@@ -48,5 +48,5 @@ def test_exclude_and_cost(tmp_path):
     first = sl.select(sl.pool(p, s, ["static"], set()), 2, 1)
     gone = set(first[first["pick"] == "chosen"]["uid"])
     again = sl.select(sl.pool(p, s, ["static"], gone), 2, 1)
-    assert not (set(again["uid"]) & gone)
+    assert not (set(again["uid"].map(sl.video_id)) & {sl.video_id(u) for u in gone})   # whole videos excluded
     assert sl.cost(18, 3, 2) == "18 cases x 3 settings x 2 seeds = 108 clips ~ 17.1 h ~ 33 units"

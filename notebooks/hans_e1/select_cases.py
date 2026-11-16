@@ -39,8 +39,12 @@ def video_id(uid: str) -> str:
 
 
 def pool(paths_csv: Path, starts_csv: Path, subsets: list[str], exclude: set[str]) -> pd.DataFrame:
+    """Candidate cases. An excluded case removes its whole source video, so the set is new scenes, not just new
+    objects in old scenes."""
     t = pd.read_csv(paths_csv).merge(pd.read_csv(starts_csv), on=["subset", "uid"])
-    t = t[t["subset"].isin(subsets) & (t["start_overlap"] >= MIN_OVERLAP) & ~t["uid"].isin(exclude)].copy()
+    gone = {video_id(u) for u in exclude}
+    t = t[t["subset"].isin(subsets) & (t["start_overlap"] >= MIN_OVERLAP) & ~t["uid"].map(video_id).isin(gone)]
+    t = t.copy()
     t["path_bin"] = pd.cut(t["path"], PATH_BINS, labels=PATH_NAMES)
     t["direction"] = np.where(t["net_forward"] > 0, "forward", "backward")
     t["role"] = np.select([(t["rcm_inv"] < SUCCESS) & (t["gen3c_inv"] >= SUCCESS), t["rcm_inv"] >= SUCCESS],
@@ -63,8 +67,7 @@ def select(t: pd.DataFrame, failures_per_cell: int, kept_per_cell: int, alternat
                 pick = "chosen" if k < n else "alternate" if k < n + alternates else None
                 if pick is None:
                     break
-                if pick == "chosen":
-                    used.add(r.video)
+                used.add(r.video)                                # alternates too: no video twice in the list
                 rows.append({**r._asdict(), "pick": pick, "cell": f"{pb} {d}"})
                 k += 1
     cols = ["pick", "role", "cell", "subset", "uid", "path", "net_forward", "start_overlap", "start_turn_deg",

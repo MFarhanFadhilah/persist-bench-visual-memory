@@ -131,3 +131,17 @@ def test_cap_shortens_only_long_paths(tmp_path):
     assert by.loc["long", "camera"].endswith("cap/long/target_c2w.npy")
     assert float(by.loc["short", "scale"]) == 1.0 and by.loc["short", "camera"] == "static/short/target_c2w.npy"
     assert cu.path_table(np.load(by.loc["long", "camera"]), None)["distance_so_far"].iloc[-1] == pytest.approx(10.0)
+
+
+def test_forward_only_scales_just_the_forward_part():
+    ref = np.tile(np.eye(4), (81, 1, 1))
+    ref[:, :3, :3] = [[0, 0, 1], [0, 1, 0], [-1, 0, 0]]      # input camera looks along world +x
+    ref[:, :3, 3] = [2.0, 0.0, 1.0]
+    tgt = ref.copy()
+    tgt[:, :3, 3] += np.linspace(0, 1, 81)[:, None] * np.array([4.0, 1.0, 3.0])   # forward 4 (world x), etc.
+    out = cu.scale_forward(tgt, ref, 0.25)
+    rel_in, rel_out = cu.relative_to(tgt, ref), cu.relative_to(out, ref)
+    assert np.allclose(rel_out[:, 2, 3], 0.25 * rel_in[:, 2, 3])     # forward (z) scaled
+    assert np.allclose(rel_out[:, :2, 3], rel_in[:, :2, 3])          # sideways and vertical kept
+    assert np.allclose(out[:, :3, :3], tgt[:, :3, :3])               # rotations kept
+    assert np.isclose(rel_in[-1, 2, 3], 4.0)

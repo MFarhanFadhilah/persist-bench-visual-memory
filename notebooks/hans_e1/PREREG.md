@@ -531,3 +531,39 @@ a covariate.
 Consequence for screens: from now on, a screen of a memory or camera-size fix uses cases with start_overlap ≥ 0.5
 (from start_offsets.csv), so that ReCamMaster's frame-0 copy does not decide the outcome. Of the E2 clips only vwTFM
 (0.84) qualifies.
+
+## E2C — camera size on clean cases (registered 16 Nov 2026, before any E2C clip) (Hans)
+**Why.** E2 mixed three problems in its five failures. Three of them were decided by ReCamMaster's frame-0 copy of
+the input (start overlap < 0.3; see "Start vs motion continuity"). E2C asks E2's question on cases where the
+requested start sits on the input view, so the result reflects camera size, not the start.
+**Cases (18).** From select_cases.py (seed 5787): e2c_selection.csv, with any swaps marked. Rules: static;
+start_overlap ≥ 0.5; one case per source video; no video shared with E2's six. 12 failures (rcm_inv < 0.5,
+gen3c_inv ≥ 0.5), 2 per cell of path (≤10, 10–25, >25) × direction (forward, backward). 6 kept cases
+(rcm_inv ≥ 0.5), 1 per cell. Table: e2c_cases.csv. Prompts: e2c_captions.csv, drafted by Claude Code from the
+input video only and reviewed by Hans.
+**Settings.**
+- x1.0: the requested camera as given.
+- x0.1794: every translation ×0.1794.
+- fwd0.1794: only the forward part (z in the input camera's first-pose axes) ×0.1794; sideways, vertical and
+  rotations unchanged.
+**Run.** Seeds 0 and 1. Every clip stops after step 10 (hooks.tweedie.stop_after: 10). 832×480, 81 frames, CFG 5.
+108 clips. Configs: e2c_x1.yaml, e2c_fixed.yaml, e2c_fwd.yaml. Notebook: e2c_colab.ipynb.
+**Primary outcome.** As E2: tower.py, SAM2 prompted by source_mask, reference_mask used for evaluation only.
+A clip-seed is in place when present_hidden ≥ 0.5 and iou_hidden ≥ 0.15.
+**Decision rule** (e2c_read.py):
+- A setting HELPS if, over the 24 failure clip-seeds, it has at least ceil(25% × 24) = 6 more in place than x1.0.
+- It does NO HARM if, over the 12 kept clip-seeds, it has at most 1 fewer in place than x1.0 AND their mean
+  iou_hidden is ≥ 90% of x1.0's.
+- Among the settings that pass both, the one with the most failure clip-seeds in place goes to full 50-step runs.
+  On a tie, fwd0.1794 goes, because it changes less of the requested camera.
+- If neither passes, no camera-size fix goes to full runs.
+- If any check is missing, the verdict is not final.
+- Reported without a rule: in-place counts per selection cell.
+**Limits.**
+- Step-10 judging was validated on 2 clips.
+- The tower measure tracks PersistBench's motion continuity (exploratory evidence), not its permanence.
+- Static cases only.
+- The failure/kept roles come from Guangzhao's runs (other prompts). The rule compares against our own x1.0, so a
+  "failure" that is in place at x1.0 simply cannot gain.
+- With 18 cases and 2 seeds, this is a screen, not an estimate of an effect size.
+**Budget.** About 108 × 9.5 min ≈ 17 h on an L4, ≈ 33 Colab units. Stop if units fall below 15.

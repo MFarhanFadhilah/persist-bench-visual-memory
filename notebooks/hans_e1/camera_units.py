@@ -48,6 +48,20 @@ def scale_translations(target_c2w: np.ndarray, reference_c2w: np.ndarray | None,
     return target
 
 
+def scale_forward(target_c2w: np.ndarray, reference_c2w: np.ndarray | None, scale: float) -> np.ndarray:
+    """Camera-to-world poses whose FORWARD movement only is scaled: in the reference's first-pose axes (OpenCV, z =
+    the input camera's initial viewing direction) the z part of each camera centre's offset is multiplied by
+    ``scale``; sideways (x), vertical (y) and every rotation are unchanged. The model's input inv(ref0) @ pose then
+    has exactly its z translation scaled."""
+    if not scale > 0:
+        raise ValueError(f"scale must be > 0, got {scale}")
+    target = np.asarray(target_c2w, dtype=np.float64)
+    origin = target[0] if reference_c2w is None else np.asarray(reference_c2w, dtype=np.float64)[0]
+    rel = np.linalg.inv(origin) @ target
+    rel[:, 2, 3] *= scale
+    return origin @ rel
+
+
 def relative_to(target_c2w: np.ndarray, reference_c2w: np.ndarray | None) -> np.ndarray:
     target = np.asarray(target_c2w, dtype=np.float64)
     origin = target[0] if reference_c2w is None else np.asarray(reference_c2w, dtype=np.float64)[0]
@@ -79,7 +93,7 @@ def cap_scale(target_c2w: np.ndarray, reference_c2w: np.ndarray | None, cap: flo
 
 
 def build_table(table: Path, data_root: Path, scale: float, out_dir: Path, out_table: Path,
-                uids: list[str] | None = None, cap: float | None = None) -> pd.DataFrame:
+                uids: list[str] | None = None, cap: float | None = None, forward_only: bool = False) -> pd.DataFrame:
     """Write scaled copies of the requested camera of every row (or only the rows in ``uids``) under
     out_dir/<uid>/, and a table pointing at them; other rows keep their camera unchanged. With ``cap``, each row's
     factor is cap_scale() instead of ``scale``; rows whose factor is 1 keep their own camera file."""
@@ -106,12 +120,12 @@ def build_table(table: Path, data_root: Path, scale: float, out_dir: Path, out_t
             df.loc[i, "scale"] = f"{factor:.6g}"
             if factor == 1.0:
                 continue
-        scaled = scale_translations(tgt_c2w, ref_c2w, factor)
+        scaled = (scale_forward if forward_only else scale_translations)(tgt_c2w, ref_c2w, factor)
         dest = out_dir / row["uid"] / "target_c2w.npy"
         dest.parent.mkdir(parents=True, exist_ok=True)
         np.save(dest, scaled)
         (dest.parent / "scale.json").write_text(json.dumps(
-            {"scale": factor, "cap": cap, "from": str(target),
+            {"scale": factor, "cap": cap, "forward_only": forward_only, "from": str(target),
              "about_first_pose_of": str(ref) if ref else "target itself"}, indent=1))
         df.loc[i, "camera"] = str(dest.resolve())
     out_table.parent.mkdir(parents=True, exist_ok=True)
@@ -130,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-table", type=Path, help="the new case table")
     ap.add_argument("--uids", nargs="+", help="scale only these cases (default: every row)")
     ap.add_argument("--cap", type=float, help="instead of --scale: shorten each path longer than this to it")
+    ap.add_argument("--forward-only", action="store_true", help="apply --scale to the forward (z) movement only")
     a = ap.parse_args(argv)
     pd.set_option("display.width", 200)
     if a.report:
@@ -146,14 +161,17 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.build_table is None or a.data_root is None or a.out_dir is None or a.out_table is None:
         ap.error("--build-table needs --data-root, --out-dir and --out-table (or use --report)")
-    df = build_table(a.build_table, a.data_root, a.scale, a.out_dir, a.out_table, a.uids, a.cap)
+    if a.cap is not None and a.forward_only:
+        ap.error("--cap and --forward-only do not combine")
+    df = build_table(a.build_table, a.data_root, a.scale, a.out_dir, a.out_table, a.uids, a.cap, a.forward_only)
     if a.cap is not None:
         print(f"cap {a.cap}: per-case factors " + ", ".join(f"{u}={f}" for u, f in zip(df["uid"], df["scale"])))
     if a.cap is not None:
         n = int((df["scale"].astype(float) != 1.0).sum())
         print(f"shortened {n} of {len(df)} requested paths to {a.cap} -> {a.out_table}")
     else:
-        print(f"scaled the requested cameras by {a.scale} for {len(a.uids) if a.uids else len(df)} of {len(df)} "
+        what = "forward movement of the requested cameras" if a.forward_only else "the requested cameras"
+        print(f"scaled {what} by {a.scale} for {len(a.uids) if a.uids else len(df)} of {len(df)} "
               f"cases -> {a.out_table}")
     for _, row in df.iterrows():
         print(f"  {row['uid']}: {row['camera']}")
