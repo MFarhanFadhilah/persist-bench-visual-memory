@@ -248,3 +248,40 @@ far right and forward; pillar off the left edge by frame 31), s1 kept, s2 kept. 
 does not reproduce. No further backups; study closed. Note: 3 of 6 clips were camera failures at paths 3.97 and 5.93,
 inside the training range; VmhpQ s2 is the only clip lost with the camera roughly following. n = 3 seeds per case,
 two static cases: suggests, not proves.
+
+## Depth check (registered 16 Nov 2026, before any depth is computed) (Hans)
+
+**Question.** Across the archive, does camera path / scene depth predict ReCamMaster's hidden-object failures better
+than path length alone? ReCamMaster was trained on camera moves of 1/4 to 1x the camera-to-subject distance, with
+subjects within 10 m (ICCV 2025 supplement), and never sees depth. If it reads camera moves relative to the scene,
+path / depth should do better; if it reads them in absolute metres, path alone should do as well. The answer decides
+the fix: a per-scene, depth-based translation scale (ParaScale-style) or a single constant.
+
+**Data.** The 1,903 archive cases of `archive_camera_paths.csv` (Test videos excluded; path over the 21 latent poses,
+ReCamMaster's and GEN3C's scores already joined). One image per case: the first frame of the input video
+(`extract_first_frames.py`; video frame 0 = the first of PersistBench's 81 sampled frames for every video length),
+1024x768, with the case's `cam_intrinsic` (`intrinsics.csv`). The archive holds no depth maps.
+
+**Method** (`depth_check.py`, notebook `depth_check.ipynb`).
+- Depth: Depth Pro (apple/ml-depth-pro at commit 9e65e4d, weights `depth_pro.pt`), run once per image; its metric
+  depth is rescaled to the case's own fx (Depth Pro's depth is proportional to the focal length used). Its own focal
+  estimate is kept only as a sanity column.
+- One depth per case, inside the band of frame 0 that ReCamMaster sees (cover-resize to 832x480, centre crop: rows
+  88-679 of 768, all columns), finite and positive pixels only. **Primary: the 20th-percentile depth** (as ZeroNVS).
+  Secondary: the median depth (as ParaScale), and the median depth inside the case's frame-0 input object mask (only
+  where >= 50 mask pixels fall inside the band).
+- Predictors: path (baseline) and path / depth for each of the three depths.
+
+**Primary outcome and decision rule.** Spearman correlation of each predictor with `rcm_inv` (ReCamMaster's hidden
+permanence) over all cases with a valid primary depth. Gain = |rho(path / depth_p20, rcm_inv)| - |rho(path,
+rcm_inv)|, on the same cases; paired bootstrap 95% interval (2,000 resamples of cases, seed 0).
+- **Better** if the gain is >= 0.05 and the interval's lower end is > 0: path / depth predicts better; the next
+  step is the depth-normalised scale (E3).
+- Otherwise **not better**: no evidence that depth matters beyond path; a single constant stays the honest fix.
+
+**Reported but not deciding.** The same for the two secondary depths, and per subset (static, dynamic); correlations
+with `rcm_vis`; GEN3C's `gen3c_inv` as the control (expected near 0 for every predictor, as for path: +0.006).
+
+**Limits.** Monocular depth on one frame per case; the archive's poses are ViPE metric but the depth is Depth Pro's,
+so their scales can disagree case by case. Correlations, not causes. The baseline correlation (-0.449) was seen
+before this registration; the depth-based predictors were not.
