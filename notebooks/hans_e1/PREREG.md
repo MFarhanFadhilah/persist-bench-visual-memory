@@ -442,3 +442,53 @@ VmhpQ 1/2/1, NUIUe 0/0/0.
   frames 69–77), which is not identical. Prompt, seed and camera are the same, so the likely cause is the Colab
   environment (Python 3.13, newer packages); this is unverified. Comparisons within E2 share one environment and
   are valid. Exact comparisons with clips from earlier sessions are not.
+
+### E2 diagnostic — exploratory, NOT pre-registered (16 Nov 2026) (Hans)
+Cells 13-16 of e2_colab.ipynb, on the E2 clips, with no new generation:
+- Placement at x1.0, judged on the visible frames: VmhpQ, NUIUe and yd5rm are off position while the object is
+  still in view (iou_visible 0.00-0.08). 6qYUT is mostly "lost after view". vwTFM is off position in 2 seeds and
+  lost after view in 1.
+- Mask sheets (seed 0): at x1.0, yd5rm's scene breaks down into fog by frame 16 (path 47). At x0.1794 it survives,
+  and the building is near its requested position by frames 64-80. vwTFM at x1.0 starts right, then the tower
+  slides off and smears. VmhpQ's container is tracked and present in every frame, but offset from its requested
+  position from frame 0 on. The camera check is meaningless where the scene broke down (yaw -176 deg for yd5rm s1,
+  -127 deg for vwTFM s1).
+- Frame 0 is a copy of the input, not the requested view. Generated frame 0 against input frame 0 is 28-32 dB at
+  step 10 and 32-36 dB in the full 50-step clips (E3M, E3F and step 4/5/5b baselines). Against the requested
+  frame 0 it is 10-17 dB. The requested camera starts at the input's position (shift 0.0), turned 1.1-12.1 deg.
+  Ranked by object overlap at frame 0 if the clip copies the input: vwTFM 0.84, 4AEMa 0.37, 6qYUT 0.23,
+  VmhpQ 0.13, NUIUe 0.04, yd5rm 0.00. The three lowest are exactly the three "never placed" clips.
+- Reading: ReCamMaster, run with poses relative to the first input pose, appears to start every clip at the input
+  view. Where the requested first view puts the object elsewhere, the clip is off position from frame 0, whatever
+  the model remembers. Six clips, so this is a lead, not a result. Whether ReCamMaster's training trajectories
+  always start at the input pose is unverified (TODO: check its dataset code).
+
+## Start check (registered 16 Nov 2026, before any start offset is computed) (Hans)
+**Question.** Across the archive, does a requested camera that starts away from the input view predict
+ReCamMaster's failures beyond the camera path, and does it do so specifically for ReCamMaster?
+**Data.** The 1,903 cases in archive_camera_paths.csv (Test videos already dropped), with rcm_inv and gen3c_inv
+from per_case_scores.csv.
+**Measures** (start_check.py measure, from the archive's own files):
+- start_turn_deg and start_shift: the reference camera's first pose, seen from the input camera's first pose.
+- start_overlap: IoU of the input and reference object masks at frame 0, inside the band ReCamMaster sees
+  (cover-resize to 832x480, centre crop: rows 88-679 of 768). A case is dropped when its input object is not in
+  that band at frame 0.
+**Primary analysis** (start_check.py compare): logistic regression of success (inv >= 0.5) on log path, forward
+(net_forward > 0), subset (static) and start_overlap. It is fitted separately for ReCamMaster and GEN3C. The
+statistic is the start_overlap coefficient: log-odds from overlap 0 to overlap 1, with a 95% Wald CI. The difference
+(ReCamMaster minus GEN3C) gets a 95% CI from a paired bootstrap over cases (2,000 resamples, seed 0; resamples whose
+fit does not converge are skipped and counted).
+**Decision rule.**
+- CONFIRMED (ReCamMaster-specific): ReCamMaster's CI lies above 0, AND the difference CI lies above 0.
+- GENERAL: only ReCamMaster's CI lies above 0. Both models are hurt, so it is a property of the cases.
+- NOT SUPPORTED: otherwise.
+**Reported without a rule:** the share of cases with start_overlap < 0.3, overall and per subset; success rates in
+start_overlap bins <0.1, 0.1-0.3, 0.3-0.5 and >=0.5, per subset, with each bin's median path; the Spearman
+correlation of start_overlap with path and with start_turn_deg.
+**Consequence.**
+- If CONFIRMED: from now on, results are reported split at start_overlap 0.3. The next experiment tests how the
+  requested start is given to ReCamMaster, for example poses relative to the requested camera's own first pose.
+- If NOT SUPPORTED: the six-clip pattern is treated as chance, and the work goes back to memory and camera size.
+**Limits.** Observational, so start_overlap may stand in for other scene properties; the GEN3C contrast is the
+control. "Success" is PersistBench's object permanence score, and how much it depends on the object's position
+is unverified (TODO: read the scorer).
