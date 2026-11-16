@@ -74,6 +74,7 @@ class TokenInfo:
     ablation_tokens: np.ndarray | None = None  # token idx for masked ablation
     ablation_keys: np.ndarray | None = None    # key idx mask_object_attention drops / boost_key_attention raises
     boost_tokens: np.ndarray | None = None     # query idx boost_key_attention boosts (generated frame 0, input mask)
+    oracle_tokens: np.ndarray | None = None    # ORACLE queries (reference mask; only with oracle: true, rule 12)
     query_source: str = "grid"        # "reference_mask" | "grid"
     height: int | None = None         # token grid rows per latent frame (30)
     width: int | None = None          # token grid columns per latent frame (52)
@@ -233,7 +234,11 @@ class HookManager:
         if mode == "boost_key_attention" and a.get("audit", True):
             self.boost_audit = []
             boost_extra_audit = {"audit": self.boost_audit,
-                                 "context": lambda: {"step": self.step, "branch": self.branch}}
+                                 "context": lambda: {"step": self.step, "branch": self.branch},
+                                 # audit: true = every boosted call; a list of steps = only those (it costs two
+                                 # extra attention passes per call)
+                                 "audit_steps": (sorted(int(s) for s in a["audit"]) if isinstance(a.get("audit"), list)
+                                                 else None)}
         else:
             boost_extra_audit = {}
         if mode in ("mask_object_attention", "boost_key_attention"):
@@ -247,9 +252,11 @@ class HookManager:
                     raise ValueError("mask_object_attention needs the case's hidden frames")
                 query_tokens = self.tokens.ablation_tokens
             else:
-                if self.tokens.boost_tokens is None:
-                    raise ValueError("boost_key_attention needs the input mask at frame 0 (the queries)")
                 queries = a.get("queries", "input_frame0_position")
+                if a.get("oracle") is not None and queries != "reference_footprint":
+                    raise ValueError("ablation.oracle applies to queries: reference_footprint only")
+                if queries in ("input_frame0_position", "top_per_frame") and self.tokens.boost_tokens is None:
+                    raise ValueError("boost_key_attention needs the input mask at frame 0 (the queries)")
                 if queries == "input_frame0_position":
                     query_tokens = self.tokens.boost_tokens
                 elif queries == "contiguous":
@@ -284,9 +291,33 @@ class HookManager:
                                                  else float(a["rest_ratio"]) * share)}
                     self.boost_selection = {"queries": queries, "top_per_frame": n,
                                             "rest_ratio": a.get("rest_ratio"), "rest_mass": boost_extra["rest_mass"]}
+                elif queries == "reference_footprint":
+                    # ORACLE - a deliberate, labelled exception to AGENTS.md rule 12, for a sanity check only: the
+                    # queries are the generated tokens where the REQUESTED view has the object (the reference mask).
+                    # Refused unless the config says oracle: true; recorded as an oracle in meta.json. Never a method.
+                    if a.get("oracle") is not True:
+                        raise ValueError("ablation.queries reference_footprint takes its tokens from the reference "
+                                         "mask, which AGENTS.md rule 12 forbids for an ablation; set oracle: true to "
+                                         "run it as a labelled oracle (a sanity check, never a method)")
+                    if self.tokens.oracle_tokens is None:
+                        raise ValueError("boost_key_attention with queries reference_footprint needs the case's "
+                                         "reference mask (oracle tokens)")
+                    per, F = self.tokens.per_frame, self.tokens.num_frames
+                    share = len(drop_tokens) / (2 * F * per)
+                    query_tokens = np.asarray(self.tokens.oracle_tokens)
+                    frames = np.unique(query_tokens // per)
+                    rest_mass = None if a.get("rest_ratio") is None else float(a["rest_ratio"]) * share
+                    if rest_mass is not None:
+                        # the replace term: in every frame with oracle queries, the frame's other tokens that read the
+                        # keys above rest_ratio x even are lowered to it (the reading moves to the oracle spot)
+                        cand = np.concatenate([np.arange(f * per, (f + 1) * per) for f in frames])
+                        boost_extra = {"rest_candidates": np.setdiff1d(cand, query_tokens), "rest_mass": rest_mass}
+                    self.boost_selection = {"queries": queries, "oracle": True, "rest_ratio": a.get("rest_ratio"),
+                                            "rest_mass": rest_mass, "num_queries": int(len(query_tokens)),
+                                            "frames_with_queries": [int(f) for f in frames]}
                 else:
-                    raise ValueError("ablation.queries must be input_frame0_position, top_per_frame or contiguous, "
-                                     f"got {queries!r}")
+                    raise ValueError("ablation.queries must be input_frame0_position, top_per_frame, contiguous or "
+                                     f"reference_footprint (oracle), got {queries!r}")
                 if ("target_ratio" in a) == ("scale" in a):
                     raise ValueError("boost_key_attention needs exactly one of target_ratio (x even, converted "
                                      "to the attention mass for this case's key set) and scale (a fixed factor)")
@@ -615,6 +646,7 @@ class HookManager:
                     "keys": ablation.get("keys", "input_object"), "target_ratio": ablation.get("target_ratio"),
                     "target_mass": getattr(self, "boost_target_mass", None), "scale": ablation.get("scale"),
                     "selection": getattr(self, "boost_selection", {"queries": "input_frame0_position"}),
+                    "oracle": bool(getattr(self, "boost_selection", {}).get("oracle", False)),
                     "audit": getattr(self, "boost_audit", None)}
         if self.attn is not None:
             out["attention_log"] = {"blocks": self.attn.blocks, "steps": self.attn.steps,

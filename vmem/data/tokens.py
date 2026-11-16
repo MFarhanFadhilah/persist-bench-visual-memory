@@ -284,6 +284,21 @@ def boost_queries(src_grid: np.ndarray, grid: TokenGrid) -> np.ndarray:
     return where.astype(np.int64)                                    # generated frame 0 starts at token 0
 
 
+def oracle_queries(ref_grid: np.ndarray, grid: TokenGrid) -> np.ndarray:
+    """ORACLE query tokens for ``boost_key_attention`` (``queries: reference_footprint``): the generated video's tokens
+    inside the reference mask - where the REQUESTED view has the object - in every latent frame.
+
+    The reference mask is reference-view information. AGENTS.md rule 12 forbids it for an ablation, so this set is
+    only built for a run configured with ``oracle: true``: a labelled sanity check ("given the right place, does the
+    model draw the object there?"), never a method and never compared with input-view interventions as one.
+    """
+    ref = np.asarray(ref_grid, dtype=bool).reshape(grid.f, grid.per_frame)
+    out = np.concatenate([t * grid.per_frame + np.flatnonzero(ref[t]) for t in range(grid.f)]).astype(np.int64)
+    if out.size == 0:
+        raise ValueError("the reference mask has no object tokens: no oracle queries")
+    return out                                                       # the generated video is tokens [0, F * per)
+
+
 # ----------------------------------------------------------------- token groups
 GROUP_KINDS = ("object", "near", "background")
 VIDEOS = ("generated", "input")

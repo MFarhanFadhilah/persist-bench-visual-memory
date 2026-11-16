@@ -1,0 +1,46 @@
+# E3D - stable-flow-dropout: which groups of three blocks, removed during the first denoising steps, change where the
+# lost case puts its tower? Pre-registration: prereg/E3D.md.
+#
+# Removal = zero_branch (the plan's clean removal, as in E1's grouped screen, prereg/E1.md): the block's
+# self-attention residual gate * projector(self_attn(.)) is set to zero, both CFG passes. Ten groups (0-2, 3-5, ...,
+# 27-29) plus the unablated baseline, lost case, seed 0. Every clip stops after step 10 and its video is the decoded
+# clean-video estimate at that step (hooks.tweedie.stop_after): E3M's step-10 preview of this case gives the same
+# tower position as the finished clip (IoU with the requested spot 0.86 / 0.58 / 0.43 / 0.29 / 0.13 / 0.06 / 0 at
+# latent 0-6, finished 0.86 / 0.59 / 0.43 / 0.29 / 0.13 / 0.05 / 0), but keeps a blurry remnant in hidden frames the
+# finished clip loses, so the screen is read on position only.
+#
+# Camera at x1.0 as every E3 run (the lost case's x1.0 drift is a translation-scale effect, prereg/E0C.md amendment
+# 2026-11-15): the screen locates the blocks that make that placement, it does not measure memory. Stable Flow's own
+# removal is skip_block (the whole block); zero_branch is used because it removes only the attention under study.
+inherit: base.yaml
+experiment: E3D
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<table with the team's captions>, as E3M-E3B
+  uids:
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # E3M lost
+
+conditions:
+  - name: baseline                   # the unablated step-10 preview (also a determinism check against E3M's)
+
+sweep:
+  type: block_groups                 # drop_b00-02 ... drop_b27-29
+  num_blocks: 30
+  group_size: 3
+  prefix: drop
+  variant: 5c5d5e                    # -> zero_branch
+  ablation:
+    steps: all                       # every step the clip runs (0-10)
+    branches: [cond, uncond]
+
+hooks:
+  tweedie:
+    steps: [10]
+    stop_after: 10                   # 11 of 50 steps; the video is the step-10 clean-video estimate
+
+compute:                             # the L4 as measured in E3B
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0         # a full clip; the planner scales it to 11 steps
+  vae_minutes: 1.9
+  max_usd: 2.00

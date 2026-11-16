@@ -22,6 +22,7 @@ from vmem.data.tokens import (
     latent_frames_from_video_frames,
     map_tokens,
     mask_to_token_grid,
+    oracle_queries,
     parse_frame_ranges,
     sample_group_queries,
     select_query_tokens,
@@ -158,6 +159,16 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
                                  seed=int(abl.get("seed", 0)))
     boost_tokens = boost_queries(mask_to_token_grid(src, grid), grid) if (
         abl.get("mode") == "boost_key_attention" and src is not None) else None
+    # ORACLE (AGENTS.md rule 12 exception, refused unless the config says so): queries from the REFERENCE mask
+    oracle_tokens = None
+    if abl.get("mode") == "boost_key_attention" and abl.get("queries") == "reference_footprint":
+        if abl.get("oracle") is not True:
+            raise ValueError(f"{case.uid}: ablation.queries reference_footprint uses the reference mask, which "
+                             "AGENTS.md rule 12 forbids for an ablation; set oracle: true to run it as a labelled "
+                             "oracle")
+        if ref is None:
+            raise ValueError(f"{case.uid}: queries reference_footprint needs the case's reference mask")
+        oracle_tokens = oracle_queries(mask_to_token_grid(ref, grid), grid)
 
     # Attention maps: object tokens where the object is in each video - the reference mask on the
     # generated side (logging only observes, so rule 12 allows it), the input mask on the input side -
@@ -191,7 +202,7 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
         queries = sample_group_queries(groups, s["max_queries_per_group"], seed=s["seed"])
     return TokenInfo(num_frames=grid.f, per_frame=grid.per_frame, query_idx=qidx, query_frame=qfr,
                      source_object=src_obj, ablation_tokens=abl_tokens, ablation_keys=abl_keys,
-                     boost_tokens=boost_tokens, query_source=qsrc,
+                     boost_tokens=boost_tokens, oracle_tokens=oracle_tokens, query_source=qsrc,
                      height=grid.h, width=grid.w, map_tokens=chosen,
                      groups=groups, group_queries=queries, hidden_latent=hidden_lat)
 

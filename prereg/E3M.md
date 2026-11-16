@@ -151,3 +151,36 @@ near ring, per-head hidden-frame maps, the conditional pass only, and the decisi
    - Disclosure: the region-level versions of these views (masses, rollout, the two-step route; kept and lost) had
      been looked at (notes, findings 8, 21, 23). Nothing from the E3S candidates' attention has been looked at; none
      was saved. Revised 4 Nov, before the first clip, to add the hop maps.
+
+7. **16 Nov 2026, before any E3S2 clip: screening a true "lost" clip (E3S2, `configs/e3s2_screen.yaml`).**
+   *Why.* The E3M lost case is a camera failure at x1.0, mostly a translation-scale effect (`prereg/E0C.md`, amendment
+   2026-11-15; `docs/e3m_notes.md`, Corrections log 16 Nov). Amendment 5's two candidates were camera failures too
+   (findings 28-29), and Hans's in-range static candidates did not reproduce as memory losses (hans_e1 steps 4-5b). A
+   memory question needs a clip where the camera follows the request and the object still goes.
+   *Candidate.* Among Guangzhao's 1,903 scored archive cases (`notebooks/hans_e1/archive_camera_paths.csv` on
+   `hans-model-experiments`), the clean in-range failures - ReCamMaster invisible permanence 0 and visible >= 0.95,
+   GEN3C invisible >= 0.9, requested-camera path <= 6 over the 21 latent poses (ReCamMaster's presets move 0-2.1 m) -
+   are 3 static and 18 dynamic. `Comedy_8lCTOnkF5jQ_0000003_obj_0000` is the only one among our prepared Dev cases:
+   dynamic (flamingos on a beach), path 2.29, mostly sideways, a Dev negative, caption reviewed by Hans (raw = final;
+   `prompt_source` caption_final, 135 words, sha256 a08b26d02606).
+   *Run.* Plain generation (no hooks), seeds 0, 1, 2, 50 steps, CFG 5, camera translation x1.0, poses relative to the
+   input camera's first pose (as E3M); VM `vmem-e3m`. Full clips, because whether the object is still there in the
+   hidden frames cannot be read from an early preview (16 Nov: the lost case's step-10 / step-25 previews show the
+   tower in 5 / 3 of 6 hidden frames, the finished clip in 2). About 1.8 h, $1.5; cap $2.
+   *Per seed* (amendment 5's rule, made explicit). (a) **Camera follows**: the tracked object (SAM2.1 small, prompted
+   with the input mask at frame 0) overlaps the requested footprint with IoU >= 0.3 on average over latent frames 1-7
+   (the input shows the object in video frames 0-29, official labels), and the generated final yaw is closer to the
+   requested camera than to the input camera (`scripts/camera_follow_check.py` on `main`, read only where its own error
+   is small next to the target-input gap; otherwise by eye). (b) **Object lost**: over the hidden latent frames 16-20
+   the tracked area is at most 50% of its mean over latent frames 1-7, or the object is visibly a different one
+   (including a swap to another flamingo), shown with the frames. **Calls**: lost = (a) and (b); kept = (a) and not
+   (b); camera failure = not (a). The eye check overrules the automatic one; eye calls are not blind and say so.
+   *Decision.* At least 2 of 3 seeds lost: Comedy becomes the case for the memory question - logged as in E3R and used
+   for E3G and a full-clip E3D, each under its own pre-registration or amendment. At least 2 kept: the archive failure
+   does not reproduce with our caption and seeds; report it; the next candidate is VmhpQ (its media must first be
+   prepared from the raw archive). At least 2 camera failures: a camera-failure case; report it. Any other split:
+   report as mixed; a single lost seed is used only with that seed named.
+   *Caveat.* Several similar flamingos walk along the shore: the tracker or the model may swap birds. A tracked region
+   that is a different flamingo is an identity change, judged by eye with the frames.
+   *Not verified.* `TODO: verify` that the VM's data root holds this case's media; the launcher skips this run (and
+   not E3D) if its dry run fails.

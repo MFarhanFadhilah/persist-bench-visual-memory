@@ -287,3 +287,92 @@ def test_contiguous_boost_settings_reach_the_record_and_run_on_the_stand_in(tmp_
     assert rec["selection"]["min_structure_ratio"] == 1.0 and rec["selection"]["floor_ratio"] == 1.0
     share = len(keys) / (2 * frames * per)
     assert abs(rec["target_mass"] - 7.0 * share) < 1e-9 and abs(rec["selection"]["rest_mass"] - share) < 1e-9
+
+
+def test_oracle_queries_are_the_generated_tokens_inside_the_reference_mask():
+    from vmem.data.tokens import oracle_queries
+
+    grid = TokenGrid()
+    ref = np.zeros((grid.f, grid.h, grid.w), bool)
+    ref[0, 5, 7] = True
+    ref[3, 10:12, 20] = True
+    got = oracle_queries(ref, grid)
+    want = np.sort([grid.token(0, 5, 7), grid.token(3, 10, 20), grid.token(3, 11, 20)])
+    assert np.array_equal(got, want) and got.max() < grid.f * grid.per_frame          # generated video only
+    with pytest.raises(ValueError, match="no oracle queries"):
+        oracle_queries(np.zeros_like(ref), grid)
+
+
+def test_reference_footprint_queries_need_the_oracle_flag(tmp_path):
+    """Rule 12: the reference mask may change what is generated only in a run that says it is an oracle."""
+    pytest.importorskip("torch")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import make_synthetic_case
+
+    from vmem.data.cases import load_cases
+    from vmem.data.inputs import load_mask
+    from vmem.data.tokens import mask_to_token_grid, oracle_queries
+    from vmem.models.recammaster import build_token_info
+
+    grid = TokenGrid()
+    make_synthetic_case.main(["--out", str(tmp_path)])
+    (case,) = load_cases(ROOT / "data" / "cases" / "synthetic.csv", str(tmp_path / "data"))
+    abl = {"mode": "boost_key_attention", "blocks": [18], "keys": "input_object", "target_ratio": 7.0,
+           "queries": "reference_footprint"}
+    with pytest.raises(ValueError, match="rule 12"):
+        build_token_info(case, {"hooks": {"ablation": abl}}, grid)
+    info = build_token_info(case, {"hooks": {"ablation": {**abl, "oracle": True}}}, grid)
+    ref = mask_to_token_grid(load_mask(case.reference_mask, grid), grid)
+    assert np.array_equal(info.oracle_tokens, oracle_queries(ref, grid))
+    plain = build_token_info(case, {"hooks": {"ablation": {**abl, "queries": "input_frame0_position"}}}, grid)
+    assert plain.oracle_tokens is None                                                  # never built otherwise
+
+
+def test_the_oracle_boost_runs_records_itself_and_undoes_itself_on_the_stand_in(tmp_path):
+    pytest.importorskip("torch")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import make_synthetic_case
+
+    from vmem.config import load_config
+    from vmem.data.cases import load_cases
+    from vmem.models.hooks import HookManager, TokenInfo
+    from vmem.models.recammaster import generate
+    from vmem.models.tiny_recammaster import LATENT_HEIGHT, LATENT_WIDTH, load_pipeline
+
+    make_synthetic_case.main(["--out", str(tmp_path)])
+    (case,) = load_cases(ROOT / "data" / "cases" / "synthetic.csv", str(tmp_path / "data"))
+    cfg = load_config(ROOT / "configs" / "rehearse.yaml")
+    cfg["sampling"]["steps"] = 3
+    pipe, _ = load_pipeline(cfg)
+    per, frames = LATENT_HEIGHT * LATENT_WIDTH, 21
+    keys = frames * per + np.arange(0, 12 * per, 3)
+    oracle = np.concatenate([f * per + np.arange(10, 16) for f in range(frames)])        # a footprint in every frame
+    tokens = TokenInfo(num_frames=frames, per_frame=per, query_idx=np.arange(1), query_frame=np.zeros(1, int),
+                       ablation_keys=keys, boost_tokens=np.arange(0, 6), oracle_tokens=oracle,
+                       height=LATENT_HEIGHT, width=LATENT_WIDTH)
+    abl = {"mode": "boost_key_attention", "blocks": [1, 2], "steps": "all", "queries": "reference_footprint",
+           "target_ratio": 7.0, "rest_ratio": 1.0, "audit": [0, 2]}
+    with pytest.raises(ValueError, match="rule 12"):
+        HookManager(pipe, {"ablation": abl}, 3, tokens)
+    with pytest.raises(ValueError, match="oracle applies to queries: reference_footprint only"):
+        HookManager(pipe, {"ablation": {**abl, "queries": "input_frame0_position", "oracle": True}}, 3, tokens)
+
+    def as_array(imgs):
+        return np.stack([np.asarray(im, dtype=np.float32) for im in imgs])
+
+    base = as_array(generate(pipe, case, cfg, None)[0])
+    hooks = HookManager(pipe, {"ablation": {**abl, "oracle": True}}, 3, tokens)
+    try:
+        boosted = as_array(generate(pipe, case, cfg, hooks)[0])
+        rec = hooks.describe()["ablation"]["boost"]
+    finally:
+        hooks.remove()
+    again = as_array(generate(pipe, case, cfg, None)[0])
+    assert not np.allclose(boosted, base)
+    np.testing.assert_array_equal(again, base)
+    assert rec["oracle"] is True and rec["selection"]["queries"] == "reference_footprint"
+    assert rec["selection"]["num_queries"] == len(oracle) and rec["selection"]["frames_with_queries"] == list(range(21))
+    audit = rec["audit"]
+    assert {a["step"] for a in audit} == {0, 2} and len(audit) == 2 * 2 * 2              # audit steps x blocks x passes
+    assert all(a["n_chosen"] == len(oracle) for a in audit)
+    assert all(a["chosen_after"] >= a["chosen_before"] - 1e-6 for a in audit)

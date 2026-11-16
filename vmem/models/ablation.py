@@ -222,7 +222,7 @@ def _module_classes():
 
         def __init__(self, kernel, num_heads, query_idx, boost_idx, scale, target_mass, active, *,
                      candidate_idx=None, top_per_frame=None, tokens_per_frame=None, rest_mass=None,
-                     contiguous=None, audit=None, context=None, block=None):
+                     contiguous=None, audit=None, context=None, block=None, rest_candidates=None, audit_steps=None):
             super().__init__()
             self.kernel = kernel
             self.num_heads = num_heads
@@ -233,6 +233,11 @@ def _module_classes():
             self.top_per_frame, self.tokens_per_frame, self.rest_mass = top_per_frame, tokens_per_frame, rest_mass
             self.contiguous = contiguous          # None, or dict(height, width, high, low, floor, rest_above)
             self.audit, self.context, self.block = audit, context, block   # audit: list that gets one dict per call
+            self.audit_steps = None if audit_steps is None else set(int(s) for s in audit_steps)
+            # fixed queries plus a rest set (the oracle's replace term): the rest candidates reading the keys above
+            # rest_mass are lowered to it at every call
+            self.rest_candidates = (None if rest_candidates is None
+                                    else torch.as_tensor(rest_candidates, dtype=torch.long))
             self.active = active
 
         def forward(self, q, k, v):
@@ -241,6 +246,10 @@ def _module_classes():
             boost = self.boost_idx.to(q.device)
             if self.candidate_idx is None:
                 chosen, rest, groups = self.query_idx.to(q.device), None, None
+                if self.rest_candidates is not None and self.rest_mass is not None:
+                    rc = self.rest_candidates.to(q.device)
+                    m = key_mass(self.kernel, q, k, key_idx=boost, num_heads=self.num_heads, query_idx=rc).mean(0)
+                    rest = rc[m > self.rest_mass]
             else:
                 cand = self.candidate_idx.to(q.device)
                 mass = key_mass(self.kernel, q, k, key_idx=boost, num_heads=self.num_heads, query_idx=cand).mean(0)
@@ -268,6 +277,9 @@ def _module_classes():
             """Record what this call did: the chosen queries' head-averaged mass on the keys before and after the
             boost (the 'after' through the boosted attention itself, exact), and the same for the lowered rest."""
             if self.audit is None:
+                return
+            if self.audit_steps is not None and self.context is not None \
+                    and self.context().get("step") not in self.audit_steps:
                 return
             import torch
             rec = {"block": self.block, "n_chosen": int(len(chosen)), "n_rest": 0 if rest is None else int(len(rest)),
@@ -346,6 +358,8 @@ def ablated(
     contiguous: dict | None = None,
     audit: list | None = None,
     context: Callable[[], dict] | None = None,
+    rest_candidates: Any = None,
+    audit_steps: list | None = None,
 ) -> Iterator[Any]:
     """Apply a module-swap ablation (:data:`SWAP_MODES`) to ``layers`` for the duration of the block.
 
@@ -357,9 +371,17 @@ def ablated(
     ``scale`` (a fixed factor on the odds) or ``target_mass`` (the attention mass to lift each query to). Instead of
     fixed ``query_tokens`` it can choose them at every call from ``candidate_tokens``: the ``top_per_frame`` with the
     most attention on the keys in each latent frame (``tokens_per_frame``), lowering the other candidates of the frame
-    to ``rest_mass`` when given (the localisation term).
+    to ``rest_mass`` when given (the localisation term). With fixed ``query_tokens``, ``rest_candidates`` plus
+    ``rest_mass`` lower, at every call, the candidates that read the keys above ``rest_mass`` (the replace term).
+    ``audit_steps`` limits the audit to those denoising steps.
     """
     check_mode(mode)
+    if rest_candidates is not None:
+        if mode != "boost_key_attention" or candidate_tokens is not None:
+            raise ValueError("rest_candidates go with the fixed query_tokens of boost_key_attention, "
+                             "not with candidate_tokens")
+        if rest_mass is None or not 0 < float(rest_mass) < 1:
+            raise ValueError("boost_key_attention: rest_candidates need rest_mass in (0, 1)")
     dynamic = mode == "boost_key_attention" and candidate_tokens is not None
     if dynamic and contiguous is None and (top_per_frame is None or tokens_per_frame is None
                                            or int(top_per_frame) < 1 or len(candidate_tokens) == 0):
@@ -424,7 +446,8 @@ def ablated(
                                           drop_tokens, None if target_mass is not None else float(scale), target_mass,
                                           active, candidate_idx=candidate_tokens, top_per_frame=top_per_frame,
                                           tokens_per_frame=tokens_per_frame, rest_mass=rest_mass,
-                                          contiguous=contiguous, audit=audit, context=context, block=int(index))
+                                          contiguous=contiguous, audit=audit, context=context, block=int(index),
+                                          rest_candidates=rest_candidates, audit_steps=audit_steps)
                 patcher.set(owner, attribute, kernel)
             elif mode in ("identity_attention", "identity_attention_no_camera"):
                 owner, attribute = seams.attention_kernel_owner(block)

@@ -6,7 +6,10 @@
 | `2026-10-29_e3k-cut-e3s-screen/` | E3K: cutting the kept case's lookup of the input object; E3S: screening two replacement failure cases; the SAM2 tracker; block-by-block flow | 17-22 |
 | `2026-11-04_key-view/` | the attention seen from the key side, per region | 23 |
 | `2026-11-05_e3r-per-token/` | E3R: per-token key maps and hop maps on four clips; every per-token analysis; the block ledger page and the E3R page | 24-33 |
-| `2026-11-05_e3b-boost/` | E3B: two interventions on the lost case's early read of the input object (test 1 negative; test 2 pending) | 34-35 |
+| `2026-11-05_e3b-boost/` | E3B: two interventions on the lost case's early read of the input object (both negative on the rule; test 2 keeps the tower drawn longer) | 34-36 |
+| `2026-11-16_ground-truth-l18-replace/` | E3G (ORACLE): the requested spot reads the input object at kept's level at block 18 / 15-22; does the tower get drawn there? (prepared) | - |
+| `2026-11-16_stable-flow-dropout/` | E3D: zero_branch on each group of three blocks for the first 11 steps; which groups change the lost case's placement? (prepared) | - |
+| `2026-11-16_e3s2-comedy-screen/` | E3S2: is the Comedy flamingo case a true "lost" clip (camera follows, object gone)? Seeds 0-2, full clips; decides the memory-thread case | - |
 
 Set where things are (see `../vmem_paths.py`):
 

@@ -268,6 +268,18 @@ could have refuted it), **visual** (seen in rendered maps or frames, not quantif
 
 ## Corrections log
 
+- 16 Nov (from Hans's work: `prereg/E0C.md` amendment 2026-11-15, branch `hans-model-experiments`,
+  `notebooks/hans_e1/PREREG.md` checks A-C and the camera-units run): finding 18 ("both requested cameras hold nearly
+  still") measured **rotation only**. The lost case's requested camera *translates* 23.25 units over the 21 latent
+  poses (3.8 left and 5.2 forward by latent 5) where ReCamMaster's presets move 1-2 m; the output tower grows 2.3x
+  while it keeps its size in the requested view, i.e. the model moves its camera much further than the requested view
+  does. With translations scaled by 0.1794 the early drift goes (the tower holds through latent 5-8 and grows 1.2x),
+  though from latent 8 it slides with the input's turn. So at x1.0 the lost case's drift is mostly a translation-scale
+  effect, not a memory failure. Findings 17-36 stand as measurements of x1.0 clips; the readings that call the drift
+  "the model's own placement" (29, 32-33, 35-36) are readings of how the model applies an oversized camera move.
+  Across 1,903 archive cases ReCamMaster's hidden-object permanence falls with camera path length (Spearman -0.45),
+  GEN3C's does not (Hans, exploratory).
+
 - 28 Oct: "the lost case is misplaced in time" retracted after the time-matched P (0.59) - its avoidance of the
   object is not explained by reading nearer frames. Finding 2 later showed it does not reach back either: both hold.
 - 28 Oct: amendment 3 said R >= 2 in 28 of 30 blocks at the kept step 0; it is 29 (amendment 4).
@@ -327,6 +339,10 @@ could have refuted it), **visual** (seen in rendered maps or frames, not quantif
   with tests, so the numbers above come from the tested module.
 
 ## TODO (Jiwon, 5 Nov): the placement mechanism
+
+> 16 Nov: partly answered by Hans's camera-units run (see the Corrections log): at x1.0 the placement follows an
+> oversized camera translation. E3D (block-group removal) and E3G (oracle at the retrieval blocks) are prepared to
+> locate where that placement is made and whether it can be overridden.
 
 - The model decides where the output's object lands very early: in kept the readers of the input object are at the
   requested spot by block 3 (weakly by block 2), and the camera-dependent relocation appears at blocks 6-9. We do not yet

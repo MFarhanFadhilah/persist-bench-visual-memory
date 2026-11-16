@@ -496,3 +496,53 @@ def test_common_lift_raises_a_structures_mean_mass_and_keeps_its_profile(pipe):
         assert torch.equal(torch.argsort(before[:, hd]), torch.argsort(after[:, hd]))
     assert (after >= before - 1e-4).all()
     assert len(key_mass(kernel, q, k, key_idx=boost_idx, num_heads=HEADS)[0]) == S
+
+
+def test_boost_with_fixed_queries_and_a_rest_set_moves_the_reading(pipe):
+    """The oracle's replace term: fixed queries reach the target mass per head; rest candidates whose head-averaged
+    mass is above rest_mass are brought down to it (per head, never raised); every other token is untouched."""
+    from vmem.models.attention_scale import key_mass
+    block = pipe.dit.blocks[0]
+    kernel = seams.attention_kernel(block)
+    torch.manual_seed(11)
+    q, k = (torch.randn(1, S, DIM) for _ in range(2))
+    boost_idx = torch.arange(S // 2, S // 2 + 30)
+    queries = torch.arange(PER + 2, PER + 9)                                  # a fixed "footprint" in frame 1
+    rest_cand = torch.tensor([i for i in range(PER, 2 * PER) if i not in set(queries.tolist())])
+    d = DIM // HEADS
+    indicator = torch.zeros(1, S, DIM)
+    indicator[:, boost_idx, 0::d] = 1.0
+    with torch.no_grad():
+        before = key_mass(kernel, q, k, key_idx=boost_idx, num_heads=HEADS)[0]             # head-averaged
+        rest_mass = float(before[rest_cand].median())                                     # half of them lowered
+        with ablation.ablated(pipe, [0], "boost_key_attention", warn=False, target_mass=0.6, query_tokens=queries,
+                              drop_tokens=boost_idx, rest_candidates=rest_cand, rest_mass=rest_mass):
+            got = block.self_attn.attn(q, k, indicator)
+        plain = kernel(q, k, indicator)
+    after = got.view(1, S, HEADS, d)[0, :, :, 0]
+    plain_h = plain.view(1, S, HEADS, d)[0, :, :, 0]
+    assert torch.allclose(after[queries], torch.maximum(plain_h[queries], torch.full_like(plain_h[queries], 0.6)),
+                          atol=2e-3)
+    lowered = rest_cand[before[rest_cand] > rest_mass]
+    kept_rest = rest_cand[before[rest_cand] <= rest_mass]
+    assert len(lowered) > 0 and len(kept_rest) > 0
+    assert (after[lowered] <= rest_mass + 2e-3).all()                                    # each head at most the ceiling
+    assert (after[lowered] <= plain_h[lowered] + 1e-4).all()                            # never raised
+    torch.testing.assert_close(got[:, kept_rest], plain[:, kept_rest])                  # below the ceiling: untouched
+    others = torch.ones(S, dtype=torch.bool)
+    others[queries] = False
+    others[rest_cand] = False
+    torch.testing.assert_close(got[:, others], plain[:, others])
+
+
+def test_rest_candidates_are_refused_without_their_settings(pipe):
+    three = torch.arange(3)
+    with pytest.raises(ValueError, match="rest_candidates need rest_mass"), \
+            ablation.ablated(pipe, [0], "boost_key_attention", warn=False, target_mass=0.5, query_tokens=three,
+                             drop_tokens=three, rest_candidates=three):
+        pass
+    with pytest.raises(ValueError, match="not with candidate_tokens"), \
+            ablation.ablated(pipe, [0], "boost_key_attention", warn=False, target_mass=0.5, drop_tokens=three,
+                             candidate_tokens=three, top_per_frame=1, tokens_per_frame=PER, rest_candidates=three,
+                             rest_mass=0.1):
+        pass

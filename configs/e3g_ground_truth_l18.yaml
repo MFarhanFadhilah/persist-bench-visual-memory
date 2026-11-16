@@ -1,0 +1,54 @@
+# E3G - ground-truth-l18-replace: an ORACLE sanity check on the lost case. Pre-registration: prereg/E3G.md.
+#
+# ORACLE: this run deliberately breaks AGENTS.md rule 12. The queries are the generated tokens where the REQUESTED
+# view has the object (the reference mask). The hooks refuse it unless `oracle: true` is set, and meta.json records
+# `oracle: true`. It answers one question - "if block 18 (and its neighbours) read the input object from the right
+# place, does the model draw the object there?" - and is never reported as a method or compared with input-view
+# interventions as if it were one.
+#
+# What it does (boost_key_attention, queries: reference_footprint): at the chosen blocks, every step, both CFG
+# passes, each oracle query's attention on the input object's keys is lifted, per head, to the target mass; its
+# other keys shrink in proportion, so its attention moves from where it looks now onto the input object. Target:
+# kept's own mass at its requested footprint at block 18 (0.23 / 0.35 / 0.31 at steps 0 / 10 / 30, mean 0.297),
+# which is 5.26x even for this case's key set (experiments/jiwon/2026-11-16_ground-truth-l18-replace/scripts/
+# e3g_plan.py). No lowering of other tokens (the `rest_ratio` replace term would lower 5,000-8,300 tokens per call,
+# only 30-47% of them on the wrongly drawn tower); see prereg/E3G.md.
+#
+# Camera at x1.0 as every E3 run: for this case the x1.0 drift is a translation-scale effect (prereg/E0C.md,
+# amendment 2026-11-15), so this asks whether the retrieval blocks can override a camera-driven placement.
+# Baseline: the E3R lost clip (generation is deterministic). Light logging as E3B.
+inherit: base.yaml
+experiment: E3G
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<table with the team's captions>, as E3M-E3B
+  uids:
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # E3M lost
+
+conditions:
+  - name: gt_b18
+    override:
+      hooks: {ablation: {mode: boost_key_attention, keys: input_object, queries: reference_footprint, oracle: true,
+                         target_ratio: 5.26, blocks: [18], steps: all, branches: [cond, uncond],
+                         audit: [0, 10, 30, 49]}}
+  - name: gt_b15_22
+    override:
+      hooks: {ablation: {mode: boost_key_attention, keys: input_object, queries: reference_footprint, oracle: true,
+                         target_ratio: 5.26, blocks: [15, 16, 17, 18, 19, 20, 21, 22], steps: all,
+                         branches: [cond, uncond], audit: [0, 10, 30, 49]}}
+
+hooks:
+  attention_groups:
+    branch: cond
+    near_radius: 2
+    key_maps: {keys: input_object, steps: [0, 10, 30], blocks: all}
+
+compute:                             # the L4 as measured in E3B
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  attention_groups_factor: 1.10      # key maps at 3 of 50 steps
+  # The boost recomputes 4,654 queries against all 65,520 keys at each boosted block-call (chunked, float32):
+  # estimated +1-2 min per clip at block 18 alone and +8-12 min at blocks 15-22 (TODO: verify on the first clip).
+  max_usd: 1.80
