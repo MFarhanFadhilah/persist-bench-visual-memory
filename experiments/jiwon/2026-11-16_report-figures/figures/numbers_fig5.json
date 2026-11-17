@@ -1,0 +1,28 @@
+{
+ "frame": 14,
+ "raised": 103,
+ "capped": 27,
+ "raised_mean_before": 1.07,
+ "raised_mean_after": 7.0,
+ "capped_mean_before": 1.12,
+ "frames_selected_this_call": [
+  1,
+  2,
+  3,
+  14
+ ],
+ "drawn": {
+  "no boost": {
+   "12": 196,
+   "14": 61,
+   "16": 30,
+   "18": 14
+  },
+  "boost at blocks 2\u20133": {
+   "12": 368,
+   "14": 248,
+   "16": 146,
+   "18": 69
+  }
+ }
+}
