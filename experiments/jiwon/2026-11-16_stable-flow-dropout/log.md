@@ -1,6 +1,6 @@
 # E3D - stable-flow-dropout: which block groups make the lost case's placement?
 
-- **Owner:** Jiwon · **Started:** 2026-11-16 · **Status:** launching (camera thread; with E3S2 in the same VM session)
+- **Owner:** Jiwon · **Started:** 2026-11-16 · **Status:** ran 2026-11-16 23:03 - 11-17 00:39 UTC (11/11 clips, `outputs/E3D/`); readout pending
 - **Question:** removing the self-attention of one group of three blocks during the first 11 denoising steps, which
   groups change where the lost case puts its tower, and which change the whole image?
 - **Pre-registration:** `prereg/E3D.md` (commit before the first clip).

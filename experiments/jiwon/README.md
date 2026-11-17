@@ -1,4 +1,4 @@
-# Jiwon - ablation & evaluation (E3M -> E3K/E3S -> E3R -> E3B)
+# Jiwon - ablation & evaluation (E3M -> E3K/E3S -> E3R -> E3B -> E3D/E3G/E3S2 -> E3P)
 
 | folder | what it is | findings |
 |---|---|---|
@@ -8,8 +8,9 @@
 | `2026-11-05_e3r-per-token/` | E3R: per-token key maps and hop maps on four clips; every per-token analysis; the block ledger page and the E3R page | 24-33 |
 | `2026-11-05_e3b-boost/` | E3B: two interventions on the lost case's early read of the input object (both negative on the rule; test 2 keeps the tower drawn longer) | 34-36 |
 | `2026-11-16_ground-truth-l18-replace/` | E3G (ORACLE): the requested spot reads the input object at kept's level at block 18 / 15-22; does the tower get drawn there? (prepared) | - |
-| `2026-11-16_stable-flow-dropout/` | E3D: zero_branch on each group of three blocks for the first 11 steps; which groups change the lost case's placement? (prepared) | - |
-| `2026-11-16_e3s2-comedy-screen/` | E3S2: is the Comedy flamingo case a true "lost" clip (camera follows, object gone)? Seeds 0-2, full clips; decides the memory-thread case | - |
+| `2026-11-16_stable-flow-dropout/` | E3D: zero_branch on each group of three blocks for the first 11 steps; which groups change the lost case's placement? (ran 16-17 Nov; readout pending) | - |
+| `2026-11-16_e3s2-comedy-screen/` | E3S2: is the Comedy flamingo case a true "lost" clip (camera follows, object gone)? Seeds 0-2, full clips; decides the memory-thread case (skipped: no media on the VM) | - |
+| `2026-11-16_camera-prefix-patch/` | E3P: a camera patch in the x1.0 / x0.1794 pair (seed 1): blocks 0..b encode the x0.1794 camera; the smallest b that puts the tower in place is where the camera sets the layout (launching) | - |
 
 Set where things are (see `../vmem_paths.py`):
 

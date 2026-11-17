@@ -268,6 +268,12 @@ def main(argv=None):
         if abl and not abl.get("blocks"):
             print(f"REFUSING: condition {j.condition!r} has an ablation with no blocks (TODO in config?)")
             return 2
+        if abl and abl.get("mode") == "swap_camera":
+            sc = abl.get("camera_translation_scale")
+            if not isinstance(sc, (int, float)) or isinstance(sc, bool) or sc <= 0:
+                print(f"REFUSING: condition {j.condition!r} is a swap_camera ablation without a "
+                      f"camera_translation_scale > 0 (got {sc!r})")
+                return 2
         if not j.case.source_video or not j.case.camera:
             msg = (f"{j.case.uid}: no source_video/camera in {cases_cfg['table']} yet "
                    f"(case media not prepared)")

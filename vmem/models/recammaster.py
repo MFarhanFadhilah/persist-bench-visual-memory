@@ -127,8 +127,20 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
     amaps = hooks.get("attention_maps") or {}
     agroups = hooks.get("attention_groups") or {}
     knockout = abl.get("mode") in ("mask_object_attention", "boost_key_attention")
-    if not alog and not abl.get("token_mask") and not knockout and not amaps and not agroups:
+    swap = abl.get("mode") == "swap_camera"
+    if not alog and not abl.get("token_mask") and not knockout and not amaps and not agroups and not swap:
         return None
+    swap_camera = None
+    if swap:
+        # The other camera is the case's own requested camera with its translations rescaled: an input of the
+        # model, never the reference view (AGENTS.md rule 12). Built by the same function as the run's camera.
+        sc = abl.get("camera_translation_scale")
+        if isinstance(sc, bool) or not isinstance(sc, (int, float)) or not sc > 0:
+            raise ValueError(f"{case.uid}: swap_camera needs ablation.camera_translation_scale > 0")
+        if float(sc) == float((cfg.get("sampling") or {}).get("camera_translation_scale", 1.0)):
+            raise ValueError(f"{case.uid}: swap_camera at the run's own camera_translation_scale ({sc}) would "
+                             "silently be a baseline run")
+        swap_camera = case_camera(case, cfg, grid, float(sc))
     hidden_lat = latent_frames_from_video_frames(parse_frame_ranges(case.hidden_frames), grid)
     q_frames = hidden_lat if (alog.get("query_frames") == "hidden" and hidden_lat) else None
 
@@ -204,19 +216,28 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
                      source_object=src_obj, ablation_tokens=abl_tokens, ablation_keys=abl_keys,
                      boost_tokens=boost_tokens, oracle_tokens=oracle_tokens, query_source=qsrc,
                      height=grid.h, width=grid.w, map_tokens=chosen,
-                     groups=groups, group_queries=queries, hidden_latent=hidden_lat)
+                     groups=groups, group_queries=queries, hidden_latent=hidden_lat, swap_camera=swap_camera)
+
+
+def case_camera(case, cfg: dict, grid: TokenGrid, translation_scale: float) -> torch.Tensor:
+    """The camera the pipeline is given for ``case``, ``(1, 21, 12)`` bfloat16: its requested trajectory relative to
+    ``camera_reference``'s first pose (or its own), translations times ``translation_scale``. One function for the
+    run's camera and swap_camera's other camera, so the two differ only in the factor."""
+    from vmem.data.inputs import load_camera
+
+    return load_camera(case.camera, cfg["paths"]["recammaster_repo"], grid,
+                       reference=getattr(case, "camera_reference", None),
+                       translation_scale=float(translation_scale))[None].to(torch.bfloat16)
 
 
 def generate(pipe, case, cfg: dict, hooks: HookManager | None):
     """Run one clip. Returns (frames as list[PIL.Image], early_stop_step or None)."""
-    from vmem.data.inputs import load_camera, load_source_video
+    from vmem.data.inputs import load_source_video
 
     s = cfg["sampling"]
     grid = grid_from_cfg(cfg)
     video = load_source_video(case.source_video, grid)[None]          # (1, C, T, H, W)
-    camera = load_camera(case.camera, cfg["paths"]["recammaster_repo"], grid,
-                         reference=getattr(case, "camera_reference", None),
-                         translation_scale=float(s.get("camera_translation_scale", 1.0)))[None].to(torch.bfloat16)
+    camera = case_camera(case, cfg, grid, float(s.get("camera_translation_scale", 1.0)))
     neg = s.get("negative_prompt", "default")
     neg = DEFAULT_NEGATIVE_PROMPT if neg == "default" else neg
     torch.manual_seed(int(s["seed"]))

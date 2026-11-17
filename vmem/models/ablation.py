@@ -21,6 +21,7 @@ config surface, ``hooks.ablation.mode``, and both honour ``blocks``, ``steps`` a
 | ``scale_source_attention`` | source keys re-weighted by ``scale`` | everything else |
 | ``mask_object_attention`` | chosen queries cannot attend to chosen keys | everything else |
 | ``boost_key_attention`` | chosen queries see chosen keys with a raised logit (a boost, not a cut) | everything else |
+| ``swap_camera`` | 5c's input: the block encodes another camera (a patch, not a removal) | everything else |
 
 ``identity_attention`` means the kernel returns its value input, so every token attends only to
 itself. That, not a zero kernel, is the definition of removing 5d, because it keeps the per-token
@@ -69,6 +70,7 @@ SWAP_MODES = (
     "scale_source_attention",
     "mask_object_attention",
     "boost_key_attention",
+    "swap_camera",
 )
 # Key sets mask_object_attention can drop (vmem.data.tokens.knockout_keys): the input video's object tokens, or a
 # control with the same number of input tokens per frame drawn away from the object.
@@ -127,6 +129,11 @@ CAUTIONS = {
         "raises the chosen keys' logits for the chosen queries, an input the model never saw in training, and "
         "the other keys lose the same mass; any effect is only meaningful against the same boost of random input "
         "keys (keys: random_input)"
+    ),
+    "swap_camera": (
+        "the chosen blocks see another camera than the rest of the model (the case's requested camera with its "
+        "translations rescaled): a patch from a second input, not a removal; it locates where the camera is read "
+        "into the layout, which is camera control, not memory"
     ),
 }
 
@@ -318,7 +325,28 @@ def _module_classes():
             out = self.encoder(cam_emb)
             return torch.zeros_like(out) if self.active() else out
 
-    return SourceScaledKernel, IdentityKernel, ZeroCameraEncoder, KeyDroppedKernel, KeyBoostedKernel
+    class SwappedCameraEncoder(torch.nn.Module):
+        """``swap_camera``: while active, the block's own encoder encodes ``camera`` (another camera, in the form the
+        blocks receive theirs) instead of the camera the block was given. Moved to the given camera's device and
+        dtype, as the pipeline moves its own (``target_camera.to(dtype, device)``), so swapping every block at every
+        step reproduces a run given that camera exactly."""
+
+        def __init__(self, encoder, camera, active):
+            super().__init__()
+            self.encoder = encoder
+            self.camera = camera
+            self.active = active
+
+        def forward(self, cam_emb):
+            if not self.active():
+                return self.encoder(cam_emb)
+            if tuple(self.camera.shape) != tuple(cam_emb.shape):
+                raise ValueError(f"swap_camera: the other camera has shape {tuple(self.camera.shape)}, but the block "
+                                 f"receives {tuple(cam_emb.shape)}")
+            return self.encoder(self.camera.to(device=cam_emb.device, dtype=cam_emb.dtype))
+
+    return (SourceScaledKernel, IdentityKernel, ZeroCameraEncoder, KeyDroppedKernel, KeyBoostedKernel,
+            SwappedCameraEncoder)
 
 
 def _identity_block_forward(original: Callable, active: Callable[[], bool]) -> Callable:
@@ -360,6 +388,7 @@ def ablated(
     context: Callable[[], dict] | None = None,
     rest_candidates: Any = None,
     audit_steps: list | None = None,
+    camera: Any = None,
 ) -> Iterator[Any]:
     """Apply a module-swap ablation (:data:`SWAP_MODES`) to ``layers`` for the duration of the block.
 
@@ -373,9 +402,14 @@ def ablated(
     most attention on the keys in each latent frame (``tokens_per_frame``), lowering the other candidates of the frame
     to ``rest_mass`` when given (the localisation term). With fixed ``query_tokens``, ``rest_candidates`` plus
     ``rest_mass`` lower, at every call, the candidates that read the keys above ``rest_mass`` (the replace term).
-    ``audit_steps`` limits the audit to those denoising steps.
+    ``audit_steps`` limits the audit to those denoising steps. ``swap_camera`` needs ``camera``: the other camera, in
+    the form the blocks receive theirs (for ReCamMaster the pipeline's ``target_camera``, ``(1, 21, 12)``).
     """
     check_mode(mode)
+    if mode == "swap_camera" and camera is None:
+        raise ValueError("swap_camera needs camera: the other camera, in the form the blocks receive theirs")
+    if camera is not None and mode != "swap_camera":
+        raise ValueError(f"camera applies to swap_camera only, not {mode!r}")
     if rest_candidates is not None:
         if mode != "boost_key_attention" or candidate_tokens is not None:
             raise ValueError("rest_candidates go with the fixed query_tokens of boost_key_attention, "
@@ -422,7 +456,8 @@ def ablated(
 
     blocks = seams.dit_blocks(pipe)
     indices = parse_layers(layers, len(blocks))
-    SourceScaledKernel, IdentityKernel, ZeroCameraEncoder, KeyDroppedKernel, KeyBoostedKernel = _module_classes()
+    (SourceScaledKernel, IdentityKernel, ZeroCameraEncoder, KeyDroppedKernel, KeyBoostedKernel,
+     SwappedCameraEncoder) = _module_classes()
     patcher = Patcher()
 
     def zero_camera(block):
@@ -436,6 +471,9 @@ def ablated(
                 patcher.set(block, "forward", _identity_block_forward(block.forward, active))
             elif mode == "zero_camera":
                 zero_camera(block)
+            elif mode == "swap_camera":
+                owner, attribute = seams.camera_encoder_owner(block)
+                patcher.set(owner, attribute, SwappedCameraEncoder(getattr(owner, attribute), camera, active))
             elif mode == "mask_object_attention":
                 owner, attribute = seams.attention_kernel_owner(block)
                 patcher.set(owner, attribute, KeyDroppedKernel(seams.attention_kernel(block), query_tokens,

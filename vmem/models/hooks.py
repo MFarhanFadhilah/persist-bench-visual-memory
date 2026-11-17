@@ -85,6 +85,9 @@ class TokenInfo:
     groups: np.ndarray | None = None
     group_queries: np.ndarray | None = None
     hidden_latent: list | None = None
+    # swap_camera's other camera (not a token set): the case's requested camera with its translations rescaled, in
+    # the form the pipeline is given its own ((1, 21, 12) bfloat16; vmem.models.recammaster.case_camera)
+    swap_camera: torch.Tensor | None = None
 
 
 @dataclass
@@ -331,6 +334,21 @@ class HookManager:
         elif a.get("keys") is not None:
             raise ValueError("ablation.keys applies to mask_object_attention and boost_key_attention only, "
                              f"not {mode!r}")
+        swap_extra: dict = {}
+        if mode == "swap_camera":
+            # A patch from a second input: the chosen blocks encode the case's own requested camera with its
+            # translations rescaled (an input of the model, so AGENTS.md rule 12 holds); every other block sees
+            # the run's camera.
+            sc = a.get("camera_translation_scale")
+            if isinstance(sc, bool) or not isinstance(sc, (int, float)) or not sc > 0:
+                raise ValueError("swap_camera needs camera_translation_scale > 0: the other camera is the case's own "
+                                 "requested camera with its translations scaled (vmem.data.cameras.relative_poses)")
+            if self.tokens is None or self.tokens.swap_camera is None:
+                raise ValueError("swap_camera needs the other camera (TokenInfo.swap_camera, built by "
+                                 "vmem.models.recammaster.build_token_info)")
+            swap_extra = {"camera": self.tokens.swap_camera}
+        elif a.get("camera_translation_scale") is not None:
+            raise ValueError(f"ablation.camera_translation_scale applies to swap_camera only, not {mode!r}")
         if mode in ablation_modes.SWAP_MODES:
             if a.get("token_mask"):
                 raise ValueError(
@@ -343,7 +361,7 @@ class HookManager:
                     self.pipe, blocks, mode,
                     attention=a.get("attention", "identity"), scale=a.get("scale"),
                     active=is_active, warn=False, query_tokens=query_tokens, drop_tokens=drop_tokens,
-                    target_mass=target_mass, **boost_extra, **boost_extra_audit,
+                    target_mass=target_mass, **boost_extra, **boost_extra_audit, **swap_extra,
                 )
             )
             return
@@ -648,6 +666,12 @@ class HookManager:
                     "selection": getattr(self, "boost_selection", {"queries": "input_frame0_position"}),
                     "oracle": bool(getattr(self, "boost_selection", {}).get("oracle", False)),
                     "audit": getattr(self, "boost_audit", None)}
+            if ablation.get("mode") == "swap_camera":
+                cam = None if self.tokens is None else self.tokens.swap_camera
+                out["ablation"]["camera"] = {
+                    "translation_scale": ablation.get("camera_translation_scale"),
+                    "source": "the case's requested camera, translations scaled (vmem.data.cameras.relative_poses)",
+                    "shape": None if cam is None else list(cam.shape)}
         if self.attn is not None:
             out["attention_log"] = {"blocks": self.attn.blocks, "steps": self.attn.steps,
                                     "num_query_tokens": int(len(self.tokens.query_idx)),

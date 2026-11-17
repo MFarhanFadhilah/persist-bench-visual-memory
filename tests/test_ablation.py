@@ -173,6 +173,39 @@ def test_no_camera_zeroes_only_the_camera_encoder(pipe, x):
         assert not torch.equal(block.self_attn.attn(q, q, v), v)
 
 
+def test_swap_camera_makes_the_block_compute_what_it_computes_for_the_other_camera(pipe, x):
+    """On ReCamMaster's real DiTBlock: swapping the camera of block 0 gives exactly the block's output for the other
+    camera (so swapping every block reproduces a run given that camera), the kernel is untouched, and every module
+    is back afterwards."""
+    block = pipe.dit.blocks[0]
+    before = snapshot(block)
+    torch.manual_seed(2)
+    other = torch.randn_like(pipe.cam)
+    with torch.no_grad():
+        want = block(x, pipe.ctx, other, pipe.tmod, pipe.freqs)
+    plain = pipe.forward(0, x)
+    with ablation.ablated(pipe, [0], "swap_camera", camera=other, warn=False):
+        got = pipe.forward(0, x)
+        assert block.self_attn.attn is before["kernel"]
+    assert torch.equal(got, want) and not torch.equal(got, plain)
+    assert all(snapshot(block)[k] is before[k] for k in before)
+    assert torch.equal(pipe.forward(0, x), plain)
+    with ablation.ablated(pipe, [0], "swap_camera", camera=other, active=lambda: False, warn=False):
+        assert torch.equal(pipe.forward(0, x), plain)                  # outside its window it changes nothing
+
+
+def test_swap_camera_needs_its_camera_in_the_blocks_form_and_no_other_mode_takes_one(pipe, x):
+    with pytest.raises(ValueError, match="swap_camera needs camera"):
+        with ablation.ablated(pipe, [0], "swap_camera", warn=False):
+            pass
+    with pytest.raises(ValueError, match="camera applies to swap_camera only"):
+        with ablation.ablated(pipe, [0], "zero_camera", camera=pipe.cam, warn=False):
+            pass
+    with ablation.ablated(pipe, [0], "swap_camera", camera=torch.randn(1, F + 1, 12), warn=False):
+        with pytest.raises(ValueError, match="shape"):
+            pipe.forward(0, x)
+
+
 def test_the_ladder_is_strictly_nested(pipe, x):
     """5d, then 5c+5d, then 5c+5d+5e must each change the block further, and in that order."""
     plain = pipe.forward(0, x)
@@ -212,7 +245,10 @@ def test_mask_source_attention_cuts_source_keys_for_target_queries(pipe):
 
 
 def swap_kwargs(mode):
-    """Token sets for the modes that need them (mask_object_attention, boost_key_attention)."""
+    """Token sets for the modes that need them (mask_object_attention, boost_key_attention), the other camera for
+    swap_camera."""
+    if mode == "swap_camera":
+        return {"camera": torch.randn(1, F, 12, generator=torch.Generator().manual_seed(5))}
     if mode not in ("mask_object_attention", "boost_key_attention"):
         return {}
     sets = {"query_tokens": torch.arange(PER, 2 * PER), "drop_tokens": torch.arange(S // 2 + 10, S // 2 + 40)}

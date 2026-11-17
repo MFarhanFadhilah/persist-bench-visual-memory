@@ -1,0 +1,110 @@
+"""E3P readout (prereg/E3P.md): the minimal pair's two ends and the camera-prefix patches, each a step-10 preview of
+the lost case, tracked with SAM2 and read on the tower's position.
+
+Per clip: IoU of the tracked tower with the requested footprint per latent frame; iou_visible (mean over latent 1-14),
+iou_hidden (mean over latent 15-20, video frames 60-80), present_hidden (share of latent 15-20 where the track covers
+>= 30 tokens), first_off (first latent frame >= 1 with IoU < 0.2), and "in place" = present_hidden >= 0.5 and
+iou_hidden >= 0.15 (Hans's E2 rule); PSNR per latent frame against the pair's two ends. Then the registered reading:
+gate 1 (the pair holds on this machine), gate 2 (pre_b00-29 reproduces `units` exactly), b* (the smallest prefix in
+place) and the converse (suf_b09-29, suf_b15-29). Tracks missing previews first (track_output_object.py, CPU, ~2.5 min
+each). Writes analysis/e3p_results.json.
+"""
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import _paths  # noqa: E402  (puts the repository on sys.path; locations come from the environment)
+import imageio.v2 as imageio
+import numpy as np
+
+from vmem.analysis.e3m import Clip  # noqa: E402
+
+UID = "Film_Animation_vwTFMeeFads_0000017_obj_0003"
+PREFIX = [2, 5, 8, 11, 14, 17, 23, 29]
+RUNS = ([(c, 1) for c in ["baseline", "units"] + [f"pre_b00-{b:02d}" for b in PREFIX] + ["suf_b09-29", "suf_b15-29"]]
+        + [("baseline", 2), ("units", 2)])
+TRACKER = Path(__file__).resolve().parents[2] / "2026-10-29_e3k-cut-e3s-screen" / "scripts" / "track_output_object.py"
+OFF, VISIBLE, HIDDEN, PRESENT_TOKENS = 0.2, list(range(1, 15)), list(range(15, 21)), 30
+IN_PRESENT, IN_IOU = 0.5, 0.15
+
+
+def frames(p):
+    r = imageio.get_reader(p)
+    out = np.stack([np.asarray(f, np.float32) for f in r])
+    r.close()
+    return out
+
+
+def psnr(a, b):
+    m = float(((a - b) ** 2).mean())
+    return 99.0 if m == 0 else float(10 * np.log10(255 ** 2 / m))
+
+
+def iou(a, b):
+    return float((a & b).sum() / max(1, (a | b).sum()))
+
+
+ref_clip = Clip.load(str(_paths.RESULTS / "outputs" / "E3R" / "baseline" / f"{UID}_s0"))
+ref, _ = ref_clip.object_grids()          # the requested footprint per latent frame (the case's, not the seed's)
+out = {"runs": {}, "rule": {"off": OFF, "inPlace": {"presentHidden": IN_PRESENT, "iouHidden": IN_IOU}}}
+videos = {}
+for cond, seed in RUNS:
+    clip_dir = _paths.RESULTS / "outputs" / "E3P" / cond / f"{UID}_s{seed}"
+    key = f"{cond}_s{seed}"
+    if not (clip_dir / "video.mp4").exists():
+        print(f"{key}: no clip yet")
+        continue
+    name = f"e3p_{key}"
+    if not (_paths.MASKS / f"{name}.npz").exists():
+        subprocess.run([sys.executable, str(TRACKER), name, "--run", f"E3P/{cond}", "--uid", UID, "--subset", "static",
+                        "--seed", str(seed)], check=True, stdout=subprocess.DEVNULL)
+    drawn = np.load(_paths.MASKS / f"{name}.npz")["grid"]
+    videos[key] = frames(clip_dir / "video.mp4")
+    per = [iou(drawn[f], ref[f]) for f in range(ref_clip.frames)]
+    area = drawn.reshape(ref_clip.frames, -1).sum(1)
+    present = float(np.mean([area[f] >= PRESENT_TOKENS for f in HIDDEN]))
+    iou_hidden = float(np.mean([per[f] for f in HIDDEN]))
+    out["runs"][key] = {
+        "condition": cond, "seed": seed, "iouPerFrame": per, "areaPerFrame": area.tolist(),
+        "iouVisible": float(np.mean([per[f] for f in VISIBLE])), "iouHidden": iou_hidden, "presentHidden": present,
+        "firstOff": next((f for f in range(1, ref_clip.frames) if per[f] < OFF), None),
+        "inPlace": bool(present >= IN_PRESENT and iou_hidden >= IN_IOU),
+        "sha256": hashlib.sha256((clip_dir / "video.mp4").read_bytes()).hexdigest()}
+
+for key, r in out["runs"].items():
+    for end in ("baseline", "units"):
+        e = videos.get(f"{end}_s{r['seed']}")
+        if e is not None:
+            r[f"psnrVs_{end}"] = [psnr(e[min(4 * f, len(e) - 1)], videos[key][min(4 * f, len(e) - 1)])
+                                  for f in range(ref_clip.frames)]
+    print(f"{key:<17} in place {'yes' if r['inPlace'] else 'no ':<3}  iou_hidden {r['iouHidden']:.2f}  present "
+          f"{r['presentHidden']:.2f}  iou_visible {r['iouVisible']:.2f}  first_off {r['firstOff']!s:>4}"
+          + (f"  PSNR vs units (mean) {np.mean(r['psnrVs_units']):5.1f}" if "psnrVs_units" in r else ""))
+
+R = out["runs"]
+reading = {}
+if "baseline_s1" in R and "units_s1" in R:
+    reading["gate1_pairHolds"] = (not R["baseline_s1"]["inPlace"]) and R["units_s1"]["inPlace"]
+if "pre_b00-29_s1" in R and "units_s1" in R:
+    same = R["pre_b00-29_s1"]["sha256"] == R["units_s1"]["sha256"]
+    reading["gate2_modeCheck"] = {"identicalFile": same,
+                                  "minPsnr": float(min(psnr(a, b) for a, b in zip(videos["pre_b00-29_s1"],
+                                                                                 videos["units_s1"])))}
+if reading.get("gate1_pairHolds") and reading.get("gate2_modeCheck", {}).get("identicalFile"):
+    placed = {b: R[f"pre_b00-{b:02d}_s1"]["inPlace"] for b in PREFIX if f"pre_b00-{b:02d}_s1" in R}
+    b_star = next((b for b in PREFIX if placed.get(b)), None)
+    reading["prefixInPlace"] = placed
+    reading["bStar"] = b_star
+    reading["monotone"] = b_star is None or all(placed.get(b, True) for b in PREFIX if b >= b_star)
+    reading["depth"] = ("early (blocks 0-8)" if b_star is not None and b_star <= 8 else
+                        "middle (blocks 0-11 to 0-17)" if b_star is not None and b_star <= 17 else
+                        "late or only the whole stack")
+    reading["converse"] = {s: R[f"{s}_s1"]["inPlace"] for s in ("suf_b09-29", "suf_b15-29") if f"{s}_s1" in R}
+if "baseline_s2" in R and "units_s2" in R:
+    reading["seed2_pairHolds"] = (not R["baseline_s2"]["inPlace"]) and R["units_s2"]["inPlace"]
+out["reading"] = reading
+print(json.dumps(reading, indent=1))
+(_paths.ANALYSIS / "e3p_results.json").write_text(json.dumps(out, separators=(",", ":")))
+print("wrote", _paths.ANALYSIS / "e3p_results.json")

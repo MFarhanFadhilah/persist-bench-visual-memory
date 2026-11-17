@@ -1,0 +1,74 @@
+# E3P — camera-prefix patch: which blocks turn the camera into the layout?
+
+Written 16 Nov 2026, before the first clip. Commit before the first clip; changes afterwards go under *Amendments*.
+
+- **Owner:** Jiwon
+- **Configs:** `configs/e3p_camera_patch.yaml` (seed 1, the sweep) and `configs/e3p_ends_s2.yaml` (seed 2, the pair's
+  two ends). New extension point: `hooks.ablation.mode: swap_camera` (`vmem/models/ablation.py`), with
+  `camera_translation_scale`. The other camera is built by `vmem.models.recammaster.case_camera`, the same function
+  that builds the run's camera, through the data layer's `sampling.camera_translation_scale` path
+  (`vmem/data/cameras.py`, merged from main for this).
+- **Why: patch, not ablation.** E3D removed a group's self-attention and asked what is lost. A patch gives a block
+  what it would have computed in a run that works and asks whether that is enough to fix the run that fails. The
+  camera reaches a ReCamMaster block in one place only: `cam_encoder` of the requested pose, added to the
+  self-attention input, the same 12 numbers for every token of a latent frame (`wan_video_dit.py`, `DiTBlock.forward`).
+  So the layout must be built from the camera by the blocks' attention. Jiwon's hypothesis (16 Nov): the early blocks
+  decide the overall layout.
+- **The minimal pair (Hans's E2, `hans-model-experiments`, `notebooks/hans_e1/PREREG.md`, 16 Nov; Colab, step-10
+  previews).** The former lost case at **seed 1**: with the requested camera as given (x1.0) the tower is not in place
+  (iou_visible 0.09, iou_hidden 0, off position from latent 2); with its translations scaled by 0.1794
+  (`prereg/E0C.md`'s factor; rotations unchanged) it is in place (iou_hidden 0.35, iou_visible 0.74). Seed 2: 0.27 /
+  off at latent 7 vs in place (0.26 / 0.84). Seed 0 at x0.1794 is not in place (off at latent 11, iou_hidden 0), so
+  seed 0 is not a pair. Hans's clips are not byte-identical to ours (his note: a Colab environment, PSNR 26.8 dB
+  against an older clip), so gate 1 re-establishes the pair on this machine.
+- **Run.** ReCamMaster @ `fcf98bc`, CFG 5, 50-step schedule, prompt `caption_final` (sha256 `d6e94dd5ee5f…`, identical to
+  E3M-E3D's), poses relative to the input camera's first pose, case table `~/e3r_cases.csv`. Every clip stops after
+  step 10 (11 of 50 steps); its video is the decoded clean-video estimate at that step. No logging. One NVIDIA L4
+  (`vmem-e3m`).
+- **Case.** `Film_Animation_vwTFMeeFads_0000017_obj_0003` (static; hidden video frames 60-80 = latent 15-20).
+- **Conditions, seed 1.** `baseline` (x1.0); `units` (x0.1794 through `sampling.camera_translation_scale`);
+  `pre_b00-b` for b = 2, 5, 8, 11, 14, 17, 23, 29 (`swap_camera`: blocks 0..b encode the x0.1794 camera, blocks
+  b+1..29 the run's x1.0 camera; every step the clip runs, both CFG passes); `suf_b09-29` and `suf_b15-29` (x0.1794
+  only from block 9 / 15 on). **Seed 2:** `baseline`, `units`.
+- **Rule 12.** The patched camera is the case's own requested camera, rescaled: an input of the model. No reference
+  pixels or masks touch the generation; the reference mask is used only to read the outcome.
+- **Readout, per clip** (`experiments/jiwon/2026-11-16_camera-prefix-patch/scripts/e3p_results.py`; SAM2 track of
+  the preview prompted with the input mask at frame 0, one video frame per latent frame, 30 x 52 token grid): IoU of
+  the tracked tower with the requested footprint per latent frame; `iou_visible` (mean over latent 1-14),
+  `iou_hidden` (mean over latent 15-20), `present_hidden` (share of latent 15-20 where the track covers >= 30
+  tokens), `first_off` (first latent >= 1 with IoU < 0.2). **In place** = `present_hidden` >= 0.5 and `iou_hidden`
+  >= 0.15 (Hans's E2 rule, so the calls line up with his).
+- **Gate 1 (the pair).** At seed 1, `baseline` is not in place and `units` is in place. If not, no switch point is
+  claimed: the sweep is reported as IoU curves only, and seed 2's two ends decide whether seed 2 carries a sweep
+  next (an amendment).
+- **Gate 2 (the mode does what it says).** `pre_b00-29` swaps every block at every step, so it must reproduce
+  `units` exactly: the same video file (sha256). If not, stop: no `swap_camera` condition is read until the
+  difference is found.
+- **Primary outcome.** b* = the smallest b in {2, 5, 8, 11, 14, 17, 23, 29} whose `pre_b00-b` is in place.
+- **Decision rule.** b* <= 8: the first nine blocks' reading of the camera sets the layout (H(a) holds). b* in 11-17:
+  the layout is set in the middle blocks (where the ledger sees camera-dependent placement, blocks 6-15). b* = 23 or
+  29: set late, or only by the stack as a whole (H(a) fails). If a larger prefix is not in place while a smaller one
+  is, b* is reported with the exceptions and is not called a clean switch.
+- **Converse (secondary decision).** `suf_b09-29` in place: blocks 9-29 can set the layout on their own, overriding
+  the early blocks' x1.0 reading. `suf_b09-29` not in place while `pre_b00-08` is: the early blocks are enough and
+  are needed (the strongest form of H).
+- **Hypothesis (H).** (a) b* <= 8; (b) `suf_b09-29` is not in place.
+- **Secondary.** Per-latent IoU curves, `first_off` and `iou_visible` against b (how much of the fix each prefix
+  carries); PSNR per latent frame of every preview against the pair's two ends (does the whole picture move toward
+  `units`, not only the tower?); the frames by eye.
+- **Not a memory measurement.** The camera thread (`prereg/E0C.md`, amendment 2026-11-15): E3P locates where a
+  camera becomes a layout. The step-10 previews show placement reliably, not whether the tower survives the hidden
+  frames (E3D), so "in place" here is a placement call.
+- **Next, if b* is found (an amendment, not run now).** Patch only the attention routing at the blocks around b*: the
+  `units` run's queries and keys with this run's values. If that alone fixes the layout, the decisive difference is
+  in attention, and the `units` run's attention pattern there is the target for a boost; if it takes the whole block
+  output, the lever is not attention.
+- **Test.** Descriptive. One case, one seed for the sweep, plus seed 2's two ends.
+- **Budget.** 14 previews x ~9 min on the L4 (`--dry-run`: 108 + 18 min) plus two model loads, ~2.2 h, ~$1.8; caps
+  $2.20 and $0.50.
+- **Not verified before the run.** `swap_camera` was checked on CPU only: on ReCamMaster's real `DiTBlock` (swapping
+  a block's camera gives exactly that block's output for the other camera) and on the stand-in (swapping every block
+  equals generating with the other camera; nothing is left behind). Gate 2 is the check on the GPU.
+- **Stop conditions.** Gate 2 fails; a clip fails twice.
+
+## Amendments

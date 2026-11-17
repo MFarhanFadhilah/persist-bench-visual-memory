@@ -1,6 +1,6 @@
 # E3S2 - is the Comedy flamingo case a true "lost" clip? (memory thread)
 
-- **Owner:** Jiwon · **Started:** 2026-11-16 · **Status:** launching
+- **Owner:** Jiwon · **Started:** 2026-11-16 · **Status:** skipped 2026-11-17 00:39 UTC: the case's media is not on the VM (not under `~/data/dynamic/`); needs `pb_prepared.zip` (team Drive) or a rebuild, both a download (ask)
 - **Question:** with our caption and seeds, does ReCamMaster follow the requested camera on
   `Comedy_8lCTOnkF5jQ_0000003_obj_0000` and still lose the flamingo in the hidden frames?
 - **Pre-registration:** `prereg/E3M.md`, amendment 7 (calls per seed: kept / lost / camera failure; decision over 3
