@@ -567,3 +567,22 @@ A clip-seed is in place when present_hidden ≥ 0.5 and iou_hidden ≥ 0.15.
   "failure" that is in place at x1.0 simply cannot gain.
 - With 18 cases and 2 seeds, this is a screen, not an estimate of an effect size.
 **Budget.** About 108 × 9.5 min ≈ 17 h on an L4, ≈ 33 Colab units. Stop if units fall below 15.
+
+## E2C — result (17 Nov 2026) (Hans)
+All 108 clips made and checked; nothing missing. Registered verdict (e2c_read.py): **no setting passes, so no
+camera-size fix goes to full runs.**
+- x0.1794: failures in place 8/24 against 4/24 for x1.0 (gain +4, needed +6), so it does not help. Kept cases in
+  place 5/12 against 8/12, mean iou_hidden 0.22 against 0.26, so it harms.
+- fwd0.1794: failures 5/24 (+1), so it does not help. Kept cases 10/12, iou_hidden 0.31, so no harm.
+
+### Exploratory, NOT pre-registered: E2C by selection cell
+Clip-seeds in place, as x1.0 / x0.1794 / fwd0.1794:
+- Failures: 10–25 forward 0/4/1; >25 forward 0/2/0; ≤10 forward 0/0/1; 10–25 backward 3/0/2; ≤10 backward 1/1/1;
+  >25 backward 0/1/0.
+- Kept: 10–25 forward 1/0/1; >25 forward 1/1/1; the others 2/2/2, 2/1/2, 1/0/2, 1/1/2.
+
+Reading: the full shrink fixes forward moves with paths over 10 (0/8 → 6/8) and breaks backward 10–25 ones (3/4 →
+0/4). Shrinking only the forward component does not reproduce the gain (1/8), so what hurts on long forward moves
+is not the forward component alone. A conditional rule (×0.1794 only for forward moves with a path over 10) would
+have passed E2C's rule on these cases. It was chosen after seeing the results, though, so it must be registered and
+tested on fresh cases before it counts.
