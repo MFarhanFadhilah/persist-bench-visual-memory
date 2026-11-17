@@ -1,6 +1,7 @@
 # E3P — camera-prefix patch: which blocks turn the camera into the layout?
 
-Written 16 Nov 2026, before the first clip. Commit before the first clip; changes afterwards go under *Amendments*.
+Written 16 Nov 2026, before the first clip; revised 17 Nov before the first clip (review: the image-broken guard and
+the size ratio below). Changes after the first clip go under *Amendments*.
 
 - **Owner:** Jiwon
 - **Configs:** `configs/e3p_camera_patch.yaml` (seed 1, the sweep) and `configs/e3p_ends_s2.yaml` (seed 2, the pair's
@@ -11,7 +12,8 @@ Written 16 Nov 2026, before the first clip. Commit before the first clip; change
 - **Why: patch, not ablation.** E3D removed a group's self-attention and asked what is lost. A patch gives a block
   what it would have computed in a run that works and asks whether that is enough to fix the run that fails. The
   camera reaches a ReCamMaster block in one place only: `cam_encoder` of the requested pose, added to the
-  self-attention input, the same 12 numbers for every token of a latent frame (`wan_video_dit.py`, `DiTBlock.forward`).
+  self-attention input, the same 12 numbers for every token of a latent frame, in the generated and the input video
+  alike (`wan_video_dit.py`, `DiTBlock.forward`: `cam_encoder`, then `repeat(1, 2, 1)`, then over the frame's tokens).
   So the layout must be built from the camera by the blocks' attention. Jiwon's hypothesis (16 Nov): the early blocks
   decide the overall layout.
 - **The minimal pair (Hans's E2, `hans-model-experiments`, `notebooks/hans_e1/PREREG.md`, 16 Nov; Colab, step-10
@@ -37,7 +39,14 @@ Written 16 Nov 2026, before the first clip. Commit before the first clip; change
   the tracked tower with the requested footprint per latent frame; `iou_visible` (mean over latent 1-14),
   `iou_hidden` (mean over latent 15-20), `present_hidden` (share of latent 15-20 where the track covers >= 30
   tokens), `first_off` (first latent >= 1 with IoU < 0.2). **In place** = `present_hidden` >= 0.5 and `iou_hidden`
-  >= 0.15 (Hans's E2 rule, so the calls line up with his).
+  >= 0.15 (Hans's E2 rule, so the calls line up with his). **Image broken:** mixing two cameras in one pass is an
+  input the model never saw, so a swap clip whose mean PSNR over latent 0-3 is below the lower of 15 dB and the two
+  ends' own PSNR over latent 0-3, against *both* ends, is flagged; it is image broken only if its frames confirm it
+  by eye (no coherent scene: smeared, foggy or collapsed texture), shown in the log. An image-broken clip's in-place
+  call is not read and counts as not in place for b* and the converse; b* is also reported ignoring every flag and
+  excluding every flag. Calibration (17 Nov, E3D's step-10 previews of this case against its baseline, latent 0-3):
+  eight groups 18-21 dB, `drop_b00-02` 12.5, `drop_b27-29` 13.7, a different scene 10.2; so a fixed 15 dB can catch
+  a valid clip when the pair's ends are themselves far apart, hence the relative limit and the eye.
 - **Gate 1 (the pair).** At seed 1, `baseline` is not in place and `units` is in place. If not, no switch point is
   claimed: the sweep is reported as IoU curves only, and seed 2's two ends decide whether seed 2 carries a sweep
   next (an amendment).
@@ -55,7 +64,12 @@ Written 16 Nov 2026, before the first clip. Commit before the first clip; change
 - **Hypothesis (H).** (a) b* <= 8; (b) `suf_b09-29` is not in place.
 - **Secondary.** Per-latent IoU curves, `first_off` and `iou_visible` against b (how much of the fix each prefix
   carries); PSNR per latent frame of every preview against the pair's two ends (does the whole picture move toward
-  `units`, not only the tower?); the frames by eye.
+  `units`, not only the tower?); the tracked tower's size over the hidden frames against the requested footprint's
+  (an IoU rule can pass a tower that is too big: Hans's E2 note); the frames by eye.
+- **What "early blocks decide" means here.** A conflict test: blocks after b keep reading the x1.0 camera. A small
+  b* says the first blocks' reading wins over everything later; `suf_b09-29` failing says the later blocks cannot
+  recover from a wrong early reading. Whether the layout is already *readable* from block b's state in a normal run
+  is a different (representational) question, not tested here.
 - **Not a memory measurement.** The camera thread (`prereg/E0C.md`, amendment 2026-11-15): E3P locates where a
   camera becomes a layout. The step-10 previews show placement reliably, not whether the tower survives the hidden
   frames (E3D), so "in place" here is a placement call.
