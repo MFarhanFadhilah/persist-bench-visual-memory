@@ -86,3 +86,15 @@ the size ratio below). Changes after the first clip go under *Amendments*.
 - **Stop conditions.** Gate 2 fails; a clip fails twice.
 
 ## Amendments
+
+### 1 — 17 Nov 2026, 04:31 UTC: a not-in-place swap clip is checked by eye for a collapse
+
+Registered while E3P's first clips were running, before any E3P output was downloaded or seen. E3D's readout
+(finished 17 Nov ~04:25 UTC) showed that removing attention can dissolve a step-10 preview after frame 0 - no tower and
+no coherent scene (`drop_b12-14`, `drop_b18-20`, `drop_b24-26`, by eye) - while its PSNR over latent 0-3 against the
+baseline stays 17-21 dB, so the latent-0-3 flag above cannot catch it; and a sharpness measure (mean |Laplacian| over
+video frames 16-80) does not separate dissolved from intact previews (0.78-0.86 vs 0.74-0.96 of the baseline). A
+collapse can only turn a call into "not in place". So every swap clip called not in place is also checked by eye on
+the readout's frame strip (frames 0, 8, 16, 32, 48, 64, 80; `figures/e3p_strip.png`): no coherent scene -> image
+broken, treated as a confirmed flag. The eye cannot remove a clip that is in place and unflagged. b* is still reported
+ignoring every flag and eye call, so the effect of this check is visible.

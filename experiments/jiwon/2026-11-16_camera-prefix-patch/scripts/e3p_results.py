@@ -6,7 +6,8 @@ iou_hidden (mean over latent 15-20, video frames 60-80), present_hidden (share o
 >= 30 tokens), first_off (first latent frame >= 1 with IoU < 0.2), and "in place" = present_hidden >= 0.5 and
 iou_hidden >= 0.15 (Hans's E2 rule); PSNR per latent frame against the pair's two ends; a "broken?" flag for a swap
 clip whose mean PSNR over latent 0-3 is below min(15 dB, the two ends' own PSNR over latent 0-3) against both ends,
-and "image broken" only where the eye confirms a flag (--eye-broken pre_b00-14_s1,...); the tracked size over the
+and "image broken" only where the eye confirms a flag or calls a not-in-place swap clip a collapse (amendment 1;
+--eye-broken pre_b00-14_s1,..., looking at figures/e3p_strip.png, frames 0 8 16 32 48 64 80); the tracked size over the
 hidden frames against the requested footprint's (secondary: an IoU rule can pass an object that is too big). Then the
 registered reading: gate 1 (the pair holds on this machine), gate 2 (pre_b00-29 reproduces `units` exactly), b* (the
 smallest prefix in place, also shown ignoring every flag and excluding every flag), and the converse (suf_b09-29,
@@ -91,7 +92,10 @@ for key, r in out["runs"].items():           # second pass: the flags (they need
     limit = min(BROKEN_DB, float(np.mean(ends[:4]))) if ends else BROKEN_DB
     r["psnrEarly"], r["brokenLimit"] = early, limit
     r["brokenFlag"] = bool(r["condition"] not in ("baseline", "units") and len(early) == 2 and max(early) < limit)
-    r["imageBroken"] = bool(r["brokenFlag"] and key in EYE_BROKEN)
+    # the eye confirms a flag, or calls a not-in-place swap clip a collapse (amendment 1); it cannot remove a clip that
+    # is in place and unflagged
+    swap = r["condition"] not in ("baseline", "units")
+    r["imageBroken"] = bool(key in EYE_BROKEN and (r["brokenFlag"] or (swap and not r["inPlace"])))
     print(f"{key:<17} in place {'yes' if r['inPlace'] else 'no ':<3}  iou_hidden {r['iouHidden']:.2f}  present "
           f"{r['presentHidden']:.2f}  iou_visible {r['iouVisible']:.2f}  first_off {r['firstOff']!s:>4}  size "
           f"{r['sizeRatioHidden']:.2f}x" + (f"  PSNR(0-3) vs base/units {early[0]:.1f}/{early[1]:.1f}"
@@ -118,6 +122,8 @@ if reading.get("gate1_pairHolds") and reading.get("gate2_modeCheck", {}).get("id
     reading["brokenFlags"] = sorted(k for k, r in R.items() if r["brokenFlag"])
     reading["imageBroken"] = sorted(k for k, r in R.items() if r["imageBroken"])
     reading["eyeCheckPending"] = sorted(set(reading["brokenFlags"]) - EYE_BROKEN)
+    reading["eyeCheckList"] = sorted(k for k, r in R.items() if r["brokenFlag"] or (
+        r["condition"] not in ("baseline", "units") and not r["inPlace"]))      # amendment 1: look at these
     for name, excluded in (("bStarIgnoringFlags", lambda r: False), ("bStarExcludingFlags", lambda r: r["brokenFlag"])):
         calls = prefix_calls(excluded)
         reading[name] = next((b for b in PREFIX if calls.get(b)), None)
@@ -132,5 +138,16 @@ if "baseline_s2" in R and "units_s2" in R:
     reading["seed2_pairHolds"] = (not R["baseline_s2"]["inPlace"]) and R["units_s2"]["inPlace"]
 out["reading"] = reading
 print(json.dumps(reading, indent=1))
+if videos:                                   # the frame strip for the eye check (amendment 1): frames 0 8 16 32 48 64 80
+    from PIL import Image, ImageDraw
+    rows = []
+    for key in out["runs"]:
+        tiles = [Image.fromarray(videos[key][i].astype(np.uint8)).resize((208, 120)) for i in (0, 2, 4, 8, 12, 16, 20)]
+        lab = Image.new("RGB", (130, 120), "white")
+        ImageDraw.Draw(lab).text((4, 52), key, fill="black")
+        rows.append(np.concatenate([np.asarray(lab)] + [np.asarray(t) for t in tiles], axis=1))
+    _paths.FIGURES.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.concatenate(rows, axis=0)).save(_paths.FIGURES / "e3p_strip.png")
+    print("wrote", _paths.FIGURES / "e3p_strip.png")
 (_paths.ANALYSIS / "e3p_results.json").write_text(json.dumps(out, separators=(",", ":")))
 print("wrote", _paths.ANALYSIS / "e3p_results.json")
