@@ -1,0 +1,26 @@
+# hans_e1 S1, rotate: every source frame (and mask) turned to the requested start view, input cameras rotated to match.
+# Pre-registration: notebooks/hans_e1/PREREG.md ("S1"); notebook: notebooks/hans_e1/s1_colab.ipynb; media made by
+# start_fix.py. The case table is given with --set cases.table=<the S1 table for this setting>; every row is run.
+# Outputs: outputs/hans_e1_s1/rotate/<uid>_s<seed>/ (video.mp4 = the step-10 estimate).
+inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
+experiment: hans_e1_s1
+
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<the S1 table for this setting>
+  uids: null                         # every row of that table (6 cases)
+
+conditions:
+  - name: rotate
+
+seeds: [0, 1]
+
+hooks:
+  tweedie:
+    stop_after: 10                   # judged on object position at step 10 (check B)
+
+compute:
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units (its Resources panel shows the rate)
+  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4; the planner scales it to 11 steps
+  vae_minutes: 1.9
+  max_usd: 2.00

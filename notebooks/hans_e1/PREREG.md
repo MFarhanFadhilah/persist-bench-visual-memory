@@ -586,3 +586,43 @@ Reading: the full shrink fixes forward moves with paths over 10 (0/8 → 6/8) an
 is not the forward component alone. A conditional rule (×0.1794 only for forward moves with a path over 10) would
 have passed E2C's rule on these cases. It was chosen after seeing the results, though, so it must be registered and
 tested on fresh cases before it counts.
+
+## S1 — start-view fix (registered 17 Nov 2026, before any S1 clip) (Hans)
+**Why.** ReCamMaster copies its source video's frame 0 (E2 diagnostic), but the requested camera starts turned
+1–12 deg away from the input camera with no shift (start check: shift 0 in all 1,903 cases). On cases with a poor
+start, this costs PersistBench's position metric (Start vs motion continuity: ReCamMaster mc_vis +0.38 from overlap 0
+to 1). The literature review found no published training-free calibration for ReCamMaster. Re-anchoring the
+conditioning view (cf. CamTrol++'s warp-then-generate) was the best-matched lever.
+**Method** (start_fix.py; training-free; uses only the input video, its masks and cameras, and the requested camera).
+A pure rotation moves the image by the homography H = K R K⁻¹, so no depth is needed. The border opened by the turn
+is filled by repeating the edge pixels.
+- frame0: the source's frame 0 and its mask are turned to the requested start view; cameras unchanged.
+- rotate: every source frame and mask is turned, and the input cameras are rotated to match (c2w_i · R), so the
+  requested path, seen from the new input start, begins with no turn.
+- x1.0: the input as given, regenerated in the same environment as the variants.
+**Cases (6).** Poor start (start_overlap): 4AEMa 0.37, 6qYUT 0.23, VmhpQ 0.13, NUIUe 0.04. Good-start controls:
+vwTFM 0.84, sjaI08 0.81. Prompts are exactly those used in E2 and E2C. yd5rm is excluded: its scene breaks down at
+x1.0 for path reasons.
+**Run.** Seeds 0 and 1. Step 10. 832×480, 81 frames, CFG 5. 36 clips. Configs: s1_x1.yaml, s1_frame0.yaml,
+s1_rotate.yaml. Notebook: s1_colab.ipynb.
+**Gate (before any generation).** On the poor-start cases, the mean frame-0 IoU between the turned input mask and the
+requested-view mask must rise by at least +0.20 over the original. If it does not, stop: the rotation convention is
+wrong.
+**Primary outcome.** tower.py, with SAM2 prompted by each setting's own frame-0 source mask. iou_visible: the overlap
+with the requested position while the object is in view, which tracks motion continuity.
+**Decision rule** (s1_read.py):
+- A variant WORKS if, on the 8 poor-start case-seed pairs, its iou_visible beats x1.0's in at least 6 AND the mean
+  gain is at least 0.05.
+- It does NO HARM if (i) its poor-start hidden-frame in-place count (present_hidden ≥ 0.5, iou_hidden ≥ 0.15) is at
+  most 1 below x1.0's, and (ii) on the 4 control clip-seeds its mean iou_visible is at least 90% of x1.0's and its
+  in-place count is at most 1 below.
+- If both variants pass, the larger mean gain is adopted. Within 0.01 of each other, rotate is adopted.
+- If neither passes, no start fix is adopted.
+- If any check is missing, the verdict is not final. If the x1.0 cell cannot be completed for budget reasons, the
+  E2/E2C x1.0 clips stand in for the missing ones, and the result says so.
+**Limits.**
+- Step-10 judging.
+- tower.py's iou_visible approximates motion continuity; permanence is not measured.
+- 6 cases and 2 seeds make this a screen.
+- The repeated-edge border is visible in the turned input.
+**Budget.** About 36 × 9.5 min ≈ 6 h on an L4, ≈ 11–12 Colab units.
