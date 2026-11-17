@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Object Direction Explained</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+<style>
+:root {
+  --bg: #f7f8f9; --surface: #ffffff; --ink: #15181b; --ink-2: #4a5058; --muted: #737a83; --line: #e2e5e9;
+  --accent: #2a78d6; --warn: #b05a00; --code-bg: #f0f2f5; --code-ink: #1d2329;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101214; --surface: #171a1d; --ink: #eef0f2; --ink-2: #b9bfc6; --muted: #8a919a; --line: #262b30;
+    --accent: #3987e5; --warn: #f0b44c; --code-bg: #1c2024; --code-ink: #e3e7ea; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101214; --surface: #171a1d; --ink: #eef0f2; --ink-2: #b9bfc6; --muted: #8a919a; --line: #262b30;
+  --accent: #3987e5; --warn: #f0b44c; --code-bg: #1c2024; --code-ink: #e3e7ea; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 40px 16px 96px; display: grid; gap: 44px; }
+section { display: grid; gap: 14px; min-width: 0; }
+h1 { font-size: clamp(28px, 4.4vw, 40px); line-height: 1.12; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 23px; margin: 0; }
+h3 { font-size: 16px; margin: 4px 0 0; }
+p, li { color: var(--ink-2); margin: 0; }
+strong { color: var(--ink); }
+.eyebrow { font: 500 12px ui-monospace, Menlo, monospace; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 18px; color: var(--ink); }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+.toc a, a { color: var(--accent); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
+.plain, .caveat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 6px; }
+.caveat strong { color: var(--warn); }
+pre { margin: 0; background: var(--code-bg); color: var(--code-ink); border-radius: 8px; padding: 14px 16px; overflow-x: auto;
+  font: 13px/1.55 ui-monospace, "SFMono-Regular", Menlo, monospace; }
+code { font: .9em ui-monospace, "SFMono-Regular", Menlo, monospace; }
+.src { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
+figure { margin: 0; display: grid; gap: 8px; }
+figure img { width: 100%; height: auto; background: #fff; border-radius: 8px; border: 1px solid var(--line); }
+figcaption { font-size: 14px; color: var(--muted); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 12px ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.scroll { overflow-x: auto; }
+ol, ul { padding-left: 20px; display: grid; gap: 8px; margin: 0; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+
+<section>
+  <div class="eyebrow">PersistBench · ReCamMaster · circuit analysis</div>
+  <h1>Does ReCamMaster keep the object as a direction after it leaves the view?</h1>
+  <p class="lede">This page explains, step by step, the measurement behind sections d and e of the milestone
+  (<a href="milestone_d_e.md">milestone_d_e.md</a>), and shows the code that reproduces every number and figure
+  in it.</p>
+  <nav class="toc" aria-label="Contents">
+    <a href="#idea">1 The idea</a><a href="#data">2 The data</a><a href="#regions">3 Regions</a>
+    <a href="#direction">4 Object direction</a><a href="#strength">5 Strength</a><a href="#pr">6 Concentration</a>
+    <a href="#controls">7 Controls</a><a href="#denoise">8 Over denoising</a><a href="#results">9 Results</a>
+    <a href="#limits">10 Limits</a><a href="#reproduce">11 Reproduce</a><a href="#next">12 Next</a>
+  </nav>
+</section>
+
+<section id="idea">
+  <h2>1 · The idea in plain words</h2>
+  <p>Inside the model, every token (a 16×16-pixel patch of one latent frame) carries a list of 1536 numbers,
+  the <strong>residual stream</strong>. Each of the 30 transformer blocks reads this list and adds to it. If
+  the model "remembers" an object, some pattern in these numbers should keep marking where the object is,
+  even in frames where the input video no longer shows it.</p>
+  <p>We look for that pattern as a <strong>direction</strong>: an arrow in the 1536-dimensional space that
+  points from "background" to "object". We find the arrow where we know the object is (the input video while
+  it shows the object) and then ask how far the generated video's invisible frames still point along it.</p>
+  <div class="plain"><p><strong>Analogy.</strong> Think of each token as a point on a map with 1536 axes. Object
+  tokens and background tokens sit in different places. The arrow from the average background point to the
+  average object point is the object direction. A generated region that sits far along that arrow "looks like
+  the object" to the model.</p></div>
+</section>
+
+<section id="data">
+  <h2>2 · The data</h2>
+  <p>One baseline generation of the E3M run (28 Oct 2026; repo <code>8863939</code>, ReCamMaster
+  <code>fcf98bc</code>, seed 0, 50 steps, CFG 5). The case is
+  <code>People_Blogs_4AEMa_Zt4_4_0000007_obj_0000</code>: a static scene whose building leaves the input view
+  and which ReCamMaster keeps. Its invisible latent frames are 16–20 (video frames 64–80).</p>
+  <p>During that run, <code>vmem.models.attention_groups</code> saved the <em>mean</em> residual vector of every
+  region after every block, at 11 denoising steps (0, 5, …, 45, 49):
+  <code>attn_groups_residual.npy</code>, shape (11 steps, 30 blocks, 126 regions, 1536). Its index,
+  <code>logs.npz</code>, says which region every token belongs to. Nothing else is needed.</p>
+</section>
+
+<section id="regions">
+  <h2>3 · Regions</h2>
+  <p>The model sees two videos side by side: the generated one (video 0) and the input (video 1), each 21 latent
+  frames of 30×52 tokens. In every frame of both videos the tokens are split into three regions:</p>
+  <ul>
+    <li><strong>object</strong> $o$: the tokens under the object's mask;</li>
+    <li><strong>near ring</strong>: tokens within 2 tokens of the object but not on it;</li>
+    <li><strong>background</strong>: everything else.</li>
+  </ul>
+  <p>2 videos × 21 frames × 3 kinds = <strong>126 regions</strong>. A region's id is
+  <code>(video × 21 + frame) × 3 + kind</code>. The input-side masks come from the input view. The
+  generated-side masks come from the reference view: fine for <em>looking</em>, never used to change what is
+  generated (AGENTS.md rule 12).</p>
+  <pre><code># vmem/analysis/e3m.py (existing reader, reused)
+def gid(self, video: int, frame: int, kind: int) -> int:
+    """Group id: generated video 0, input video 1."""
+    return (video * self.frames + frame) * 3 + kind</code></pre>
+</section>
+
+<section id="direction">
+  <h2>4 · The object direction $u$</h2>
+  <p>At each step $s$ and block $b$, using <strong>only the input video</strong>, over the frames where the input
+  shows the object:</p>
+  $$u^{s,b} = \bar r^{s,b}\big(O_{\text{in}}\big) - \bar r^{s,b}\big(B_{\text{in}}\big)$$
+  <p>$\bar r(O_{\text{in}})$ is the average of the object regions' mean vectors, weighted by how many tokens each
+  region has; $\bar r(B_{\text{in}})$ is the same for the background. Their difference is the arrow from
+  background to object.</p>
+  <pre><code>def _mean(x, clip, groups):
+    """Size-weighted mean of the group means x[groups] (G, width) -> (width,)."""
+    w = clip.sizes[groups].astype(np.float64)
+    return (np.asarray(x[groups], np.float64) * w[:, None]).sum(0) / w.sum()
+
+def direction(x, clip, kind=OBJECT):
+    """Input kind minus input background over the input frames that show the object."""
+    frames = clip.input_visible
+    return _mean(x, clip, clip.groups(INPUT, frames, kind)) - _mean(x, clip, clip.groups(INPUT, frames, BACKGROUND))</code></pre>
+  <p class="src">excerpt of vmem/analysis/object_direction.py</p>
+</section>
+
+<section id="strength">
+  <h2>5 · Strength $\pi$: how much of the arrow a generated frame carries</h2>
+  <p>For a generated frame $t$, take its own object-minus-background difference and project it onto $u$,
+  divided by $u$'s own length squared:</p>
+  $$\pi^{s,b}_t = \frac{\big(\bar r^{s,b}_{O_{\text{gen}}(t)} - \bar r^{s,b}_{B_{\text{gen}}(t)}\big)^{\top} u^{s,b}}{\lVert u^{s,b}\rVert^{2}}$$
+  <ul>
+    <li>$\pi = 0$: the generated region does not differ from its background along $u$;</li>
+    <li>$\pi = 1$: it differs as much as the input's object does from the input's background.</li>
+  </ul>
+  <p>We average $\pi_t$ over the <strong>invisible frames</strong> (16–20, the memory test) and, as the
+  within-case control, over the generated frames where the input still shows the object (0–13). The same
+  projection of the <strong>near ring</strong>'s difference to the background tells whether the neighbourhood
+  of the object carries the arrow too.</p>
+  <pre><code>def contrasts(x, clip, frames, kind=OBJECT):
+    """Per generated frame, x[kind] - x[background], (n, width); frames with an empty group are skipped."""
+    ...
+
+def strength(x, clip, u, frames, kind=OBJECT):
+    c = contrasts(x, clip, frames, kind)
+    return float(np.mean(c @ u) / (u @ u)) if len(c) else float("nan")</code></pre>
+</section>
+
+<section id="pr">
+  <h2>6 · Concentration: how many of the 1536 numbers hold the arrow</h2>
+  <p>If the arrow were spread evenly over all channels, no single channel would matter. The
+  <strong>participation ratio</strong> counts the "effective" number of channels:</p>
+  $$\operatorname{PR}(u) = \frac{\left(\sum_i u_i^2\right)^2}{\sum_i u_i^4}$$
+  <p>A vector with all its weight in one channel gives 1; equal weight on $k$ channels gives $k$. A random
+  direction in 1536 dimensions gives about $1536/3 = 512$ (the fourth moment of a Gaussian is three times the
+  squared second moment).</p>
+  <pre><code>def participation_ratio(u):
+    u2 = np.asarray(u, np.float64) ** 2
+    return float(u2.sum() ** 2 / (u2 ** 2).sum())</code></pre>
+</section>
+
+<section id="controls">
+  <h2>7 · Controls</h2>
+  <ol>
+    <li><strong>Random direction.</strong> A random arrow with the same length as $u$, projected the same way.
+    It shows how big $\pi$ is by chance.</li>
+    <li><strong>Near-ring direction.</strong> Built exactly like $u$, but from the input's near ring instead
+    of its object. If it behaves like $u$, the effect belongs to "object-versus-background" in general, not to
+    this object.</li>
+  </ol>
+  <pre><code>r = rng.standard_normal(u.shape)
+r *= np.linalg.norm(u) / np.linalg.norm(r)     # a random direction with u's length
+row["random"] = strength(x, clip, r, clip.hidden)</code></pre>
+</section>
+
+<section id="denoise">
+  <h2>8 · Over the denoising steps</h2>
+  <p>$u$ above is recomputed at every step. To follow one fixed arrow through denoising, we freeze the object
+  direction and the near-ring direction at step 10, and at every step take the cosine between the generated
+  object-minus-background difference (averaged over the frames) and the frozen arrow, then average over blocks
+  10–29. 5000 random arrows give the chance band.</p>
+  <pre><code>df = over_denoising(residual, clip, steps, blocks, ref_step=10, block_range=range(10, 30), n_random=5000)
+# rows: step x frames ("hidden", "visible") x direction ("object", "near", "random_p05", "random_p50", "random_p95")</code></pre>
+</section>
+
+<section id="results">
+  <h2>9 · Results</h2>
+  <div class="card">
+    <h3>Result 1 · The object direction is still there after the object leaves</h3>
+    <figure>
+      <img src="figs/fig1_object_direction_by_block.png" alt="Strength of the object direction by block at step 10: invisible frames peak at 0.48 at block 17, visible frames 0.26 to 0.43, near ring peaks at 0.41 at block 17, random near zero.">
+      <figcaption>Figure 1. $\pi$ by block at step 10. Blue: invisible frames 16–20; green: frames where the input
+      still shows the object; orange: near ring of the invisible frames; grey: random direction.</figcaption>
+    </figure>
+    <p>At step 10 the invisible frames carry 0.22–0.48 of the input's contrast in blocks 8–23, with the peak
+    (0.48) at the output of block 17, and 0.19–0.28 in blocks 24–29. The random direction stays within ±0.04
+    (±0.09 over all blocks and steps). The visible frames carry 0.26–0.43 in blocks 10–29.</p>
+  </div>
+  <div class="card">
+    <h3>Result 2 · The arrow lives in few channels</h3>
+    <figure>
+      <img src="figs/fig2_participation_ratio.png" alt="Participation ratio of the object direction by block at steps 0, 10 and 30, between 5 and 140, far below the random level of 512.">
+      <figcaption>Figure 2. Participation ratio of $u$ by block (log scale); dashed: a random direction.</figcaption>
+    </figure>
+    <p>$u$ is held by 5–140 effective channels out of 1536, depending on block and step, against about 512
+    for a random direction.</p>
+  </div>
+  <div class="card">
+    <h3>Result 3 · Not all of it is specific to the object</h3>
+    <figure>
+      <img src="figs/fig3_denoising.png" alt="Cosine over denoising steps with directions fixed at step 10: object and near-ring directions both rise and then fall; the visible-frame curve is higher; random directions stay near zero.">
+      <figcaption>Figure 3. Cosine between the frozen directions and the generated contrast, averaged over blocks
+      10–29.</figcaption>
+    </figure>
+    <p>The near ring carries the same arrow and peaks at the same block (0.41 at block 17). Frozen at step 10,
+    the object and near-ring directions rise and then fall over denoising with the same shape, while random
+    arrows stay within ±0.035. Part of what we measure is therefore object-versus-background structure in
+    general. The visible frames sit higher, but $u$ is built from the input's visible frames, so part of that
+    match holds by construction.</p>
+  </div>
+</section>
+
+<section id="limits">
+  <h2>10 · Limits</h2>
+  <div class="caveat">
+    <p><strong>One case, one seed.</strong> Everything here describes one remembered clip.</p>
+    <p><strong>Region means, not tokens.</strong> A direction found in averages may mix several token-level
+    features.</p>
+    <p><strong>No memory failure yet.</strong> The E3M contrast clip fails because its camera drifts, so its
+    measured regions no longer contain the object; its low values say nothing about memory.</p>
+    <p><strong>Correlation only.</strong> Finding the arrow does not show the model needs it; the intervention
+    in section 12 is the test.</p>
+  </div>
+</section>
+
+<section id="reproduce">
+  <h2>11 · Reproduce</h2>
+  <p>1. Fetch the two files of the clip (a Google account with read access to the team bucket; about 470 MB):</p>
+  <pre><code>CLIP=People_Blogs_4AEMa_Zt4_4_0000007_obj_0000_s0
+SRC=gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3M/baseline/$CLIP
+mkdir -p e3m/$CLIP
+gcloud storage cp $SRC/logs.npz $SRC/attn_groups_residual.npy e3m/$CLIP/</code></pre>
+  <p>2. Run the analysis (no GPU; matplotlib only for the figures):</p>
+  <pre><code>pip install -e . matplotlib
+python -m vmem.analysis.object_direction --clip e3m/$CLIP --out results/object_direction</code></pre>
+  <p>It writes <code>object_direction_by_block.csv</code> (Results 1–2),
+  <code>object_direction_over_denoising.csv</code> (Result 3), <code>object_direction_summary.json</code> (the
+  numbers quoted above) and the three figures. The attention maps are not needed: the reader is told the
+  latent grid (30×52) instead of reading it from <code>attn_groups_maps.npy</code>.</p>
+  <p>3. The tests build a synthetic clip whose answers are known and check every function:</p>
+  <pre><code>pytest -q tests/test_object_direction.py</code></pre>
+  <div class="scroll"><table>
+    <thead><tr><th>Number in the milestone</th><th>Where it comes from</th></tr></thead>
+    <tbody>
+      <tr><td>peak 0.48 at block 17; near ring 0.41</td><td><code>summary.json</code>: <code>peak</code>, <code>peak_block</code>, <code>near_peak</code></td></tr>
+      <tr><td>0.22–0.48 (blocks 8–23), 0.19–0.28 (24–29), visible 0.26–0.43</td><td><code>by_block.csv</code>, step 10, columns <code>hidden_object</code>, <code>visible_object</code></td></tr>
+      <tr><td>random within ±0.04 / ±0.09</td><td><code>summary.json</code>: <code>random_max_abs_ref_step</code>, <code>random_max_abs</code></td></tr>
+      <tr><td>5–140 effective channels</td><td><code>summary.json</code>: <code>participation_ratio_range</code></td></tr>
+      <tr><td>rise-then-fall; random within ±0.035</td><td><code>over_denoising.csv</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="next">
+  <h2>12 · Next: does the model need the arrow?</h2>
+  <p>At blocks 12–23, remove $u$ from every invisible-frame token during generation:</p>
+  $$x \leftarrow x - \frac{x^{\top} u}{\lVert u\rVert^{2}}\, u$$
+  <p>$u$ is recomputed at each step and block from the input tokens and the input mask, so only input-view
+  information changes the output. Controls: a random direction of the same length, and the near-ring
+  direction. If $u$ carries the object, the object should fade in the invisible frames while the visible ones
+  stay close to the baseline. This needs a new projection mode under <code>hooks:</code> and a
+  pre-registration in <code>prereg/</code> before the first clip. We will also repeat the measurement on a
+  true memory-failure case (camera followed, object lost).</p>
+</section>
+
+<footer>docs/object_direction/ · code: <code>vmem/analysis/object_direction.py</code> · tests:
+<code>tests/test_object_direction.py</code> · data: E3M run, <code>docs/e3m_notes.md</code>.</footer>
+</main>
+</body>
+</html>
