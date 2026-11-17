@@ -215,7 +215,8 @@ def generate(pipe, case, cfg: dict, hooks: HookManager | None):
     grid = grid_from_cfg(cfg)
     video = load_source_video(case.source_video, grid)[None]          # (1, C, T, H, W)
     camera = load_camera(case.camera, cfg["paths"]["recammaster_repo"], grid,
-                         reference=getattr(case, "camera_reference", None))[None].to(torch.bfloat16)
+                         reference=getattr(case, "camera_reference", None),
+                         translation_scale=float(s.get("camera_translation_scale", 1.0)))[None].to(torch.bfloat16)
     neg = s.get("negative_prompt", "default")
     neg = DEFAULT_NEGATIVE_PROMPT if neg == "default" else neg
     torch.manual_seed(int(s["seed"]))

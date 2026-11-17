@@ -24,6 +24,8 @@ __pycache__/
 
 # Secrets
 .env
+.env.*
+!.env.example
 .git-credentials
 
 # Guangzhao's per-case CSV: his data, not ours to publish; tables are rebuilt from it

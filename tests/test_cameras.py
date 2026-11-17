@@ -108,3 +108,66 @@ def test_run_refuses_a_missing_camera_reference(tmp_path, capsys):
     assert main(["--config", str(cfg), "--yes"]) == 2
     out = capsys.readouterr().out
     assert "missing input" in out and "missing.npy" in out
+
+
+def test_translation_scale_scales_translation_only():
+    from vmem.data.cameras import path_length
+
+    inp = yaw(np.zeros(5))
+    t = yaw(np.linspace(0, 20, 5))
+    t[:, 0, 3] = np.arange(5) * 3.0                      # camera moves 3 units per pose
+    rel1, rel = relative_poses(t, inp), relative_poses(t, inp, translation_scale=0.1)
+    np.testing.assert_allclose(rel[:, :3, :3], rel1[:, :3, :3])          # rotations unchanged
+    np.testing.assert_allclose(rel[:, :3, 3], 0.1 * rel1[:, :3, 3])
+    assert path_length(rel) == pytest.approx(0.1 * path_length(rel1))
+    with pytest.raises(ValueError):
+        relative_poses(t, inp, translation_scale=0.0)
+
+
+def test_scale_report_gives_the_factor_for_the_median_case(tmp_path):
+    import pandas as pd
+
+    from vmem.data.cameras import scale_report
+
+    rows = []
+    for i, step in enumerate((0.5, 1.0, 2.0)):           # paths 40, 80, 160 over 21 latent poses
+        d = tmp_path / "static" / f"u{i}"
+        d.mkdir(parents=True)
+        p = yaw(np.zeros(81))
+        p[:, 0, 3] = np.arange(81) * step
+        np.save(d / "target_c2w.npy", p)
+        np.save(d / "input_c2w.npy", p)
+        rows.append({"uid": f"u{i}", "subset": "static"})
+    pd.DataFrame(rows).to_csv(tmp_path / "t.csv", index=False)
+    df, factor = scale_report(tmp_path, [tmp_path / "t.csv"])
+    assert df.target_path.tolist() == [40.0, 80.0, 160.0]
+    assert factor == pytest.approx(2.0 / 80.0)
+    assert cameras_main(["--media", str(tmp_path), "--tables", str(tmp_path / "t.csv"), "--scale-report"]) == 0
+
+
+def test_load_camera_applies_the_scale_and_refuses_it_for_presets(tmp_path):
+    torch = pytest.importorskip("torch")
+    from vmem.data.inputs import load_camera
+    from vmem.data.tokens import TokenGrid
+
+    g = TokenGrid()
+    t = yaw(np.linspace(0, 30, g.num_video_frames))
+    t[:, 2, 3] = np.linspace(0, 20, g.num_video_frames)
+    np.save(tmp_path / "t.npy", t)
+    np.save(tmp_path / "in.npy", t)
+    one = load_camera(str(tmp_path / "t.npy"), "", g, reference=str(tmp_path / "in.npy"))
+    small = load_camera(str(tmp_path / "t.npy"), "", g, reference=str(tmp_path / "in.npy"), translation_scale=0.1)
+    m1, m = one.reshape(g.f, 3, 4), small.reshape(g.f, 3, 4)
+    assert torch.allclose(m[:, :, :3], m1[:, :, :3]) and torch.allclose(m[:, :, 3], 0.1 * m1[:, :, 3], atol=1e-6)
+    with pytest.raises(ValueError):
+        load_camera("preset:1", "", g, translation_scale=0.5)
+
+
+def test_run_refuses_an_unfilled_scale(tmp_path, capsys):
+    from vmem.experiments.run import main
+
+    cfg = _table(tmp_path, prompt="a street")
+    cfg.write_text(cfg.read_text() + "conditions:\n  - name: scaled\n    override:\n"
+                   "      sampling:\n        camera_translation_scale: null\n")
+    assert main(["--config", str(cfg), "--dry-run"]) == 2
+    assert "camera_translation_scale" in capsys.readouterr().out

@@ -258,6 +258,12 @@ def main(argv=None):
         todo = todo[: args.limit]
 
     for j in todo:  # cheap pre-flight checks, before any GPU money is spent
+        if "camera_translation_scale" in j.cfg["sampling"]:
+            sc = j.cfg["sampling"]["camera_translation_scale"]
+            if not isinstance(sc, (int, float)) or isinstance(sc, bool) or sc <= 0:
+                print(f"REFUSING: condition {j.condition!r} has sampling.camera_translation_scale = {sc!r} "
+                      f"(fill it from `python -m vmem.data.cameras --scale-report`)")
+                return 2
         abl = (j.cfg.get("hooks") or {}).get("ablation")
         if abl and not abl.get("blocks"):
             print(f"REFUSING: condition {j.condition!r} has an ablation with no blocks (TODO in config?)")

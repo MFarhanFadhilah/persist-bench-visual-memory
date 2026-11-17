@@ -10,7 +10,7 @@ code and rerun. Guangzhao's CSV lives in `data/raw/` and is not committed.
 | `test_candidates.csv` | 14 untouched cases for E4: 10 negative/partial + 4 positive, 7 static / 7 dynamic. Never used for tuning. |
 | `selection_manifest.csv` | Per selected case: role, rank, source video and the CSV scores. |
 | `experiment_uids.yaml` | uid lists per experiment, in rank order: a budget cut takes a prefix (E1→6, E2→4) and stays balanced. `scripts/fill_configs.py` copies them into `configs/`. |
-| `human_check_40.csv` | **Replaced.** Drawn for labelling 40 of Guangzhao's ReCamMaster outputs (§6.4), but he did not keep them (17 Oct); one of the 40 is also missing from his archive. Kept as a record. The human check now labels our own 14 E0/E0-S clips (see *Human check (H5)* below). |
+| `human_check_40.csv` | **Replaced (22 Oct).** Drawn for labelling 40 of Guangzhao's ReCamMaster outputs (§6.4), but he did not keep them (17 Oct); one of the 40 is also missing from his archive. Kept as a record. Agreed with him on 22 Oct: the human check now labels our own 14 E0/E0-S clips (see *Human check (H5)* below). |
 | `request_46.csv` | What we asked Guangzhao for on 16 Oct (6 first-check cases + the 40). |
 | `rebuild_list.csv` | All 74 cases to rebuild from the PersistBench dataset (Dev + Test + human check). |
 | `smoke.csv` | ReCamMaster's own example, for the wrapper check. |
@@ -20,6 +20,23 @@ Rules (playbook §10):
 - **One video, one split:** a video is in exactly one split, with at most one case per video per split.
 - **Balance:** every block is half static, half dynamic.
 - **Key:** join to Guangzhao's CSV on (subset, uid), because 5 uids appear in both subsets.
+
+## Captions (H2)
+
+`prompt` comes from `vmem.data.captions`: one fixed automatic captioner for all 34 cases, then a hand recheck that fixes factual errors only.
+
+| File | What |
+|---|---|
+| `caption_settings.yaml` | Tool, exact model id, temperature. Changing any of it means recaptioning every case. |
+| `caption_instruction.txt` | The instruction given to the captioner. Its sha256 is recorded with every caption. |
+| `captions.csv` | The record: raw and final text, edited or not and why, object mentioned or not, reviewers, model version, date. |
+| `captions_recheck.csv` | The recheck sheet, reviewed by Hans only (3 Nov; see the amendment in `prereg/E0.md`); `apply` validates it. |
+
+- **Input:** the captioner sees only the case's 81-frame `source.mp4`, never the reference view.
+- **Edit rules:** an edit must fix a factual error that a reviewer marked, and must give a reason. It may not add or remove a mention of the tracked object (PersistBench's `object_name`), because naming the object could change whether the model keeps it. `apply` refuses any edit that breaks these rules.
+- **Into the tables:** `vmem.data.prepare` copies each reviewed caption into `prompt` and into `case.json`. It never calls the API.
+- **Not reviewed yet:** a case without a reviewed caption keeps an empty `prompt`, and `vmem.experiments.run` refuses it.
+- **API key:** `GEMINI_API_KEY` comes from the environment or from a gitignored `.env` (see `.env.example`).
 
 ## Camera convention (H1)
 
@@ -40,7 +57,7 @@ It also writes `matching_variables.csv` and `e3_pairs.csv`, and adds the `e3` li
 - `hidden_frames` counts on ReCamMaster's 81 frames. It is the window PersistBench scores as invisible: frames after the last frame whose official `view_0_visibility` is at least 0.3.
 - Official labels: 46 real files from Guangzhao (19 Oct), plus the other cases rebuilt from the public Hugging Face metadata with `scripts/rebuild_visibility.py`. The script refuses to write anything unless it reproduces every real file exactly; `visibility_sources.csv` in its output says which is which.
 - `out_of_view_frames` (in `matching_variables.csv`) is the mask-based window: when the model can no longer see the object. It starts 0–38 frames earlier across the 34 Dev and Test cases (median 8), because the official labels call the end of the camera's turn "transition" even after the object has left the frame.
-- `prompt` stays blank until the caption question is settled.
+- `prompt` is the finalised caption from data/cases/captions.csv (34 of 34 since 3 Nov; reviewed by Hans only, see the amendment in prereg/E0.md).
 - Archive coverage, checked 17 Oct: all 34 Dev and Test cases are present. 8 scored cases are missing, and 8 cases in the archive have no scores; none of them are ours.
 
 ## Human check (H5)
@@ -67,8 +84,12 @@ side-by-side qualitative panels. A case is eligible unless its source video is a
 model's visible permanence is < 0.8, or ReCamMaster's 0 is "tracked but rejected" (`why_not` says
 which). `shortlist` ranks 4 static + 4 dynamic, one per video: Dev cases already in a run list
 first (our baseline clip comes free), then other Dev cases, then spare cases, each by how many of
-the other ten models also succeed. Rerunning reproduces the file byte for byte. A case is shown
-only if our own baseline fails it too, and only with a GEN3C clip (`TODO: verify` where one comes from).
+the other ten models also succeed. Rerunning reproduces the file byte for byte. GEN3C outputs from
+Guangzhao (received 29 Oct): the 8 shortlisted + 4 backup cases, exported from his
+output/{subset}/null/gen3c/{uid}/prediction PNGs; 121 frames, 1280x704, 24 fps playback; md5s in
+gen3c_manifest.csv, checked 3 Nov. Videos are kept outside git (~/pb_gen3c_contrast). For panels,
+align by position along the camera path, not by time: GEN3C frame i ↔ our 81-frame clip frame
+round(i*80/120). A case is shown only if our own baseline also fails it.
 
 ## Scoring dataset (H8)
 
