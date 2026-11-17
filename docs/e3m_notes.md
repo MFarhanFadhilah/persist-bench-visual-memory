@@ -851,3 +851,20 @@ needs one run. Most directly decisive: 3 and 4.
     Data 2 at block 18 (step 0) for test 2: IoU of the top readers with the drawn footprint 0.34 (baseline 0.24),
     with the requested 0.04 (0.04) - the readers follow the (wrong) drawing more, as the drawing lasts longer.
     E3B total ~$1.3 (three clips, one failed start). Ledger v19 has both tests' step 3 filled, with the audits.
+37. **E3D: no group of three blocks, its self-attention removed for the first 11 steps, stops the lost case's
+    camera-driven slide (16-17 Nov, 11 step-10 previews, commit 565d008, `outputs/E3D/`, `e3d_results.py`,
+    `analysis/e3d_results.json`; camera thread, x1.0).** Registered calls (prereg/E3D.md): baseline first_off 4,
+    IoU(4-14) 0.017; *leaves it* 03-05, 06-08, 09-11, 15-17, 21-23 (first_off 3-4, IoU 0.000-0.035); *moves it earlier*
+    12-14, 18-20, 24-26 (first_off 1); *image broken* 00-02 (12.5 dB over latent 0-3), 27-29 (13.7 dB). No group fixes
+    the placement: H5(a) is false; H5(b) (15-17 to 27-29 leave it) is false for 18-20, 24-26 and 27-29. Determinism:
+    the baseline preview against E3M's `tweedie_s10.mp4` 40.3 dB (expected >= 40). **Eye check (17 Nov, frame strips):**
+    the three "moves it earlier" groups are not earlier relocations: after frame 0 their previews dissolve into a
+    featureless blur with no tower anywhere (12-14, 18-20) or blur plus speckle (24-26). 00-02 is a different garbled
+    scene and 27-29 noise from frame 8. So, in Stable Flow's sense, five groups are vital to the step-10 image (00-02,
+    12-14, 18-20, 24-26, 27-29); the latent-0-3 PSNR rule caught only two, because frame 0 survives (a sharpness
+    measure does not separate them either: mean |Laplacian| 0.78-0.86 of the baseline vs 0.74-0.96 for intact
+    previews). The five groups that keep the image all keep the tower's slide; 09-11 keeps the tower on screen longer,
+    but at the wrong spot. Reading: the camera's push is not carried by any single group of three blocks (removal
+    cannot take it away without taking the image with it), which is what a patch (E3P) can test and a removal cannot.
+    The prereg's image-broken rule had a blind spot; E3P's readout now checks every not-in-place clip by eye (E3P
+    amendment 1).

@@ -15,7 +15,7 @@
   0.29 / 0.13 / 0.05 / 0); kept holds its building in both; but the lost preview keeps a blurry remnant in 5 of 6
   hidden frames (finished: 2). Read on position only. **Checks at readout:** the baseline preview against E3M's
   `tweedie_s10.mp4` (same x0; PSNR >= 40 dB expected).
-- **Results:** pending. **Findings:** none yet.
+- **Results (17 Nov):** no group fixes the placement. Registered calls: leaves it 03-05, 06-08, 09-11, 15-17, 21-23; moves it earlier 12-14, 18-20, 24-26; image broken 00-02 (12.5 dB), 27-29 (13.7 dB). Determinism 40.3 dB against E3M's step-10 preview. By eye, the three "moves it earlier" previews dissolve after frame 0 (no tower, no structure): five groups are vital to the step-10 image, and the latent-0-3 PSNR rule caught only two. **Findings:** 37 in `docs/e3m_notes.md`. Frame strips: scratch only (regenerate from `outputs/E3D/`).
 - **Files:** `scripts/e3d_results.py` (tracks each preview, the pre-registered calls, PSNR, determinism).
 - **Follow-ups:** a group that fixes the placement gets full 50-step clips on lost and kept (do-no-harm) before any
   claim.
