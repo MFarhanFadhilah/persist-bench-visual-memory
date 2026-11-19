@@ -308,6 +308,45 @@ def token_groups(gen_object: np.ndarray | None, input_object: np.ndarray | None,
     return out
 
 
+def steer_token_sets(src_grid: np.ndarray, grid: TokenGrid, hidden_latent: list[int],
+                     near_radius: int = 2) -> dict[str, np.ndarray]:
+    """Token sets for ``steer_direction`` (:mod:`vmem.models.steering`), from the input view only (AGENTS.md
+    rule 12): the hidden latent frames (input-view visibility) and the input mask. Never the reference mask.
+
+    * ``edit``: every generated-video token of the hidden latent frames - what the steering changes;
+    * ``object``: the input video's object tokens;
+    * ``near``: the input's near ring (the mask grown by ``near_radius`` tokens, minus the mask), in the input
+      frames that show the object;
+    * ``background``: the input's other tokens in those frames;
+    * ``input``: every input-video token, whose spread along the direction bounds an amplification.
+
+    ``object``, ``near`` and ``background`` are the groups :func:`token_groups` gives the input video, so the
+    directions are the ones ``vmem.analysis.object_direction`` measured (object or near minus background,
+    token-weighted over the input frames that show the object).
+    """
+    if not hidden_latent:
+        raise ValueError("steer_direction needs hidden_frames: there is nothing to steer")
+    obj = np.asarray(src_grid, dtype=bool)
+    showing = np.flatnonzero(obj.reshape(grid.f, -1).any(1))
+    if showing.size == 0:
+        raise ValueError("the input mask has no object tokens: there is no direction to steer along")
+    offset = grid.f * grid.per_frame
+    kinds = token_groups(None, obj, grid, near_radius=near_radius)[offset:] % 3      # 0 object, 1 near, 2 bg
+    frames = np.repeat(np.arange(grid.f), grid.per_frame)
+    in_view = np.isin(frames, showing)
+
+    def pick(kind: int) -> np.ndarray:
+        return (offset + np.flatnonzero(in_view & (kinds == kind))).astype(np.int64)
+
+    edit = np.concatenate([np.arange(k * grid.per_frame, (k + 1) * grid.per_frame) for k in hidden_latent])
+    out = {"edit": edit.astype(np.int64), "object": pick(0), "near": pick(1), "background": pick(2),
+           "input": np.arange(offset, 2 * offset, dtype=np.int64)}
+    for name in ("near", "background"):
+        if out[name].size == 0:
+            raise ValueError(f"the input has no {name} tokens next to the object: cannot build the directions")
+    return out
+
+
 def group_labels(num_frames: int) -> list[str]:
     """``video/fNN/kind`` for every group id of :func:`token_groups`, in id order."""
     return [f"{video}/f{frame:02d}/{kind}" for video in VIDEOS for frame in range(num_frames)

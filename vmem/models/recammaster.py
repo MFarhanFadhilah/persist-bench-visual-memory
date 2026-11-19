@@ -25,6 +25,7 @@ from vmem.data.tokens import (
     sample_group_queries,
     select_query_tokens,
     source_object_key_mask,
+    steer_token_sets,
     token_groups,
 )
 from vmem.models import attention_groups, attention_maps
@@ -125,7 +126,8 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
     amaps = hooks.get("attention_maps") or {}
     agroups = hooks.get("attention_groups") or {}
     knockout = abl.get("mode") == "mask_object_attention"
-    if not alog and not abl.get("token_mask") and not knockout and not amaps and not agroups:
+    steer = abl.get("mode") == "steer_direction"
+    if not alog and not abl.get("token_mask") and not knockout and not steer and not amaps and not agroups:
         return None
     hidden_lat = latent_frames_from_video_frames(parse_frame_ranges(case.hidden_frames), grid)
     q_frames = hidden_lat if (alog.get("query_frames") == "hidden" and hidden_lat) else None
@@ -155,6 +157,17 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
             raise ValueError(f"{case.uid}: mask_object_attention needs the input mask (source_mask)")
         abl_keys = knockout_keys(mask_to_token_grid(src, grid), grid, kind=abl.get("keys", "input_object"),
                                  seed=int(abl.get("seed", 0)))
+    steer_sets = None
+    if steer:
+        # Input view only (AGENTS.md rule 12): hidden frames from input-view visibility, directions from the input
+        # mask. Never the reference mask.
+        if src is None:
+            raise ValueError(f"{case.uid}: steer_direction needs the input mask (source_mask)")
+        try:
+            steer_sets = steer_token_sets(mask_to_token_grid(src, grid), grid, hidden_lat,
+                                          near_radius=int(abl.get("near_radius", 2)))
+        except ValueError as exc:
+            raise ValueError(f"{case.uid}: {exc}") from None
 
     # Attention maps: object tokens where the object is in each video - the reference mask on the
     # generated side (logging only observes, so rule 12 allows it), the input mask on the input side -
@@ -189,7 +202,7 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
     return TokenInfo(num_frames=grid.f, per_frame=grid.per_frame, query_idx=qidx, query_frame=qfr,
                      source_object=src_obj, ablation_tokens=abl_tokens, ablation_keys=abl_keys, query_source=qsrc,
                      height=grid.h, width=grid.w, map_tokens=chosen,
-                     groups=groups, group_queries=queries, hidden_latent=hidden_lat)
+                     groups=groups, group_queries=queries, hidden_latent=hidden_lat, steer=steer_sets)
 
 
 def generate(pipe, case, cfg: dict, hooks: HookManager | None):

@@ -1,0 +1,46 @@
+# E3D stage 2 - which part of blocks 12-23 does the kept case need? Pre-registration: prereg/E3D.md.
+#
+# Run ONLY if stage 1 (configs/e3d_direction.yaml) shows mute_b12_23 removes the object by the decision rule.
+# The same mute as stage 1, one 4-block window at a time, each with its random-direction control. Kept case
+# only (the former lost case has no kept object to localise). Baseline: stage 1's baseline clip of this case.
+# The leave-one-window-out variant (mute 12-23 except one window) is deferred (prereg/E3D.md).
+inherit: base.yaml
+experiment: E3D_windows
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<the captions table E3M used>
+  uids:
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000    # kept
+
+conditions:
+  - name: mute_b12_15
+    override:
+      hooks: {ablation: {mode: steer_direction, direction: object, gain: 0.0,
+                         blocks: {start: 12, end: 16}, steps: all, branches: [cond, uncond]}}
+  - name: mute_b16_19
+    override:
+      hooks: {ablation: {mode: steer_direction, direction: object, gain: 0.0,
+                         blocks: {start: 16, end: 20}, steps: all, branches: [cond, uncond]}}
+  - name: mute_b20_23
+    override:
+      hooks: {ablation: {mode: steer_direction, direction: object, gain: 0.0,
+                         blocks: {start: 20, end: 24}, steps: all, branches: [cond, uncond]}}
+  - name: mute_random_b12_15
+    override:
+      hooks: {ablation: {mode: steer_direction, direction: random, gain: 0.0, seed: 0,
+                         blocks: {start: 12, end: 16}, steps: all, branches: [cond, uncond]}}
+  - name: mute_random_b16_19
+    override:
+      hooks: {ablation: {mode: steer_direction, direction: random, gain: 0.0, seed: 0,
+                         blocks: {start: 16, end: 20}, steps: all, branches: [cond, uncond]}}
+  - name: mute_random_b20_23
+    override:
+      hooks: {ablation: {mode: steer_direction, direction: random, gain: 0.0, seed: 0,
+                         blocks: {start: 20, end: 24}, steps: all, branches: [cond, uncond]}}
+
+compute:
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 3.50

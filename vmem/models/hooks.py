@@ -52,8 +52,10 @@ import numpy as np
 import torch
 
 from vmem.models import ablation as ablation_modes
-from vmem.models import attention_groups, attention_maps, seams
+from vmem.models import attention_groups, attention_maps, seams, steering
 from vmem.models.specs import resolve_blocks, resolve_steps  # noqa: F401  (re-exported; callers import them here)
+
+STEER_LOG_COLUMNS = ("step", "block", "branch", "batch", "s_before", "s_after", "s_object", "clamped", "u_norm")
 
 
 class EarlyStop(Exception):
@@ -83,6 +85,8 @@ class TokenInfo:
     groups: np.ndarray | None = None
     group_queries: np.ndarray | None = None
     hidden_latent: list | None = None
+    # for steer_direction (vmem.models.steering): name -> token idx, vmem.data.tokens.steer_token_sets
+    steer: dict | None = None
 
 
 @dataclass
@@ -135,6 +139,10 @@ class HookManager:
         self.x0_change: list[float | None] = []
         self.x0_sigmas: list[float] = []
         self.attn: _AttnStore | None = None
+        self.steer_settings: steering.SteerSettings | None = None
+        # One row per steered call: step, block, branch (0 cond, 1 uncond), batch element, then the record
+        # steering.steer returns (STEER_LOG_COLUMNS). Small: 50 steps x 12 blocks x 2 branches.
+        self.steer_log: list[list[float]] = []
         # Replaced by _attach_ablation; "no ablation configured" is never active.
         self.ablation_active = (lambda: False)
         try:
@@ -235,6 +243,12 @@ class HookManager:
             query_tokens, drop_tokens = self.tokens.ablation_tokens, self.tokens.ablation_keys
         elif a.get("keys") is not None:
             raise ValueError(f"ablation.keys applies to mask_object_attention only, not {mode!r}")
+        if mode == "steer_direction":
+            self._attach_steer(a, blocks, is_active)
+            return
+        stray = [k for k in steering.SETTING_KEYS if a.get(k) is not None]
+        if stray:
+            raise ValueError(f"ablation {stray} apply to steer_direction only, not {mode!r}")
         if mode in ablation_modes.SWAP_MODES:
             if a.get("token_mask"):
                 raise ValueError(
@@ -270,6 +284,39 @@ class HookManager:
             blk = self.dit.blocks[b]
             target = blk.projector if mode == "zero_branch" else blk.self_attn
             self._handles.append(target.register_forward_hook(hook))
+
+    def _attach_steer(self, a: dict, blocks: list[int], is_active):
+        """``steer_direction``: a forward hook on each chosen block's output (the residual stream). It is
+        registered before any logging hook on the same block, so ``attention_groups.states`` records the
+        stream *after* the edit - the manipulation check."""
+        if a.get("token_mask"):
+            raise ValueError("ablation.token_mask does not apply to steer_direction: it always edits the hidden "
+                             "frames' generated tokens")
+        s = steering.settings(a)
+        if self.tokens is None or not self.tokens.steer:
+            raise ValueError("steer_direction needs the case's hidden frames and input mask "
+                             "(vmem.data.tokens.steer_token_sets)")
+        self.steer_settings = s
+        on_device: dict = {}
+        block_of = {id(self.dit.blocks[b]): b for b in blocks}
+
+        def hook(module, inputs, output):
+            if not is_active():
+                return None
+            b = block_of[id(module)]
+            dev = output.device
+            if dev not in on_device:
+                on_device[dev] = {k: torch.as_tensor(v, dtype=torch.long, device=dev)
+                                  for k, v in self.tokens.steer.items()}
+            rand = steering.random_direction(output.shape[-1], s.seed, b) if s.direction == "random" else None
+            new, records = steering.steer(output, on_device[dev], s, rand)
+            branch = 0 if self.branch == "cond" else 1
+            for i, r in enumerate(records):
+                self.steer_log.append([self.step, b, branch, i] + [r.get(c, np.nan) for c in STEER_LOG_COLUMNS[4:]])
+            return new
+
+        for b in blocks:
+            self._handles.append(self.dit.blocks[b].register_forward_hook(hook))
 
     # ------------------------------------------------------------ attention
     def _attach_attention(self, a: dict):
@@ -514,6 +561,14 @@ class HookManager:
                 "num_ablated_tokens": (None if self.tokens is None or self.tokens.ablation_tokens is None
                                        else int(len(self.tokens.ablation_tokens))),
             }
+            if self.steer_settings is not None:
+                st = self.steer_settings
+                out["ablation"].update(
+                    direction=st.direction, gain=st.gain, add=st.add,
+                    clamp=None if st.clamp is None else list(st.clamp), near_radius=st.near_radius, seed=st.seed,
+                    num_ablated_tokens=int(len(self.tokens.steer["edit"])),
+                    num_steered_calls=len({(r[0], r[1], r[2]) for r in self.steer_log}),
+                )
         if self.attn is not None:
             out["attention_log"] = {"blocks": self.attn.blocks, "steps": self.attn.steps,
                                     "num_query_tokens": int(len(self.tokens.query_idx)),
@@ -536,6 +591,9 @@ class HookManager:
             out.update(self.maps.finish())
         if self.group_log is not None:
             out.update(self.group_log.finish())
+        if self.steer_log:
+            out["steer_log"] = np.array(self.steer_log, dtype=np.float64)
+            out["steer_log_columns"] = np.array(STEER_LOG_COLUMNS)
         if self.tweedie:
             ks = sorted(self.tweedie)
             out["tweedie_steps"] = np.array(ks)

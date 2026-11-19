@@ -20,6 +20,7 @@ config surface, ``hooks.ablation.mode``, and both honour ``blocks``, ``steps`` a
 | ``mask_source_attention`` | target queries cannot attend to source keys | everything else |
 | ``scale_source_attention`` | source keys re-weighted by ``scale`` | everything else |
 | ``mask_object_attention`` | chosen queries cannot attend to chosen keys | everything else |
+| ``steer_direction`` | rescales the hidden frames' component along a residual direction (E3D) | everything else |
 
 ``identity_attention`` means the kernel returns its value input, so every token attends only to
 itself. That, not a zero kernel, is the definition of removing 5d, because it keeps the per-token
@@ -50,7 +51,8 @@ from vmem.models.attention_scale import attention_with_source_scale, attention_w
 from vmem.models.patching import Patcher, parse_layers
 
 # Modes implemented as forward hooks on an output (vmem.models.hooks); they need no module swap.
-HOOK_MODES = ("zero_branch", "zero_attn")
+# steer_direction (vmem.models.steering) edits the residual stream a block outputs.
+HOOK_MODES = ("zero_branch", "zero_attn", "steer_direction")
 # Modes that must replace a module, because they change what is computed, not only its output.
 SWAP_MODES = (
     "identity_attention",
@@ -113,6 +115,11 @@ CAUTIONS = {
     "mask_object_attention": (
         "drops the chosen keys before the softmax, so the remaining keys absorb their attention; any effect is "
         "only meaningful against the same cut of random input keys (keys: random_input)"
+    ),
+    "steer_direction": (
+        "edits the residual stream instead of removing a term, so any effect is only meaningful against the same "
+        "edit along the random and near-ring directions; an amplification (gain > 1 or add) compounds over the "
+        "chosen blocks unless clamp bounds it"
     ),
 }
 
