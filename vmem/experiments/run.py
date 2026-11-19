@@ -264,6 +264,13 @@ def main(argv=None):
                 print(f"REFUSING: condition {j.condition!r} has sampling.camera_translation_scale = {sc!r} "
                       f"(fill it from `python -m vmem.data.cameras --scale-report`)")
                 return 2
+        if j.cfg["sampling"].get("camera_offset"):
+            from vmem.data.cameras import check_offset
+            try:
+                check_offset(j.cfg["sampling"]["camera_offset"])
+            except ValueError as e:
+                print(f"REFUSING: condition {j.condition!r}: {e}")
+                return 2
         abl = (j.cfg.get("hooks") or {}).get("ablation")
         if abl and not abl.get("blocks"):
             print(f"REFUSING: condition {j.condition!r} has an ablation with no blocks (TODO in config?)")

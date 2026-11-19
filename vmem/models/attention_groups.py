@@ -209,8 +209,9 @@ def group_attention(module, x, freqs, *, query_idx, query_group, key_kind, num_g
     return mass, value_mass, rows
 
 
-def key_attention(module, x, freqs, *, columns, rope_apply, key_chunk: int = 8192):
-    """The block's head-averaged attention applied to per-token ``columns`` (S, n): (S, n), float32.
+def key_attention(module, x, freqs, *, columns, rope_apply, key_chunk: int = 8192, per_head: bool = False):
+    """The block's head-averaged attention applied to per-token ``columns`` (S, n): (S, n), float32; with
+    ``per_head`` each head's instead: (heads, S, n).
 
     With an indicator of a key set as a column (1 where a key is in the set), the output is every token's softmax
     weight summed over the set; with any other per-token quantity, its attention-weighted mean (what
@@ -238,7 +239,8 @@ def key_attention(module, x, freqs, *, columns, rope_apply, key_chunk: int = 819
             out = fn.scaled_dot_product_attention(q, k, v)
     else:
         out = fn.scaled_dot_product_attention(q, k, v)
-    return out[0, :, :, :n_sets].mean(0)                                                   # (S, sets)
+    out = out[0, :, :, :n_sets]                                                            # (h, S, sets)
+    return out if per_head else out.mean(0)
 
 
 class HopTracer:

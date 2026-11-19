@@ -128,7 +128,9 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
     agroups = hooks.get("attention_groups") or {}
     knockout = abl.get("mode") in ("mask_object_attention", "boost_key_attention")
     swap = abl.get("mode") == "swap_camera"
-    if not alog and not abl.get("token_mask") and not knockout and not amaps and not agroups and not swap:
+    grid_logs = bool(hooks.get("correspondence") or hooks.get("token_states"))   # E3O: they need the token grid
+    if (not alog and not abl.get("token_mask") and not knockout and not amaps and not agroups and not swap
+            and not grid_logs):
         return None
     swap_camera = None
     if swap:
@@ -221,13 +223,15 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
 
 def case_camera(case, cfg: dict, grid: TokenGrid, translation_scale: float) -> torch.Tensor:
     """The camera the pipeline is given for ``case``, ``(1, 21, 12)`` bfloat16: its requested trajectory relative to
-    ``camera_reference``'s first pose (or its own), translations times ``translation_scale``. One function for the
-    run's camera and swap_camera's other camera, so the two differ only in the factor."""
+    ``camera_reference``'s first pose (or its own), translations times ``translation_scale``, then shifted by
+    ``sampling.camera_offset`` if set. One function for the run's camera and swap_camera's other camera, so the two
+    differ only in the factor."""
     from vmem.data.inputs import load_camera
 
     return load_camera(case.camera, cfg["paths"]["recammaster_repo"], grid,
                        reference=getattr(case, "camera_reference", None),
-                       translation_scale=float(translation_scale))[None].to(torch.bfloat16)
+                       translation_scale=float(translation_scale),
+                       offset=(cfg.get("sampling") or {}).get("camera_offset"))[None].to(torch.bfloat16)
 
 
 def generate(pipe, case, cfg: dict, hooks: HookManager | None):

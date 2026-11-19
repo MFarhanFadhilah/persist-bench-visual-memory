@@ -82,14 +82,14 @@ def _parse_matrix(s: str) -> np.ndarray:
 
 
 def _relative_embedding(c2ws: list[np.ndarray], reference: np.ndarray | None = None,
-                        translation_scale: float = 1.0) -> torch.Tensor:
+                        translation_scale: float = 1.0, offset: dict | None = None) -> torch.Tensor:
     """c2w list (one per latent frame) -> (21, 12), as get_relative_pose does.
 
     The script takes element [1] of get_relative_pose([cam0, cam_i]), i.e. inv(cam0) @ c2w_i.
     cam0 is the first target pose by default (inference script; frame 0 is then ~I), or the first
     pose of ``reference`` (training convention: the input camera; see vmem/data/cameras.py).
     """
-    rel = relative_poses(np.stack(c2ws), reference, translation_scale)
+    rel = relative_poses(np.stack(c2ws), reference, translation_scale, offset)
     emb = torch.as_tensor(rel[:, :3, :].astype(np.float32))
     return emb.reshape(len(rel), 12)
 
@@ -121,7 +121,7 @@ def _poses(path: str, grid: TokenGrid) -> np.ndarray:
 
 
 def load_camera(spec: str, recammaster_repo: str, grid: TokenGrid, reference: str | None = None,
-                translation_scale: float = 1.0) -> torch.Tensor:
+                translation_scale: float = 1.0, offset: dict | None = None) -> torch.Tensor:
     """Returns (21, 12) float32.
 
     * ``preset:<n>``: ReCamMaster preset n (1-10), identical to --cam_type n.
@@ -137,14 +137,20 @@ def load_camera(spec: str, recammaster_repo: str, grid: TokenGrid, reference: st
     ``translation_scale`` (``sampling.camera_translation_scale``) multiplies the relative
     translations of a c2w ``spec``; rotations are unchanged. Presets are already in metres and an
     embedding is already final, so a factor other than 1 is refused for them.
+
+    ``offset`` (``sampling.camera_offset``, see ``vmem.data.cameras.check_offset``) shifts the relative
+    translations of a c2w ``spec`` in the origin pose's camera axes, ramped in over the first latent poses; refused
+    for presets and embeddings, like ``translation_scale``.
     """
     if spec.startswith("preset:") or np.load(spec).shape == (grid.f, 12):
         if reference:
             raise ValueError(f"{spec}: camera_reference needs a c2w trajectory, not a preset or embedding")
         if translation_scale != 1.0:
             raise ValueError(f"{spec}: camera_translation_scale applies to c2w trajectories only")
+        if offset:
+            raise ValueError(f"{spec}: camera_offset applies to c2w trajectories only")
         if spec.startswith("preset:"):
             return preset_camera(int(spec.split(":")[1]), recammaster_repo, grid)
         return torch.as_tensor(np.load(spec).astype(np.float32))
     ref = _poses(reference, grid) if reference else None
-    return _relative_embedding(list(_poses(spec, grid)), ref, translation_scale)
+    return _relative_embedding(list(_poses(spec, grid)), ref, translation_scale, offset)

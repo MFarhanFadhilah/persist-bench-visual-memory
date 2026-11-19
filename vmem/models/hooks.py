@@ -52,7 +52,7 @@ import numpy as np
 import torch
 
 from vmem.models import ablation as ablation_modes
-from vmem.models import attention_groups, attention_maps, seams
+from vmem.models import attention_groups, attention_maps, correspondence, seams
 from vmem.models.specs import resolve_blocks, resolve_steps  # noqa: F401  (re-exported; callers import them here)
 
 
@@ -142,6 +142,10 @@ class HookManager:
         self.attn: _AttnStore | None = None
         # Replaced by _attach_ablation; "no ablation configured" is never active.
         self.ablation_active = (lambda: False)
+        self.corr: dict | None = None             # (step, block) -> (heads, queries, 3), hooks.correspondence
+        self.corr_settings: dict | None = None
+        self.token_states: dict | None = None     # block -> (tokens, dim) float16, hooks.token_states
+        self.states_settings: dict | None = None
         try:
             self._attach()
         except BaseException:
@@ -180,6 +184,10 @@ class HookManager:
             self._attach_attention_maps(self.cfg["attention_maps"])
         if self.cfg.get("attention_groups"):
             self._attach_attention_groups(self.cfg["attention_groups"])
+        if self.cfg.get("correspondence"):
+            self._attach_correspondence(self.cfg["correspondence"])
+        if self.cfg.get("token_states"):
+            self._attach_token_states(self.cfg["token_states"])
         if self.cfg.get("tweedie"):
             self._attach_tweedie(self.cfg["tweedie"])
 
@@ -385,6 +393,59 @@ class HookManager:
             blk = self.dit.blocks[b]
             target = blk.projector if mode == "zero_branch" else blk.self_attn
             self._handles.append(target.register_forward_hook(hook))
+
+    # ------------------------------------------------------------ correspondence and token states (E3O)
+    def _grid(self, what: str):
+        T = self.tokens
+        if T is None or T.height is None or T.width is None:
+            raise ValueError(f"hooks.{what} needs TokenInfo with the token grid (vmem.models.recammaster."
+                             "build_token_info)")
+        return T
+
+    def _attach_correspondence(self, a: dict):
+        T = self._grid("correspondence")
+        s = correspondence.correspondence_settings(a, T.num_frames)
+        steps = resolve_steps(s["steps"], self.num_steps)
+        blocks = resolve_blocks(s["blocks"], self.num_blocks)
+        if not steps or not blocks:
+            raise ValueError("hooks.correspondence selects no steps or no blocks")
+        rope = seams.rope_apply(self.pipe)
+        self.corr = {}
+        self.corr_settings = {"steps": sorted(steps), "blocks": blocks, "frames": s["frames"], "branch": s["branch"]}
+
+        def make(b):
+            def hook(module, inputs, output):
+                if self.step in steps and self.branch == s["branch"]:
+                    with torch.no_grad():
+                        self.corr[(self.step, b)] = correspondence.frame_correspondence(
+                            module, inputs[0], inputs[1], rope_apply=rope, frames=s["frames"],
+                            num_frames=T.num_frames, height=T.height, width=T.width)
+                return None
+            return hook
+
+        for b in blocks:
+            self._handles.append(self.dit.blocks[b].self_attn.register_forward_hook(make(b)))
+
+    def _attach_token_states(self, a: dict):
+        T = self._grid("token_states")
+        s = correspondence.states_settings(a, T.num_frames)
+        blocks = resolve_blocks(s["blocks"], self.num_blocks)
+        if not blocks:
+            raise ValueError("hooks.token_states selects no blocks")
+        idx = torch.as_tensor(correspondence.token_index(s["frames"], T.per_frame, T.num_frames, "input"))
+        self.token_states = {}
+        self.states_settings = {"step": s["step"], "blocks": blocks, "frames": s["frames"], "branch": s["branch"],
+                                "video": "input"}
+
+        def make(b):
+            def hook(module, inputs, output):
+                if self.step == s["step"] and self.branch == s["branch"]:
+                    self.token_states[b] = output[0, idx.to(output.device)].detach().to(torch.float16).cpu()
+                return None
+            return hook
+
+        for b in blocks:
+            self._handles.append(self.dit.blocks[b].register_forward_hook(make(b)))
 
     # ------------------------------------------------------------ attention
     def _attach_attention(self, a: dict):
@@ -672,6 +733,10 @@ class HookManager:
                     "translation_scale": ablation.get("camera_translation_scale"),
                     "source": "the case's requested camera, translations scaled (vmem.data.cameras.relative_poses)",
                     "shape": None if cam is None else list(cam.shape)}
+        if self.corr_settings is not None:
+            out["correspondence"] = {**self.corr_settings, "logged": len(self.corr or {})}
+        if self.states_settings is not None:
+            out["token_states"] = {**self.states_settings, "logged_blocks": len(self.token_states or {})}
         if self.attn is not None:
             out["attention_log"] = {"blocks": self.attn.blocks, "steps": self.attn.steps,
                                     "num_query_tokens": int(len(self.tokens.query_idx)),
@@ -694,6 +759,19 @@ class HookManager:
             out.update(self.maps.finish())
         if self.group_log is not None:
             out.update(self.group_log.finish())
+        if self.corr:
+            keys = sorted(self.corr)
+            steps, blocks = sorted({k[0] for k in keys}), sorted({k[1] for k in keys})
+            arr = np.full((len(steps), len(blocks)) + next(iter(self.corr.values())).shape, np.nan, np.float16)
+            for (st, b), v in self.corr.items():
+                arr[steps.index(st), blocks.index(b)] = v
+            out.update(corr=arr, corr_steps=np.array(steps), corr_blocks=np.array(blocks),   # corr: (steps, blocks,
+                       corr_frames=np.array(self.corr_settings["frames"]))                   # heads, queries, 3)
+        if self.token_states:
+            bl = sorted(self.token_states)
+            out.update(token_states=np.stack([self.token_states[b].numpy() for b in bl]),      # (blocks, tokens, dim)
+                       token_states_blocks=np.array(bl),
+                       token_states_frames=np.array(self.states_settings["frames"]))
         if self.tweedie:
             ks = sorted(self.tweedie)
             out["tweedie_steps"] = np.array(ks)
