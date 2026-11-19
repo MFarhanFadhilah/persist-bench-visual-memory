@@ -1,4 +1,4 @@
-"""steer_direction (E3D): the token sets, the edit itself, and the hook on the CPU stand-in."""
+"""steer_direction (E3U): the token sets, the edit itself, and the hook on the CPU stand-in."""
 import sys
 from pathlib import Path
 

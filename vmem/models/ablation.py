@@ -20,7 +20,7 @@ config surface, ``hooks.ablation.mode``, and both honour ``blocks``, ``steps`` a
 | ``mask_source_attention`` | target queries cannot attend to source keys | everything else |
 | ``scale_source_attention`` | source keys re-weighted by ``scale`` | everything else |
 | ``mask_object_attention`` | chosen queries cannot attend to chosen keys | everything else |
-| ``steer_direction`` | rescales the hidden frames' component along a residual direction (E3D) | everything else |
+| ``steer_direction`` | rescales the hidden frames' component along a residual direction (E3U) | everything else |
 
 ``identity_attention`` means the kernel returns its value input, so every token attends only to
 itself. That, not a zero kernel, is the definition of removing 5d, because it keeps the per-token

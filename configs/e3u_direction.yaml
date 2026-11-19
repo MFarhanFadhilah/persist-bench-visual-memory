@@ -1,5 +1,5 @@
-# E3D stage 1 - does the kept case need the input object's direction in the residual stream?
-# Pre-registration: prereg/E3D.md. The mode: steer_direction (vmem/models/steering.py).
+# E3U stage 1 - does the kept case need the input object's direction in the residual stream?
+# Pre-registration: prereg/E3U.md. The mode: steer_direction (vmem/models/steering.py).
 #
 # vmem.analysis.object_direction found the kept case's hidden frames still carry the input object's direction
 # (mean input object minus mean input background) through blocks 8-23, peaking at block 17
@@ -9,10 +9,10 @@
 # (AGENTS.md rule 12).
 #
 # Scope (19 Nov): the kept case and the mute only. Excite, add and the former lost case are deferred
-# (prereg/E3D.md); the mode supports them (gain > 1, add, clamp) when they are pre-registered.
-# Stage 2 (configs/e3d_windows.yaml) localises within 12-23, only if stage 1's mute meets the decision rule.
+# (prereg/E3U.md); the mode supports them (gain > 1, add, clamp) when they are pre-registered.
+# Stage 2 (configs/e3u_windows.yaml) localises within 12-23, only if stage 1's mute meets the decision rule.
 inherit: base.yaml
-experiment: E3D
+experiment: E3U
 
 cases:
   table: data/cases/dev.csv          # run with --set cases.table=<the captions table E3M used>

@@ -1,11 +1,11 @@
-# E3D stage 2 - which part of blocks 12-23 does the kept case need? Pre-registration: prereg/E3D.md.
+# E3U stage 2 - which part of blocks 12-23 does the kept case need? Pre-registration: prereg/E3U.md.
 #
-# Run ONLY if stage 1 (configs/e3d_direction.yaml) shows mute_b12_23 removes the object by the decision rule.
+# Run ONLY if stage 1 (configs/e3u_direction.yaml) shows mute_b12_23 removes the object by the decision rule.
 # The same mute as stage 1, one 4-block window at a time, each with its random-direction control. Kept case
 # only (the former lost case has no kept object to localise). Baseline: stage 1's baseline clip of this case.
-# The leave-one-window-out variant (mute 12-23 except one window) is deferred (prereg/E3D.md).
+# The leave-one-window-out variant (mute 12-23 except one window) is deferred (prereg/E3U.md).
 inherit: base.yaml
-experiment: E3D_windows
+experiment: E3U_windows
 
 cases:
   table: data/cases/dev.csv          # run with --set cases.table=<the captions table E3M used>

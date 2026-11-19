@@ -568,7 +568,7 @@ def test_head_maps_without_hidden_frames_refuse_and_leave_nothing_behind(tmp_pat
     assert attached_hooks(pipe) == before and not list(tmp_path.glob("attn_groups_*.npy"))
 
 
-# ----------------------------------------------------------------- steer_direction (E3D) on the real block
+# ----------------------------------------------------------------- steer_direction (E3U) on the real block
 def steer_tokens():
     """group_tokens() plus the steer sets from the same input mask: hidden latent frame 1 is edited."""
     from vmem.data.tokens import TokenGrid, steer_token_sets

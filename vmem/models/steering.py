@@ -1,4 +1,4 @@
-"""Steering along a direction in the residual stream (``hooks.ablation.mode: steer_direction``, E3D).
+"""Steering along a direction in the residual stream (``hooks.ablation.mode: steer_direction``, E3U).
 
 ``vmem.analysis.object_direction`` found that the input object's direction, ``u = mean(input object) -
 mean(input background)`` in the residual stream after a block, is still carried by the generated video in the

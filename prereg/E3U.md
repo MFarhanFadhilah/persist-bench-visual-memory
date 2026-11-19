@@ -1,21 +1,25 @@
-# E3D — muting the object direction in the residual stream
+# E3U — muting the object direction in the residual stream
 
 DRAFT, 19 Nov 2026. Commit before the first clip; the items under *Open before the first clip* must be settled
 first, and any change after the first clip goes in *Amendments*.
 
 - **Owner:** Shifeng (Jiwon, who owns ablation and evaluation, informed 19 Nov)
-- **Config:** stage 1 `configs/e3d_direction.yaml`, stage 2 `configs/e3d_windows.yaml`; mode `steer_direction`
+- **Config:** stage 1 `configs/e3u_direction.yaml`, stage 2 `configs/e3u_windows.yaml`; mode `steer_direction`
   in `vmem/models/steering.py` (tests: `tests/test_steering.py`, and the real-block test in `tests/test_hooks.py`).
 - **Why:** `vmem.analysis.object_direction` (`docs/object_direction/`) found that the kept case's hidden frames
   still carry the input object's direction, `u = mean(input object) - mean(input background)`, through blocks
   8-23 (strength 0.22-0.48 at step 10, peak 0.48 at block 17), well above a random direction (within ±0.09).
-  Carrying is not using. E3D removes `u` from the hidden frames and asks whether the object goes with it. The
+  Carrying is not using. E3U removes `u` from the hidden frames and asks whether the object goes with it. The
   near-ring direction peaks with the object (0.41 at block 17), so part of `u` may be generic
   object-versus-background structure; the near-ring control is there for that.
 - **Case:** kept `People_Blogs_4AEMa_Zt4_4_0000007_obj_0000` (hidden latent frames 16-20) only.
 - **Run:** ReCamMaster @ `fcf98bc`, 50 steps, CFG 5, seed 0, target poses relative to the input camera (H1), the
-  same prompt as E3M (`caption_raw` at `ca63fa0`). One NVIDIA L4 on the GCP VM `vmem-e3m`, which stops itself.
-  No attention logging.
+  same prompt as E3M: `data/cases/dev.csv`'s prompt, checked identical to the one in E3M's kept-clip `meta.json`
+  (and to `caption_raw` and `caption_final`), so no `cases.table` override. One NVIDIA L4 on the GCP VM
+  `vmem-e3m` (project `persistbench-inference-time`, `us-central1-a`), which stops itself. No attention logging.
+  Outputs to `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3U/`.
+- **Name:** first drafted as "E3D"; renamed E3U (after `u`) because E3D is the Stable Flow dropout experiment on
+  `model/e3m-attention-maps`, whose clips are already in the bucket under `outputs/E3D/`.
 
 ## The intervention
 
@@ -31,7 +35,7 @@ tokens and the visible frames are untouched.
 **Input view only (AGENTS.md rule 12):** the edited tokens come from the input-view `hidden_frames`; `u`, the
 near ring and the background come from input tokens and the input mask. No reference-view information is used.
 
-## Stage 1 — blocks 12-23 together (`configs/e3d_direction.yaml`)
+## Stage 1 — blocks 12-23 together (`configs/e3u_direction.yaml`)
 
 | condition | what |
 |---|---|
@@ -44,7 +48,8 @@ near ring and the background come from input tokens and the input mask. No refer
   the visible frames stay as they were; the same mute along the random and near-ring directions does not.
 - **Primary outcome:** object presence in the hidden latent frames, as in E3K: the area of the object tracked
   through the output by SAM2 (SAM2.1 hiera small, prompted with the input mask at frame 0; one video frame per
-  latent frame; `track_output_object.py`), summed over the hidden frames, as a fraction of this run's baseline.
+  latent frame; `scripts/e3m/track_output_object.py kept --clip <clip folder> --name <condition>`), summed over
+  the hidden frames, as a fraction of this run's baseline.
 - **Decision rule:** `mute_b12_23` *removes the object* if its hidden-frame tracked area is at most 50% of the
   baseline's, its visible-frame area (latent frames 0-13) is within 25% of the baseline's, and both
   `mute_random_b12_23` and `mute_near_b12_23` keep at least 80% of the baseline's hidden-frame area. If the
@@ -59,7 +64,7 @@ near ring and the background come from input tokens and the input mask. No refer
   and over the whole frame (`vmem.analysis.run_diff`); the same for the visible frames, which should barely
   move; PersistBench scores once the metric stack is set up (tier recorded with any number).
 
-## Stage 2 — which window (`configs/e3d_windows.yaml`)
+## Stage 2 — which window (`configs/e3u_windows.yaml`)
 
 Run only if stage 1's `mute_b12_23` removes the object by the decision rule. Same case; baseline is stage 1's.
 Conditions: `mute_b12_15`, `mute_b16_19`, `mute_b20_23`, each with its `mute_random_*` control on the same
@@ -93,8 +98,8 @@ blocks.
 
 ## Open before the first clip
 
-- `track_output_object.py` lives on the VM (`~/e3m_results/scripts/`), not in the repo: commit it, or the primary
-  outcome is not reproducible from the repo.
-- The captions table to pass as `cases.table`.
+- Access: `sh2769@cornell.edu` can read the bucket and see `vmem-e3m`, but cannot start, stop or SSH into it, or
+  write to the bucket (tested 19 Nov). The run needs either those rights (`compute.instances.start/stop`, SSH
+  via OS Login or instance metadata, and `storage.objects.create` on the bucket) or the project's owner to run it.
 
 ## Amendments
