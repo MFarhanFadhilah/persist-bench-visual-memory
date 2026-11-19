@@ -7,7 +7,7 @@ removes it and the result goes to the dated folder that owns it.
 
 | launched (UTC) | run | owner | question | pre-registered reading |
 |---|---|---|---|---|
-| 2026-11-16 (launching) | E3P `baseline`, `units`, `pre_b00-02` ... `pre_b00-29`, `suf_b09-29`, `suf_b15-29` (`configs/e3p_camera_patch.yaml`, lost case, seed 1, step-10 previews) + seed 2's `baseline` / `units` (`configs/e3p_ends_s2.yaml`) | Jiwon | camera thread: in the x1.0 / x0.1794 pair, how many of the first blocks must encode the x0.1794 camera for the tower to land in place? (a patch, not a removal) | gate 1: the pair holds (baseline not in place, units in place); gate 2: pre_b00-29 == units (same file); b* = smallest prefix in place: <= 8 early, 11-17 middle, 23-29 late (prereg/E3P.md) |
+| 2026-11-19 (launching) | E3P amendment 2: `win_b09-14`, `win_b09-11`, `win_b12-14`, `ex_b09-14` (`configs/e3p_window.yaml`, lost case, seeds 1 and 2, step-10 previews) | Jiwon | camera thread: are blocks 9-14 enough on their own, and needed, for the x0.1794 camera to keep the tower in place? | per seed: win in place and ex not -> 9-14 enough and needed; both in place -> enough, not needed; neither -> works only with 0-8 (prereg/E3P.md amendment 2) |
 
 ## Prepared, awaiting go
 
@@ -24,6 +24,7 @@ removes it and the result goes to the dated folder that owns it.
 
 ## Recently closed - do not re-run
 
+- E3P sweep (17 Nov, 14 previews): gates pass; b* = 11, `suf_b09-29` in place, `suf_b15-29` not: the camera becomes the layout in blocks 9-14, not 0-8 (prereg/E3P.md, result).
 - E3D (16 Nov 23:03 - 17 Nov 00:39 UTC, 11 step-10 previews, `outputs/E3D/`): ran; readout pending (`experiments/jiwon/2026-11-16_stable-flow-dropout/`).
 - E3B test 1 (`boost_b1_t3.5`): no effect on the track; H1 falsified (finding 35).
 - E3B test 2 (`localize_b23_t7`): placement unchanged, the tower persists 3 more hidden frames; rule not met

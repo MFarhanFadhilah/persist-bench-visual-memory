@@ -1,0 +1,327 @@
+<title>E3P Camera Prefix Patch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a lab-notebook column; the sweep table is the page's spine, each row carrying its own frame strip. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #15181c; --muted: #58616c; --faint: #8a929b; --rule: #dde1e6;
+  --cam10: #eb6834; --cam018: #1baf7a;                  /* the run's x1.0 camera / the patched x0.1794 camera */
+  --good: #0ca30c; --bad: #d03b3b; --warn: #fab219;
+  --good-ink: #0a6e0a; --bad-ink: #a32d2d; --warn-ink: #7a5600;
+  --q0: #eceff2; --q1: #cde2fb; --q2: #9ec5f4; --q3: #6da7ec; --q4: #3987e5; --q5: #256abf; --q6: #184f95;
+  --hidden: #fbe9c9;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121416; --surface: #1a1a19; --fg: #eceef0; --muted: #a2aab3; --faint: #737b85; --rule: #2c3137;
+    --cam10: #d95926; --cam018: #199e70;
+    --good-ink: #5fd35f; --bad-ink: #f08080; --warn-ink: #f2c45c;
+    --q0: #24282d; --q1: #104281; --q2: #1c5cab; --q3: #2a78d6; --q4: #5598e7; --q5: #86b6ef; --q6: #b7d3f6;
+    --hidden: #3a2f1a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121416; --surface: #1a1a19; --fg: #eceef0; --muted: #a2aab3; --faint: #737b85; --rule: #2c3137;
+  --cam10: #d95926; --cam018: #199e70;
+  --good-ink: #5fd35f; --bad-ink: #f08080; --warn-ink: #f2c45c;
+  --q0: #24282d; --q1: #104281; --q2: #1c5cab; --q3: #2a78d6; --q4: #5598e7; --q5: #86b6ef; --q6: #b7d3f6;
+  --hidden: #3a2f1a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.page { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 44px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(26px, 3.4vw, 36px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 21px; font-weight: 600; }
+h3 { font-size: 15px; font-weight: 600; }
+p { margin: 0; max-width: 72ch; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 17px; color: var(--fg); }
+.muted { color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+section { display: grid; gap: 14px; min-width: 0; }
+header { display: grid; gap: 12px; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--muted); }
+.facts b { color: var(--fg); font-weight: 500; }
+.verdicts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.verdict { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; }
+.verdict .k { font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.verdict .v { font-size: 18px; font-weight: 600; }
+.verdict p { font-size: 13.5px; color: var(--muted); }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 2px 9px 2px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.chip.good { color: var(--good-ink); } .chip.bad { color: var(--bad-ink); } .chip.warn { color: var(--warn-ink); }
+.chip.none { color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--muted); align-items: center; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; }
+.scroll { overflow-x: auto; min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; vertical-align: bottom; }
+td { padding: 9px 8px 6px; vertical-align: middle; white-space: nowrap; }
+td.num { text-align: right; font-family: var(--mono); font-size: 12.5px; }
+tr.data td { border-top: 1px solid var(--rule); }
+tr.data.group-start td { border-top: 2px solid var(--fg); }
+tr.strip td { padding: 0 8px 12px; }
+.cond { font-family: var(--mono); font-size: 13px; font-weight: 500; }
+.sub { display: block; font-family: var(--sans); font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.bar { display: grid; grid-template-columns: repeat(30, 6px); gap: 1px; }
+.bar i { height: 14px; border-radius: 1px; }
+.bar i.a { background: var(--cam10); } .bar i.b { background: var(--cam018); }
+.heat { display: grid; grid-template-columns: repeat(21, 12px); gap: 1px; }
+.heat i { height: 16px; border-radius: 1px; position: relative; }
+.heat i.h::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 2px; background: var(--warn); }
+.heathead { display: grid; grid-template-columns: repeat(21, 12px); gap: 1px; font-family: var(--mono); font-size: 9.5px; color: var(--faint); }
+.heathead span { text-align: center; }
+.stripwrap { display: grid; gap: 6px; }
+.stripwrap img { display: block; width: 100%; min-width: 720px; max-width: 1180px; border-radius: 4px; }
+.striphead { display: grid; grid-template-columns: repeat(7, 1fr); min-width: 720px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.striphead span.hid { color: var(--warn-ink); }
+.stripbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+button.play { font: inherit; font-size: 12.5px; color: var(--fg); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+button.play:hover { border-color: var(--muted); }
+button.play:focus-visible, a:focus-visible { outline: 2px solid var(--q4); outline-offset: 2px; }
+video { display: block; width: 100%; max-width: 640px; border-radius: 6px; background: #000; }
+.note { font-size: 13.5px; color: var(--muted); max-width: 80ch; }
+.eq { font-size: 16px; padding: 10px 0; overflow-x: auto; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px 28px; align-items: start; }
+.two > div { display: grid; gap: 8px; min-width: 0; }
+ul { margin: 0; padding-left: 20px; max-width: 76ch; display: grid; gap: 6px; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--fg); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 9px; font-size: 12px; font-family: var(--mono); box-shadow: 0 4px 14px rgba(0,0,0,.18); z-index: 20; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+
+<div class="page">
+  <header>
+    <div class="eyebrow">PersistBench · ReCamMaster · camera thread · run 17 Nov 2026</div>
+    <h1>Which blocks turn the camera into the layout?</h1>
+    <p class="lede">The former lost case at seed 1 is a minimal pair: with the requested camera as given (x1.0) the tower slides out of place; with the camera's translations scaled by 0.1794 it stays in place. Nothing else differs. E3P gives blocks 0 to <i>b</i> the x0.1794 camera and every later block the x1.0 camera, and asks for the smallest <i>b</i> that keeps the tower in place.</p>
+    <div class="facts">
+      <span>Case <b class="mono">Film_Animation_vwTFMeeFads_0000017_obj_0003</b> (static)</span>
+      <span>Seed <b>1</b> (seed 2: the pair's two ends)</span>
+      <span><b>14</b> step-10 previews, 8.7 min each</span>
+      <span>Commit <b class="mono">d61aebb</b></span>
+      <span>Pre-registration <b class="mono">prereg/E3P.md</b> + amendment 1</span>
+      <span>About <b>$1.80</b> on one L4</span>
+    </div>
+  </header>
+
+  <section id="verdict">
+    <h2>Result</h2>
+    <div class="verdicts" id="verdicts"></div>
+    <div class="two">
+      <div>
+        <h3>The camera becomes the layout in blocks 9-11</h3>
+        <p>Giving the x0.1794 camera to blocks 0-8 is not enough: the tower still slides out. Giving it to blocks 9-29 alone is enough, even though blocks 0-8 keep reading the x1.0 camera. Blocks 0-11 is the smallest prefix that keeps the tower in place; from 0-14 on, the clip looks like the x0.1794 run (29-33 dB over the first frames), while 0-11 holds the tower but fainter (0.41 of its footprint in the hidden frames). Starting at block 15 is too late.</p>
+        <p>So the reading that decides the layout sits in blocks 9-11, with 12-14 finishing it. The first nine blocks' reading of the camera is neither enough nor needed. The early-blocks hypothesis is not supported for the camera: both registered predictions fail (b* = 11, not &#x2264; 8; <span class="mono">suf_b09-29</span> is in place).</p>
+      </div>
+      <div>
+        <h3>Checks</h3>
+        <ul class="note">
+          <li>Gate 1: on this machine the pair holds at seed 1 and again at seed 2.</li>
+          <li>Gate 2: <span class="mono">pre_b00-29</span> wrote the same file as <span class="mono">units</span>.</li>
+          <li>No clip was flagged as a broken image. The eye check of the four swap clips that are not in place (amendment 1) found a coherent scene with the tower sliding off in each, so none was excluded.</li>
+          <li>Every prefix from 0-11 on is in place, so the switch is clean (monotone).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>The pair and the patch</h2>
+    <div class="two">
+      <div>
+        <h3>Where the camera enters</h3>
+        <p>In every ReCamMaster block the camera's pose for a latent frame (12 numbers) goes through the block's own camera encoder and is added to the self-attention input of every token of that frame, in the generated video and the input video alike. That is its only way in. A patch replaces that input, block by block:</p>
+        <div class="eq"><math display="block"><mrow><msub><mi>c</mi><mi>i</mi></msub><mo>=</mo><mrow><mo>{</mo><mtable columnalign="left"><mtr><mtd><msub><mi>E</mi><mi>i</mi></msub><mo>(</mo><mi>p</mi><mo>(</mo><mn>0.1794</mn><mo>)</mo><mo>)</mo></mtd><mtd><mtext>&#x2003;block </mtext><mi>i</mi><mo>&#x2264;</mo><mi>b</mi></mtd></mtr><mtr><mtd><msub><mi>E</mi><mi>i</mi></msub><mo>(</mo><mi>p</mi><mo>(</mo><mn>1.0</mn><mo>)</mo><mo>)</mo></mtd><mtd><mtext>&#x2003;block </mtext><mi>i</mi><mo>&gt;</mo><mi>b</mi></mtd></mtr></mtable></mrow></mrow></math></div>
+        <p class="note"><i>p</i>(<i>s</i>) is the requested camera relative to the input camera's first pose, translations times <i>s</i>, rotations unchanged; <i>E<sub>i</sub></i> is block <i>i</i>'s camera encoder. Applied at every denoising step the clip runs, in both guidance passes. Swapping every block (<span class="mono">pre_b00-29</span>) must reproduce the x0.1794 run exactly.</p>
+      </div>
+      <div>
+        <h3>How a clip is read</h3>
+        <p>Every clip stops after step 10 of 50; its video is the model's clean-video estimate at that step, which already shows where the tower goes. SAM2 tracks the tower from the input's frame-0 mask.</p>
+        <ul class="note">
+          <li><b>In place</b>: the tower is present in at least half of the hidden latent frames 15-20 and its mean IoU with the requested footprint there is at least 0.15 (Hans's E2 rule).</li>
+          <li><b>First off</b>: the first latent frame after 0 with IoU below 0.2.</li>
+          <li><b>Image broken</b>: flagged when the first frames look unlike both ends, or when a swap clip is not in place; excluded only if the frames confirm it by eye.</li>
+        </ul>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--cam10)"></span>block sees the x1.0 camera</span>
+          <span><span class="sw" style="background:var(--cam018)"></span>block sees the x0.1794 camera</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sweep">
+    <h2>The sweep, seed 1</h2>
+    <p class="note">One row per clip. The bar shows which of the 30 blocks saw which camera; the heat row is the tracked tower's IoU with the requested footprint in each latent frame (hidden frames 15-20 underlined). Under each row: video frames 0, 8, 16, 32, 48, 64, 80 with the requested footprint outlined in white and the tracked tower tinted magenta.</p>
+    <div class="legend" id="heatlegend"></div>
+    <div class="scroll"><table id="sweep-table"></table></div>
+  </section>
+
+  <section id="seed2">
+    <h2>Seed 2: does the pair hold there too?</h2>
+    <div class="scroll"><table id="seed2-table"></table></div>
+  </section>
+
+  <section id="window">
+    <h2>Blocks 9-14 on their own (amendment 2)</h2>
+    <p class="note">The sweep put the switch between blocks 8 and 11. Here the x0.1794 camera goes to a window only and every other block keeps the x1.0 camera: is the window enough on its own (<span class="mono">win_b09-14</span>), which half carries it, and is it needed (<span class="mono">ex_b09-14</span>: x0.1794 everywhere except 9-14)? Seeds 1 and 2; the pair's ends are the clips above.</p>
+    <div class="verdicts" id="window-verdicts"></div>
+    <div class="scroll"><table id="window-table"></table></div>
+    <p class="note">E3D, which removed blocks instead of patching them, is not shown: a removal mostly breaks the step-10 image, so its calls do not read like a patch's (docs/e3m_notes.md, finding 37).</p>
+  </section>
+
+  <section id="limits">
+    <h2>What this does and does not say</h2>
+    <ul>
+      <li>It is a conflict test: the blocks on the other side of the switch keep reading the other camera. It shows that blocks 9-11's reading wins over the rest of the stack; it does not say when the layout first becomes readable in the model's state.</li>
+      <li>One case, one seed for the sweep (seed 2 checked only at the two ends), placement read at step 10 of 50. This is the camera thread: vwTFM at x1.0 is a camera-scale failure, not a memory failure.</li>
+      <li>It locates where the camera becomes a layout. It does not yet say what to boost. The registered next step patches only the attention routing at blocks 9-14: the x0.1794 run's queries and keys with this run's values. If that alone keeps the tower in place, the difference is in attention, and the x0.1794 run's attention pattern there is the target.</li>
+      <li>For the boost experiments so far (E3B at blocks 1-3) this explains the null result: those blocks are upstream of where the camera's reading turns into placement.</li>
+    </ul>
+  </section>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const fmt = (x, d = 2) => x == null ? "–" : Number(x).toFixed(d);
+const el = (tag, attrs = {}, html = "") => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (html) e.innerHTML = html; return e; };
+const BINS = [0, 0.1, 0.2, 0.3, 0.45, 0.6];
+const qclass = v => v <= 0 ? 0 : 1 + BINS.slice(1).filter(t => v > t).length;
+const HIDDEN = [15, 16, 17, 18, 19, 20];
+const tip = document.getElementById("tip");
+function showTip(ev, text) { tip.textContent = text; tip.hidden = false; const x = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8); tip.style.left = x + "px"; tip.style.top = (ev.clientY + 14) + "px"; }
+function hideTip() { tip.hidden = true; }
+
+function bar(blocks, label) {
+  const b = el("div", { class: "bar", role: "img", "aria-label": label });
+  for (let i = 0; i < 30; i++) { const c = el("i", { class: blocks.includes(i) ? "b" : "a" }); c.title = `block ${i}: ${blocks.includes(i) ? "x0.1794" : "x1.0"}`; b.append(c); }
+  return b;
+}
+function heat(iou, area) {
+  const h = el("div", { class: "heat" });
+  iou.forEach((v, f) => {
+    const c = el("i", { class: HIDDEN.includes(f) ? "h" : "" });
+    c.style.background = `var(--q${qclass(v)})`;
+    c.addEventListener("mousemove", ev => showTip(ev, `latent ${f}${HIDDEN.includes(f) ? " (hidden)" : ""} · IoU ${fmt(v)}${area ? " · tracked " + area[f] + " tokens" : ""}`));
+    c.addEventListener("mouseleave", hideTip);
+    h.append(c);
+  });
+  return h;
+}
+function heatHead() { const h = el("div", { class: "heathead" }); for (let f = 0; f < 21; f++) h.append(el("span", {}, f % 5 === 0 ? String(f) : "")); return h; }
+function chip(kind, text) { return `<span class="chip ${kind}">${text}</span>`; }
+function placeChip(r) {
+  if (r.imageBroken) return chip("warn", "image broken");
+  return r.inPlace ? chip("good", "in place") : chip("bad", "not in place");
+}
+function stripRow(r, cols, extra) {
+  const tr = el("tr", { class: "strip" }); const td = el("td", { colspan: cols });
+  const wrap = el("div", { class: "stripwrap" });
+  const sc = el("div", { class: "scroll" });
+  const head = el("div", { class: "striphead" });
+  DATA.latentStrip.forEach(k => head.append(el("span", { class: HIDDEN.includes(k) ? "hid" : "" }, `frame ${4 * k}${HIDDEN.includes(k) ? " · hidden" : ""}`)));
+  const img = el("img", { src: r.strip, alt: `${r.label}: video frames 0 to 80 with the requested footprint and the tracked tower`, loading: "lazy" });
+  sc.append(head, img);
+  const sb = el("div", { class: "stripbar" });
+  const btn = el("button", { class: "play", type: "button", id: "play-" + r.id }, "Play preview");
+  const holder = el("div");
+  btn.addEventListener("click", () => {
+    if (holder.firstChild) { holder.innerHTML = ""; btn.textContent = "Play preview"; return; }
+    const v = el("video", { src: r.video, controls: "", autoplay: "", muted: "", loop: "", playsinline: "" }); v.muted = true;
+    holder.append(v); btn.textContent = "Hide preview";
+  });
+  sb.append(btn);
+  if (extra) sb.append(el("span", {}, extra));
+  wrap.append(sc, sb, holder); td.append(wrap); tr.append(td); return tr;
+}
+
+function sweepTable(rows, tableId, withBars) {
+  const t = document.getElementById(tableId);
+  const cols = withBars ? 9 : 8;
+  const hr = el("tr");
+  const heads = ["Clip", ...(withBars ? ["Blocks given x0.1794"] : []), "Placement", "IoU hidden", "IoU visible", "First off", "Size", "PSNR 0-3 vs ends", "IoU by latent frame"];
+  heads.forEach((h, i) => { const th = el("th", i >= (withBars ? 3 : 2) && i <= (withBars ? 7 : 6) ? { style: "text-align:right" } : {}, h); if (h === "IoU by latent frame") { th.innerHTML = ""; th.append(el("div", {}, h), heatHead()); } hr.append(th); });
+  const thead = el("thead"); thead.append(hr); t.append(thead);
+  const tb = el("tbody");
+  rows.forEach(r => {
+    const tr = el("tr", { class: "data" + (r.groupStart ? " group-start" : "") });
+    tr.append(el("td", {}, `<span class="cond">${r.label}</span><span class="sub">${r.sub}</span>`));
+    if (withBars) { const td = el("td"); td.append(bar(r.blocks, r.sub)); tr.append(td); }
+    tr.append(el("td", {}, placeChip(r)));
+    tr.append(el("td", { class: "num" }, fmt(r.iouHidden)));
+    tr.append(el("td", { class: "num" }, fmt(r.iouVisible)));
+    tr.append(el("td", { class: "num" }, r.firstOff == null ? "never" : String(r.firstOff)));
+    tr.append(el("td", { class: "num" }, fmt(r.sizeRatioHidden) + "×"));
+    tr.append(el("td", { class: "num" }, r.psnrEarly && r.psnrEarly.length === 2 ? `${fmt(r.psnrEarly[0], 1)} / ${fmt(r.psnrEarly[1], 1)}` : "–"));
+    const td = el("td"); td.append(heat(r.iouPerFrame, r.areaPerFrame)); tr.append(td);
+    tb.append(tr, stripRow(r, cols, r.note));
+  });
+  t.append(tb);
+}
+
+(function render() {
+  const R = DATA.e3p.reading;
+  const byKey = Object.fromEntries(DATA.e3p.rows.map(r => [r.key, r]));
+  const sub = r => r.condition === "baseline" ? "x1.0 in every block" : r.condition === "units" ? "x0.1794 via the data layer" :
+    r.condition.startsWith("pre") ? `x0.1794 in blocks 0-${r.blocks[r.blocks.length - 1]}` : `x0.1794 in blocks ${r.blocks[0]}-29`;
+  const order = ["baseline", "pre_b00-02", "pre_b00-05", "pre_b00-08", "pre_b00-11", "pre_b00-14", "pre_b00-17", "pre_b00-23", "pre_b00-29", "units", "suf_b09-29", "suf_b15-29"];
+  const s1 = order.map(c => byKey[c + "_s1"]).filter(Boolean).map(r => ({ ...r, id: r.key, label: r.condition, sub: sub(r),
+    groupStart: ["pre_b00-02", "units", "suf_b09-29"].includes(r.condition),
+    note: r.condition === "pre_b00-29" ? `file ${r.sha} ${r.sha === (byKey.units_s1 || {}).sha ? "= units (gate 2)" : "≠ units"}` : r.condition === "units" ? `file ${r.sha}` : "" }));
+  sweepTable(s1, "sweep-table", true);
+  const s2 = ["baseline_s2", "units_s2"].map(k => byKey[k]).filter(Boolean).map(r => ({ ...r, id: r.key, label: r.condition + " · seed 2", sub: sub(r) }));
+  sweepTable(s2, "seed2-table", true);
+
+  const lg = document.getElementById("heatlegend");
+  const labels = ["0", "≤0.1", "≤0.2", "≤0.3", "≤0.45", "≤0.6", ">0.6"];
+  lg.innerHTML = `<span>IoU with the requested footprint:</span>` + labels.map((l, i) => `<span><span class="sw" style="background:var(--q${i})"></span>${l}</span>`).join("") +
+    `<span><span class="sw" style="background:var(--warn);height:3px;vertical-align:2px"></span>hidden frame</span>`;
+
+  const v = document.getElementById("verdicts");
+  const card = (k, val, text) => { const d = el("div", { class: "verdict" }); d.innerHTML = `<div class="k">${k}</div><div class="v">${val}</div><p>${text}</p>`; v.append(d); };
+  const g1 = R.gate1_pairHolds, g2 = (R.gate2_modeCheck || {}).identicalFile;
+  card("Gate 1 · the pair", g1 ? chip("good", "holds") : chip("bad", "does not hold"),
+    `baseline ${byKey.baseline_s1 && byKey.baseline_s1.inPlace ? "in place" : "not in place"} (IoU hidden ${fmt((byKey.baseline_s1 || {}).iouHidden)}); units ${byKey.units_s1 && byKey.units_s1.inPlace ? "in place" : "not in place"} (${fmt((byKey.units_s1 || {}).iouHidden)}).`);
+  card("Gate 2 · the patch is exact", g2 ? chip("good", "identical file") : chip("bad", "differs"),
+    "Swapping the camera in all 30 blocks wrote the same video file as the run given the x0.1794 camera.");
+  if (R.bStar !== undefined) {
+    card("b* · smallest prefix in place", R.bStar == null ? "none" : `blocks 0-${R.bStar}`,
+      `${R.depth}${R.monotone ? "; every longer prefix is in place too" : "; not monotone"}. Ignoring every flag: ${R.bStarIgnoringFlags == null ? "none" : "0-" + R.bStarIgnoringFlags}.`);
+    const cv = R.converse || {};
+    card("Converse · x0.1794 only late", Object.values(cv).some(Boolean) ? chip("warn", "late blocks can fix it") : chip("good", "late blocks cannot"),
+      Object.entries(cv).map(([k, x]) => `${k}: ${x ? "in place" : "not in place"}`).join("; ") + ".");
+  }
+  if (R.seed2_pairHolds !== undefined) card("Seed 2 · the pair", R.seed2_pairHolds ? chip("good", "holds") : chip("bad", "does not hold"),
+    `baseline ${fmt((byKey.baseline_s2 || {}).iouHidden)}, units ${fmt((byKey.units_s2 || {}).iouHidden)} IoU in the hidden frames.`);
+
+  const wv = document.getElementById("window-verdicts");
+  const W = R.window || {};
+  const wsub = c => c === "ex_b09-14" ? "x0.1794 everywhere except 9-14" : `x0.1794 in blocks ${c.slice(5, 7)}-${c.slice(8, 10)} only`;
+  const wrows = [];
+  [1, 2].forEach(s => ["win_b09-14", "win_b09-11", "win_b12-14", "ex_b09-14"].forEach((c, i) => {
+    const r = byKey[`${c}_s${s}`]; if (!r) return;
+    const blocks = c === "ex_b09-14" ? [...Array(30).keys()].filter(b => b < 9 || b > 14) : [...Array(30).keys()].filter(b => b >= +c.slice(5, 7) && b <= +c.slice(8, 10));
+    wrows.push({ ...r, blocks, id: r.key, label: `${c} · seed ${s}`, sub: wsub(c), groupStart: i === 0 });
+  }));
+  if (wrows.length) {
+    sweepTable(wrows, "window-table", true);
+    for (const [s, w] of Object.entries(W)) {
+      const d = el("div", { class: "verdict" });
+      const ok = w.reading === "blocks 9-14 are enough and needed";
+      d.innerHTML = `<div class="k">Seed ${s.slice(1)} · the window</div><div class="v">${w.reading ? chip(ok ? "good" : "warn", w.reading) : chip("none", "pair does not hold")}</div>` +
+        `<p>${Object.entries(w.inPlace).map(([c, x]) => `${c}: ${x ? "in place" : "not in place"}`).join("; ")}.</p>`;
+      wv.append(d);
+    }
+  } else {
+    wv.append(el("p", { class: "note" }, "Running: these clips are not in yet."));
+  }
+})();
+</script>

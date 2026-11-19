@@ -98,3 +98,30 @@ collapse can only turn a call into "not in place". So every swap clip called not
 the readout's frame strip (frames 0, 8, 16, 32, 48, 64, 80; `figures/e3p_strip.png`): no coherent scene -> image
 broken, treated as a confirmed flag. The eye cannot remove a clip that is in place and unflagged. b* is still reported
 ignoring every flag and eye call, so the effect of this check is visible.
+
+### Result of the registered sweep (read 18 Nov 2026; `analysis/e3p_results.json`)
+
+Gate 1 holds (seed 1: baseline not in place, iou_hidden 0.00; units in place, 0.41; seed 2 holds too: 0.00 / 0.28).
+Gate 2 holds (`pre_b00-29` wrote the same file as `units`). No clip was flagged; the eye check of the four swap clips
+not in place (`pre_b00-02`, `-05`, `-08`, `suf_b15-29`) found a coherent scene with the tower sliding off in each, so
+none was excluded. b* = 11 (0-11 in place but faint: 0.41 of the footprint's size; 0-14 on like `units`), monotone:
+the middle reading. Converse: `suf_b09-29` in place, `suf_b15-29` not. H(a) and H(b) are both false: the first nine
+blocks' reading of the camera is neither enough nor needed; the switch lies in blocks 9-14.
+
+### 2 — 19 Nov 2026, 02:18 UTC: the x0.1794 camera in a window of blocks only
+
+Registered after the sweep's result above and before any clip of these conditions. `configs/e3p_window.yaml`, seeds 1
+and 2, the same settings and code (vmem/ unchanged since d61aebb); the pair's ends are the existing `baseline` and
+`units` clips of each seed. Conditions (`swap_camera`, every step, both CFG passes; every other block keeps x1.0):
+`win_b09-14` (x0.1794 in blocks 9-14 only), `win_b09-11`, `win_b12-14`, and `ex_b09-14` (x0.1794 in every block except
+9-14). Same readout, in-place rule, image-broken flag and eye check (amendment 1).
+
+- **Questions.** Is the window enough on its own (`win_b09-14` in place)? Is it needed (`ex_b09-14` not in place)?
+  Which half carries it?
+- **Reading, per seed.** `win_b09-14` in place and `ex_b09-14` not: blocks 9-14 are where the camera becomes the
+  layout (enough and needed). Both in place: the window is enough but other blocks can do it too. Neither: the window
+  only works together with blocks 0-8 (as in `pre_b00-11` / `pre_b00-14`). `win_b09-14` not in place and `ex_b09-14`
+  in place: the sweep's switch was a boundary effect, not a window. A half counts as carrying it if it is in place on
+  its own. The claim is made for a seed only when that seed's two calls agree with it; two seeds that disagree are
+  reported as such.
+- **Budget.** 8 previews x ~8.7 min plus a model load, ~1.3 h, ~$1.0; cap $1.50.

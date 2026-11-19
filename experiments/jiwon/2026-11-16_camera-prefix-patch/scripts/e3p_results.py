@@ -29,7 +29,9 @@ from vmem.analysis.e3m import Clip  # noqa: E402
 UID = "Film_Animation_vwTFMeeFads_0000017_obj_0003"
 PREFIX = [2, 5, 8, 11, 14, 17, 23, 29]
 RUNS = ([(c, 1) for c in ["baseline", "units"] + [f"pre_b00-{b:02d}" for b in PREFIX] + ["suf_b09-29", "suf_b15-29"]]
-        + [("baseline", 2), ("units", 2)])
+        + [("baseline", 2), ("units", 2)]
+        + [(c, s) for c in ["win_b09-14", "win_b09-11", "win_b12-14", "ex_b09-14"] for s in (1, 2)])   # amendment 2
+WINDOW = ["win_b09-14", "win_b09-11", "win_b12-14", "ex_b09-14"]
 TRACKER = Path(__file__).resolve().parents[2] / "2026-10-29_e3k-cut-e3s-screen" / "scripts" / "track_output_object.py"
 OFF, VISIBLE, HIDDEN, PRESENT_TOKENS = 0.2, list(range(1, 15)), list(range(15, 21)), 30
 IN_PRESENT, IN_IOU, BROKEN_DB = 0.5, 0.15, 15.0
@@ -136,6 +138,21 @@ if reading.get("gate1_pairHolds") and reading.get("gate2_modeCheck", {}).get("id
                            for s in ("suf_b09-29", "suf_b15-29") if f"{s}_s1" in R}
 if "baseline_s2" in R and "units_s2" in R:
     reading["seed2_pairHolds"] = (not R["baseline_s2"]["inPlace"]) and R["units_s2"]["inPlace"]
+for seed in (1, 2):                          # amendment 2: the x0.1794 camera in a window of blocks only
+    w = {c: R[f"{c}_s{seed}"] for c in WINDOW if f"{c}_s{seed}" in R}
+    if not w:
+        continue
+    call = {c: r["inPlace"] and not r["imageBroken"] for c, r in w.items()}
+    pair = reading.get("gate1_pairHolds") if seed == 1 else reading.get("seed2_pairHolds")
+    rd = {"pairHolds": pair, "inPlace": call, "halvesCarrying": [c for c in ("win_b09-11", "win_b12-14") if call.get(c)],
+          "eyeCheckList": sorted(f"{c}_s{seed}" for c, r in w.items() if r["brokenFlag"] or not r["inPlace"])}
+    if pair and "win_b09-14" in call and "ex_b09-14" in call:
+        win, ex = call["win_b09-14"], call["ex_b09-14"]
+        rd["reading"] = ("blocks 9-14 are enough and needed" if win and not ex else
+                         "the window is enough, and other blocks can do it too" if win and ex else
+                         "the window works only together with blocks 0-8" if not win and not ex else
+                         "the sweep's switch was a boundary effect, not a window")
+    reading.setdefault("window", {})[f"s{seed}"] = rd
 out["reading"] = reading
 print(json.dumps(reading, indent=1))
 if videos:                                   # the frame strip for the eye check (amendment 1): frames 0 8 16 32 48 64 80
