@@ -16,6 +16,8 @@ any turn: the "unexplained" movement in tower.py could be that. This tool tests 
     python notebooks/hans_e1/camera_units.py --report --case-dir <data>/static/<uid>
     python notebooks/hans_e1/camera_units.py --build-table <cases.csv> --data-root <data> --scale 0.1794 \\
         --out-dir <drive>/hans_e1_units/x0.1794 --out-table /content/hans_e1_cases_units.csv
+    python notebooks/hans_e1/camera_units.py --build-table <cases.csv> --data-root <data> \\
+        --scales-json <uid -> factor .json> --out-dir ... --out-table ...      # one factor per case (TTM Phase 2)
 
 0.1794 = 2.0 / 11.146: brings the median PersistBench path (11.146 units over the 21 latent poses, 34 cases) to
 the presets' 2.0 m (prereg/E0C.md). Tests: notebooks/hans_e1/test_camera_units.py.
@@ -93,11 +95,18 @@ def cap_scale(target_c2w: np.ndarray, reference_c2w: np.ndarray | None, cap: flo
 
 
 def build_table(table: Path, data_root: Path, scale: float, out_dir: Path, out_table: Path,
-                uids: list[str] | None = None, cap: float | None = None, forward_only: bool = False) -> pd.DataFrame:
+                uids: list[str] | None = None, cap: float | None = None, forward_only: bool = False,
+                scales: dict[str, float] | None = None) -> pd.DataFrame:
     """Write scaled copies of the requested camera of every row (or only the rows in ``uids``) under
     out_dir/<uid>/, and a table pointing at them; other rows keep their camera unchanged. With ``cap``, each row's
-    factor is cap_scale() instead of ``scale``; rows whose factor is 1 keep their own camera file."""
+    factor is cap_scale() instead of ``scale``; rows whose factor is 1 keep their own camera file. With ``scales``
+    (uid -> factor), each listed row gets its own factor and only those rows are scaled."""
     df = pd.read_csv(table, dtype=str, keep_default_na=False)
+    if scales is not None:
+        if cap is not None or uids is not None:
+            raise ValueError("scales replaces both cap and uids")
+        uids = list(scales)
+        df["scale"] = "1.0"
 
     def resolve(p: str) -> Path | None:
         return None if not p else (Path(p) if Path(p).is_absolute() else Path(data_root) / p)
@@ -114,6 +123,9 @@ def build_table(table: Path, data_root: Path, scale: float, out_dir: Path, out_t
             raise ValueError(f"{row['uid']}: camera {row['camera']!r} is not a c2w .npy file; nothing to scale")
         tgt_c2w, ref_c2w = np.load(target), (np.load(ref) if ref else None)
         factor = scale if cap is None else cap_scale(tgt_c2w, ref_c2w, cap)
+        if scales is not None:
+            factor = float(scales[row["uid"]])
+            df.loc[i, "scale"] = f"{factor:.6g}"
         if cap is not None and "scale" not in df:
             df["scale"] = "1.0"
         if cap is not None:
@@ -145,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--uids", nargs="+", help="scale only these cases (default: every row)")
     ap.add_argument("--cap", type=float, help="instead of --scale: shorten each path longer than this to it")
     ap.add_argument("--forward-only", action="store_true", help="apply --scale to the forward (z) movement only")
+    ap.add_argument("--scales-json", type=Path, help="instead of --scale: a JSON {uid: factor}, one per case")
     a = ap.parse_args(argv)
     pd.set_option("display.width", 200)
     if a.report:
@@ -163,12 +176,18 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--build-table needs --data-root, --out-dir and --out-table (or use --report)")
     if a.cap is not None and a.forward_only:
         ap.error("--cap and --forward-only do not combine")
-    df = build_table(a.build_table, a.data_root, a.scale, a.out_dir, a.out_table, a.uids, a.cap, a.forward_only)
+    if a.scales_json is not None and (a.cap is not None or a.uids):
+        ap.error("--scales-json does not combine with --cap or --uids")
+    scales = json.loads(a.scales_json.read_text()) if a.scales_json else None
+    df = build_table(a.build_table, a.data_root, a.scale, a.out_dir, a.out_table, a.uids, a.cap, a.forward_only,
+                     scales)
     if a.cap is not None:
         print(f"cap {a.cap}: per-case factors " + ", ".join(f"{u}={f}" for u, f in zip(df["uid"], df["scale"])))
     if a.cap is not None:
         n = int((df["scale"].astype(float) != 1.0).sum())
         print(f"shortened {n} of {len(df)} requested paths to {a.cap} -> {a.out_table}")
+    elif scales is not None:
+        print("per-case factors: " + ", ".join(f"{u}={f:.4g}" for u, f in scales.items()) + f" -> {a.out_table}")
     else:
         what = "forward movement of the requested cameras" if a.forward_only else "the requested cameras"
         print(f"scaled {what} by {a.scale} for {len(a.uids) if a.uids else len(df)} of {len(df)} "

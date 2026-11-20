@@ -145,3 +145,27 @@ def test_forward_only_scales_just_the_forward_part():
     assert np.allclose(rel_out[:, :2, 3], rel_in[:, :2, 3])          # sideways and vertical kept
     assert np.allclose(out[:, :3, :3], tgt[:, :3, :3])               # rotations kept
     assert np.isclose(rel_in[-1, 2, 3], 4.0)
+
+
+def test_scales_give_each_case_its_own_factor(tmp_path):
+    rng = np.random.default_rng(5)
+    data = tmp_path / "data"
+    rows, poses = [], {}
+    for uid in ("a", "b", "c"):
+        case = data / "static" / uid
+        case.mkdir(parents=True)
+        poses[uid] = (_poses(81, rng), _poses(81, rng))
+        np.save(case / "target_c2w.npy", poses[uid][0])
+        np.save(case / "input_c2w.npy", poses[uid][1])
+        rows.append({"uid": uid, "camera": f"static/{uid}/target_c2w.npy",
+                     "camera_reference": f"static/{uid}/input_c2w.npy"})
+    table = tmp_path / "cases.csv"
+    pd.DataFrame(rows).to_csv(table, index=False)
+    out = cu.build_table(table, data, 1.0, tmp_path / "inv_s", tmp_path / "t.csv", scales={"a": 0.25, "b": 0.5})
+    assert dict(zip(out["uid"], out["scale"])) == {"a": "0.25", "b": "0.5", "c": "1.0"}
+    assert out.set_index("uid").loc["c", "camera"] == "static/c/target_c2w.npy"
+    for uid, f in (("a", 0.25), ("b", 0.5)):
+        np.testing.assert_allclose(np.load(tmp_path / "inv_s" / uid / "target_c2w.npy"),
+                                   cu.scale_translations(*poses[uid], f))
+    with pytest.raises(ValueError, match="replaces"):
+        cu.build_table(table, data, 1.0, tmp_path / "x", tmp_path / "x.csv", uids=["a"], scales={"a": 0.5})

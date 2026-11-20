@@ -1,0 +1,28 @@
+# hans_e1 Time-to-Move Phase 2 (registered: PREREG.md "Time-to-Move Phase 2"): ttm_3_7_full = ttm_3_7 to all 50 steps on el2VkHe and 6qYUT (quality check)
+# Notebook: notebooks/hans_e1/ttm_p2.ipynb. Read-out: p2_read.py. Guides: warp_guide.py (data/ttm/<uid>/).
+# The case table and the guide registry are given with --set cases.table=... model.ttm.registry=...
+inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so Phase 2 touches only notebooks/
+experiment: hans_e1_ttm_p2
+
+model:
+  loader: notebooks.hans_e1.ttm_loader:load_pipeline
+  ttm: {registry: TODO-set-by-notebook, tweak_index: 3, tstrong_index: 7}
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<the Phase 2 table>
+  uids: [Science_Technology_el2VkHe_wEI_0000014_obj_0005, Travel_Events_6qYUTQMay3Q_0000132_obj_0002]
+
+conditions:
+  - name: ttm_3_7_full
+
+seeds: [0]
+
+hooks:
+  tweedie:
+    stop_after: null                 # no early stop: finished clips, for the quality check
+
+compute:
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units
+  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4
+  vae_minutes: 1.9
+  max_usd: 2.00
