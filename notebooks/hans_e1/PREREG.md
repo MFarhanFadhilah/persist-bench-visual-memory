@@ -662,3 +662,25 @@ object best (iou_visible, iou_hidden) against x1.0. (b) Whether step-10 previews
 vwTFM (2, 5) preview's iou_visible and iou_hidden are within 0.1 of the finished clip's; if not, Phase 2 judges the
 Time-to-Move arm on finished clips with fewer cases. (c) Gate G2: if neither setting gives sane clips, Time-to-Move is
 dropped and Phase 2 runs x1.0 vs 1/s scale.
+
+### Time-to-Move pilot — result (20 Nov 2026) (Hans)
+Exploratory (tuning, not a test): 2 cases × 1 seed.
+
+| setting | clip | case | iou_visible | iou_hidden | present_hidden | in place |
+|---|---|---|---|---|---|---|
+| x1.0 | step-10 preview | vwTFM | 0.15 | 0.00 | 0.67 | no |
+| x1.0 | step-10 preview | X_hlaF8 | 0.49 | 0.00 | 0.00 | no |
+| (2, 5) | step-10 preview | vwTFM | 0.67 | 0.36 | 1.0 | yes |
+| (2, 5) | step-10 preview | X_hlaF8 | 0.86 | 0.33 | 0.50 | yes |
+| (3, 7) | step-10 preview | vwTFM | 0.74 | 0.44 | 1.0 | yes |
+| (3, 7) | step-10 preview | X_hlaF8 | 0.88 | 0.63 | 1.0 | yes |
+| (2, 5) | finished, 50 steps | vwTFM | 0.67 | 0.41 | 1.0 | yes |
+
+- **Rule (a): (3, 7) is chosen.** It places the object best on both cases, and in the mask sheets (2, 5) loses
+  X_hlaF8 by frame 80.
+- **Rule (b): step-10 previews may judge guided clips.** vwTFM (2, 5), preview vs finished: iou_visible 0.666 vs
+  0.668, iou_hidden 0.358 vs 0.415, both within 0.1. PSNR preview vs finished: 22.5 dB.
+- **Rule (c): G2 passes on placement.** Quality flag: in the finished clip, frames 48–80 show input content leaking in
+  and smearing. The most likely cause is the guide's hole fill (nearest-neighbour stretch) carried through 7 guided
+  steps. Phase 2 must check frame quality.
+- **Caveat:** 2 cases × 1 seed, exploratory.
