@@ -626,3 +626,18 @@ with the requested position while the object is in view, which tracks motion con
 - 6 cases and 2 seeds make this a screen.
 - The repeated-edge border is visible in the turned input.
 **Budget.** About 36 × 9.5 min ≈ 6 h on an L4, ≈ 11–12 Colab units.
+
+### S1 amendment (20 Nov 2026, before any S1 clip) (Hans)
+- **frame0 is dropped.** The literature review (first handoff, Challenge 2) warns that replacing only the source's
+  frame 0 can create a jump against frame 1 and change apparent motion. S1 now compares two settings, x1.0 and
+  rotate, at 6 cases × 2 seeds = 24 clips. s1_frame0.yaml is removed.
+- **Decision rule, as now applied by s1_read.py:** rotate WORKS if, on the 8 poor-start case-seed pairs, its
+  iou_visible beats x1.0's in at least 6 AND the mean gain is at least 0.05. It does NO HARM if (i) its poor-start
+  hidden-frame in-place count is at most 1 below x1.0's, and (ii) on the 4 control clip-seeds its mean iou_visible is
+  at least 90% of x1.0's and its in-place count is at most 1 below. Rotate is adopted if it works and does no harm.
+  The gate, cases, seeds, step-10 judging and limits are unchanged.
+- **Budget:** about 24 × 9.5 min ≈ 3.8 h on an L4, ≈ 8 Colab units plus setup. This replaces the original
+  section's 36-clip budget line.
+- **Where S1 sits in the plan now.** The experiment map (ReCamMaster: Problems and Literature Study) folds S1's
+  rotate arm into a Phase 2 main screen beside Time-to-Move, which will be registered on its own before it runs. S1
+  runs on its own, as amended here, only if that plan's gate G1 or G2 sends it to the S1-only fallback.
