@@ -684,3 +684,47 @@ Exploratory (tuning, not a test): 2 cases × 1 seed.
   and smearing. The most likely cause is the guide's hole fill (nearest-neighbour stretch) carried through 7 guided
   steps. Phase 2 must check frame quality.
 - **Caveat:** 2 cases × 1 seed, exploratory.
+
+## Time-to-Move Phase 2 (registered 20 Nov 2026, before any Phase 2 clip) (Hans)
+
+**Question.** On cases the pilot did not use, does (a) Time-to-Move at the pilot's setting or (b) a per-case camera
+scale of 1/s keep the lost object in place better than plain ReCamMaster, without breaking motion, and does
+Time-to-Move keep the finished frames clean?
+
+**Arms** (all training-free; every input comes from the input view only, AGENTS.md rule 12):
+- `x1.0`: plain ReCamMaster, requested cameras as given (the comparison, regenerated in the same session).
+- `ttm_3_7`: Time-to-Move, tweak 3 / strong 7 (the pilot's pick), guided by the Phase 0 guide (`warp_guide.py`;
+  input frames, input cameras and Depth Pro only), through `ttm_loader.py`.
+- `inv_s`: plain ReCamMaster with every requested camera translation multiplied by 1/s about the input camera's
+  first pose (rotations unchanged), where s is the case's depth scale from Phase 0 (`warp.json` `depth_scale`, fitted
+  on input frames and input cameras only). `camera_units.py --scales-json`.
+
+**Cases.** The six Phase 0 cases the pilot did not use, excluding sjaI08 (night crowd, guide breaks): 4AEMa, 6qYUT,
+VmhpQ, NUIUe, el2VkHe, XNrAk (full uids in `p2_read.py`). Prompts as in E2 / E2C / S1. None has its depth-scale fit
+at the edge of its range (the notebook asserts this). Seed 0.
+
+**Clips.** 6 cases x 3 arms as step-10 previews (18; the pilot showed previews agree with finished clips within 0.1
+on iou_visible and iou_hidden). Quality check: finished 50-step clips of `x1.0` and `ttm_3_7` on el2VkHe and 6qYUT
+(4; the two cases were fixed now, before any Phase 2 clip). Notebook `ttm_p2.ipynb`, configs `ttm_p2_*.yaml`,
+experiment `hans_e1_ttm_p2`. L4 on Colab, about 5.3 h, about 10.5 units.
+
+**Primary outcome.** Per clip, tower.py's hidden-frame "in place" (present_hidden >= 0.5 and iou_hidden >= 0.15),
+counted over the 6 cases; with iou_hidden and iou_visible.
+
+**Decision rule** (`p2_read.py`), each arm against `x1.0`:
+- **Works** if its in-place count is at least 2 higher than x1.0's AND its mean iou_hidden gain (same case) is
+  >= 0.10.
+- **No harm** if its mean iou_visible is >= 90% of x1.0's AND at most 1 case in place under x1.0 is not in place
+  under the arm.
+- **Quality** (`ttm_3_7` only): passes if, on both quality cases, the mean sharpness (variance of the Laplacian of the
+  grey image) over the hidden frames of the finished `ttm_3_7` clip is >= 0.7 x that of the finished `x1.0` clip,
+  AND Hans's eye call of the finished `ttm_3_7` clip is not "severe". The eye call (none / minor / severe: smeared or
+  broken, object or scene not readable, or input content leaking in) is written in the notebook (cell 12) before the
+  sharpness is computed. Not blind: Hans sees the sheets of both arms.
+- **Verdict per arm:** works and no harm (and, for `ttm_3_7`, quality passes) -> adopted for Phase 3.
+  `ttm_3_7` that works and does no harm but fails quality -> "places but degrades": before Phase 3 the guide's
+  hole filling must be fixed. Full clips not run (units ran short) -> "places, quality unchecked".
+
+**Limits.** One seed, six cases: a screen, not a confirmation (Phase 3 is). Step-10 previews judge placement, not
+image quality. The guide's depth and the 1/s factor come from the same Phase 0 fit, so a bad fit hurts both arms.
+tower.py's SAM2 tracking is our proxy for PersistBench's metrics, not the metrics themselves.
