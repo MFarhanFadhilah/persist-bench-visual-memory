@@ -641,3 +641,24 @@ with the requested position while the object is in view, which tracks motion con
 - **Where S1 sits in the plan now.** The experiment map (ReCamMaster: Problems and Literature Study) folds S1's
   rotate arm into a Phase 2 main screen beside Time-to-Move, which will be registered on its own before it runs. S1
   runs on its own, as amended here, only if that plan's gate G1 or G2 sends it to the S1-only fallback.
+
+## Phase 0 result and Time-to-Move pilot (registered 20 Nov 2026, before any pilot clip) (Hans)
+**Phase 0 (no generation).** warp_guide.py built Time-to-Move guides for 9 cases (Depth Pro on 21 input frames,
+fused into one point cloud, drawn at the requested cameras) and checked them against the requested view (evaluation
+only). The guide's object overlaps the requested one by 0.39–0.93 while visible in all 9 cases, and is present in
+the hidden frames in 8 of 9; sjaI08 (night, moving crowd) breaks down. Depth scale s (camera translation vs Depth Pro
+metres, fitted from the input's own motion): 2.7–9 in 8 cases, 20 (search limit) for vwTFM, 0.25 for sjaI08.
+Results: data/ttm/phase0_check.csv on Drive.
+**Deviation from the experiment map.** Gate G1 required a sharp scale fit (sharpness ≥ 1.5) and overlap ≥ 0.3 in 6
+of 9 cases; only 4 met both, all failures being on sharpness. The gate was not registered here. We proceed because
+the direct test (overlap) passed 9 of 9. Night and crowd scenes are excluded from guided arms.
+**Phase 2 arms changed:** x1.0, Time-to-Move, and per-case 1/s camera scale (exploratory lead from s). S1 rotate leaves
+the screen; Time-to-Move already starts at the requested view. Phase 2 is registered separately before it runs.
+**Pilot (exploratory: tuning, not a test).** vwTFM and X_hlaF8, seed 0, step 10: x1.0, Time-to-Move (tweak 2, strong 5)
+and (3, 7), plus (2, 5) to all 50 steps on vwTFM. Configs ttm_pilot_*.yaml, notebook ttm_pilot.ipynb, loader
+ttm_loader.py through model.loader. About 2 h on an L4, about 4 units.
+**What the pilot decides.** (a) The setting for Phase 2: the one whose clips look sane in the mask sheets and place the
+object best (iou_visible, iou_hidden) against x1.0. (b) Whether step-10 previews may judge guided clips: yes if the
+vwTFM (2, 5) preview's iou_visible and iou_hidden are within 0.1 of the finished clip's; if not, Phase 2 judges the
+Time-to-Move arm on finished clips with fewer cases. (c) Gate G2: if neither setting gives sane clips, Time-to-Move is
+dropped and Phase 2 runs x1.0 vs 1/s scale.

@@ -1,0 +1,29 @@
+# hans_e1 Time-to-Move pilot: ttm_2_5_full = the (2, 5) setting run to all 50 steps on vwTFM seed 0, to check its
+# step-10 preview against the finished clip (the guidance ends at step 5, the preview is at step 10).
+# Notebook: notebooks/hans_e1/ttm_pilot.ipynb. Guides: warp_guide.py (data/ttm/<uid>/); loader: ttm_loader.py.
+# The guide registry and the case table are given with --set model.ttm.registry=... cases.table=...
+inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
+experiment: hans_e1_ttm_pilot
+
+model:
+  loader: notebooks.hans_e1.ttm_loader:load_pipeline
+  ttm: {registry: TODO-set-by-notebook, tweak_index: 2, tstrong_index: 5}
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<the pilot table>
+  uids: [Film_Animation_vwTFMeeFads_0000017_obj_0003]
+
+conditions:
+  - name: ttm_2_5_full
+
+seeds: [0]
+
+hooks:
+  tweedie:
+    stop_after: null                 # no early stop: the finished clip
+
+compute:
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units
+  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4
+  vae_minutes: 1.9
+  max_usd: 2.00
