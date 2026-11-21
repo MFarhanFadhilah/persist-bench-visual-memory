@@ -728,3 +728,32 @@ counted over the 6 cases; with iou_hidden and iou_visible.
 **Limits.** One seed, six cases: a screen, not a confirmation (Phase 3 is). Step-10 previews judge placement, not
 image quality. The guide's depth and the 1/s factor come from the same Phase 0 fit, so a bad fit hurts both arms.
 tower.py's SAM2 tracking is our proxy for PersistBench's metrics, not the metrics themselves.
+
+### Time-to-Move Phase 2 — result (20 Nov 2026) (Hans)
+**Registered verdict** (`p2_read.py`): **`ttm_3_7` ADOPTED for Phase 3; `inv_s` not adopted.**
+- **`ttm_3_7`:** in place 4/6 vs x1.0's 2/6; mean iou_hidden gain +0.240; iou_visible 2.15× x1.0's; 1 case lost
+  that x1.0 kept (XNrAk), within slack 1.
+- **`inv_s`:** in place 3/6; gain +0.083 (needs +0.10); iou_visible 1.14×; 1 case lost (XNrAk).
+
+Per-case in place:
+
+| case | x1.0 | ttm_3_7 | inv_s |
+|---|---|---|---|
+| 4AEMa | Y | Y | Y |
+| VmhpQ | N | Y | Y |
+| XNrAk | Y | N | N |
+| el2VkHe | N | Y | Y |
+| 6qYUT | N | Y | N |
+| NUIUe | N | N | N |
+
+**Quality: pass.** Hidden-frame sharpness, finished `ttm_3_7` vs finished `x1.0`: 67.7 vs 12.3 on el2VkHe and 184.9
+vs 3.6 on 6qYUT. Eye calls by Hans, not blind, made before the sharpness was seen: el2VkHe "minor", 6qYUT "minor".
+
+**Notes.**
+- The 6qYUT call was borderline: the input's pergola is drawn where the requested view has trees. It was read as a
+  real scene element in the wrong place rather than a leak; a strict reading ("severe") would turn the verdict into
+  "places but degrades".
+- The sharpness test is weak because x1.0's finished hidden frames are themselves very blurred.
+- Cell 13 first ran with EYE empty and failed before printing any sharpness, so the order eye-call-first was kept.
+
+**Limits.** 1 seed, 6 cases, tower.py proxy, not PersistBench's metrics.
