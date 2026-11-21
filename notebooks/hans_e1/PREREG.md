@@ -733,7 +733,7 @@ tower.py's SAM2 tracking is our proxy for PersistBench's metrics, not the metric
 **Registered verdict** (`p2_read.py`): **`ttm_3_7` ADOPTED for Phase 3; `inv_s` not adopted.**
 - **`ttm_3_7`:** in place 4/6 vs x1.0's 2/6; mean iou_hidden gain +0.240; iou_visible 2.15× x1.0's; 1 case lost
   that x1.0 kept (XNrAk), within slack 1.
-- **`inv_s`:** in place 3/6; gain +0.083 (needs +0.10); iou_visible 1.14×; 1 case lost (XNrAk).
+- **`inv_s`:** in place 3/6 (needs 4); gain +0.083 (needs +0.10); iou_visible 1.14×; 1 case lost (XNrAk).
 
 Per-case in place:
 
