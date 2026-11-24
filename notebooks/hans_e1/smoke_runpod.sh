@@ -50,6 +50,27 @@ git_auth() {
   fi
 }
 
+# The RunPod volume rejects every chmod, even with --no-preserve: cp then exits 1 although the data
+# is copied. So the permission errors are ignored, any other error fails, and the copy is verified
+# by file list and byte sizes before the source is removed.
+to_volume() {   # <src file or dir> <dest> [keep]: copy, ignore the volume's chmod refusals, verify
+  local src=$1 dest=$2 keep=${3:-} err=/root/stage/to_volume.err
+  mkdir -p /root/stage "$(dirname "$dest")"; rm -rf "$dest"
+  cp -r --no-preserve=mode,ownership "$src" "$dest" 2>"$err" || true
+  # Any line that is not a permission refusal is a real error. Filtered to a file and tested with
+  # -s: `grep -v | grep -q` can SIGPIPE under pipefail, and `grep -qv` differs between greps.
+  grep -v 'setting permissions' "$err" > "$err.other" || true
+  if [ -s "$err.other" ]; then cat "$err"; die "copy to $dest failed"; fi
+  # verify: same files, same byte sizes
+  if [ -d "$src" ]; then
+    [ "$(cd "$src" && find . -type f -printf '%P %s\n' | sort)" = "$(cd "$dest" && find . -type f -printf '%P %s\n' | sort)" ] \
+      || die "copy to $dest incomplete"
+  else
+    [ "$(stat -c %s "$src")" = "$(stat -c %s "$dest")" ] || die "copy to $dest incomplete"
+  fi
+  [ "$keep" = keep ] || rm -rf "$src"
+}
+
 # hf_to_volume snapshot|file <repo> <dest on the volume> [file]: download into $HF_TMP on the
 # container disk, then move the finished folder onto the volume. A .complete marker makes reruns skip.
 HF_TMP=/root/hf_tmp
@@ -69,9 +90,7 @@ else:
     snapshot_download(repo, local_dir=dest, ignore_patterns=["assets/*", "examples/*"])
 EOF
   rm -rf "$tmp/.cache"                  # huggingface_hub's lock and metadata files stay off the volume
-  rm -rf "$dest"; mkdir -p "$(dirname "$dest")"
-  # Not mv: across filesystems it tries to keep permissions, which the volume rejects (no chmod).
-  cp -r --no-preserve=mode,ownership "$tmp" "$dest" && rm -rf "$tmp"
+  to_volume "$tmp" "$dest"              # not mv: the volume rejects the permission changes mv makes
   touch "$dest/.complete"
 }
 
@@ -126,7 +145,7 @@ setup() {
     mkdir -p "$HF_TMP"
     wget -q -O "$HF_TMP/sam2.1_hiera_large.pt" \
       https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt
-    cp --no-preserve=mode,ownership "$HF_TMP/sam2.1_hiera_large.pt" "$SAM2_CKPT" && rm -rf "$HF_TMP/sam2.1_hiera_large.pt"
+    to_volume "$HF_TMP/sam2.1_hiera_large.pt" "$SAM2_CKPT"
   fi
   if [ -s "$DINOV3_CKPT" ]; then echo "DINOv3 checkpoint present"; else
     echo "MISSING: $DINOV3_CKPT. wget it yourself with your signed link (ViT-L/16 LVD-1689M), then rerun setup."
@@ -141,8 +160,14 @@ unpack() {
   local tar=${1:-/root/hans_smoke.tar}     # runpodctl receive puts it in the current directory
   [ -f "$tar" ] || die "no bundle at $tar (runpodctl receive <code> in /root, or pass the path)"
   mkdir -p "$SMOKE"
-  # The volume rejects chmod/chown (pod_setup.sh). TODO: verify GNU tar on the image takes these flags.
-  tar -xf "$tar" -C "$SMOKE" --no-same-owner --no-same-permissions
+  # The volume rejects every chmod/chown, so GNU tar reports "Cannot change mode" and exits non-zero
+  # although the files are written. Ignore exactly those lines; the MISSING check below is the real test.
+  local untar_err=/root/stage/untar.err
+  mkdir -p /root/stage
+  tar -xf "$tar" -C "$SMOKE" --no-same-owner --no-same-permissions 2>"$untar_err" || true
+  grep -vE 'Cannot change mode|Cannot change ownership|Exiting with failure status' "$untar_err" \
+    > "$untar_err.other" || true
+  if [ -s "$untar_err.other" ]; then cat "$untar_err"; die "extracting $tar failed"; fi
   local need=(
     "$SMOKE/pb_smoke_dataset/data.db"
     "$SMOKE/data/static/$EL2/source.mp4"
@@ -268,7 +293,9 @@ score() {
     timing score "${conds[$i]}" $((SECONDS - t0))
     run=$("$EP" -c "from vmem.metrics.pipeline import run_name; print(run_name('hans_e1_ttm_p2', '${conds[$i]}', 0))")
     # The aggregate stage already copies results to <persist_root>/metrics/<run>; make sure it did.
-    [ -s "$SMOKE/metrics/$run/results.json" ] || cp -r "$STAGE/persistbench/persist_bench/$run" "$SMOKE/metrics/"
+    # keep: the pod-disk run directory stays where PersistBench expects it.
+    [ -s "$SMOKE/metrics/$run/results.json" ] \
+      || to_volume "$STAGE/persistbench/persist_bench/$run" "$SMOKE/metrics/$run" keep
     ls "$SMOKE/metrics/$run"
   done
 }

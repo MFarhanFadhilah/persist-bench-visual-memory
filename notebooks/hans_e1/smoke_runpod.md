@@ -19,6 +19,14 @@ any one of them can be rerun on its own. Assumptions not yet checked on a pod ar
 - Code, Python envs and scratch go on the container disk (`/root`). Weights, the bundle and results
   go on the volume. This is the rule `scripts/pod_setup.sh` follows, because the volume cannot
   chmod.
+- The volume rejects every chmod, even `cp --no-preserve=mode,ownership`. `cp` then exits 1 and
+  GNU tar reports "Cannot change mode", although the data is written. So the script's copies onto
+  the volume work like this:
+  - `to_volume`, and `unpack`'s extract, ignore exactly those permission errors and fail on any
+    other error;
+  - `to_volume` then checks that the copy has the same files with the same byte sizes before it
+    removes the source;
+  - for `unpack`, the list of required files is the real test.
 - Pod environment variables, never written to a file:
   - `GITHUB_TOKEN`: read access to the repo. The script hands it to git per command, through a
     credential helper, so nothing is stored. It does not use `scripts/bootstrap.sh`, because that
