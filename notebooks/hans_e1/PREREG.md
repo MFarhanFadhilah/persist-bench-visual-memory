@@ -827,3 +827,9 @@ in the hidden frames, i.e. the object was not found) counted as 0.
 of scope. Tier A judge (8B), lenient on permanence (the smoke test scored a blurred plain clip as "kept"), so
 permanence is secondary. One sampler, one setting, no tuning. The archive stratum uses tier B scores of the
 original ReCamMaster runs, only for choosing cases.
+
+### Time-to-Move Phase 3 — Amendments (Hans)
+
+- **23 Nov 2026.** One case per source video: spare cases sharing a video with a Phase 3 dev case are dropped; the
+  remaining pool is shuffled with seed 5787 and the first case of each video kept (52 cases), before stratum
+  shuffles. Decided after registration, before any Phase 3 clip or score was seen (49b801b).
