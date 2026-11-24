@@ -132,8 +132,17 @@ is stopped and nothing more can run.
     `hans_e1_ttm_p2`, 2 cases each.
   - `metrics_root` is on the container disk. `data.db` is read from a pod-disk copy
     (`paths.cases_db`), as `docs/evaluation.md` advises.
-  - The aggregate stage copies the results to `/workspace/smoke/metrics/<run>/`, and the script
-    confirms it did.
+  - Scoring writes to the container disk, not the volume. The aggregate stage's `save_results`
+    copies results with `shutil.copytree` ([pipeline.py:208](../../vmem/metrics/pipeline.py#L208)),
+    which chmods and would fail on the volume. So:
+    - `paths.persist_root` is `/root/smoke_score` for scoring;
+    - the 4 bundled Phase 2 clip folders, with their `meta.json`, are first copied there in the
+      same `outputs/hans_e1_ttm_p2/...` layout, since the replay model reads clips from
+      `persist_root`;
+    - after each run, the script copies `/root/smoke_score/metrics/<run>/` to
+      `/workspace/smoke/metrics/<run>/` with `to_volume` and checks that `results.json` arrived.
+  - `report` and the watchdog read `/workspace/smoke/metrics`. The watchdog's config keeps
+    `persist_root=/workspace/smoke`, so it counts a run as saved once its `results.json` is there.
 - **report**
   - Per-clip generation minutes from the manifest, which excludes the model load.
   - Per-process and per-scoring-run wall times from `timings.csv`.

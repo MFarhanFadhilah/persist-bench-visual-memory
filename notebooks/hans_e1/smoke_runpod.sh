@@ -21,6 +21,7 @@ VOL=/workspace
 MODELS=$VOL/models                    # configs/base.yaml paths.models_root
 SMOKE=$VOL/smoke                      # the unpacked bundle + everything this test keeps
 STAGE=/root/stage                     # container-disk scratch (base.yaml paths.stage_root)
+SCORE_ROOT=/root/smoke_score          # container-disk persist_root for scoring (see score())
 EVAL_VENV=/root/venv-eval             # PersistBench's eval env (Python 3.11)
 VLLM_VENV=/root/venv-vllm             # the judge server, kept apart from both torch stacks
 EXP=hans_e1_smoke                     # new experiment name: nothing under hans_e1_ttm_p2 is touched
@@ -243,7 +244,9 @@ compute.gpu=A100-80GB compute.gpu_usd_per_hour=2.0 compute.max_usd=5"
 
 # ------------------------------------------------------------------------------------------- 4
 score_set() {   # --set for scoring the bundled Phase 2 clips (experiment hans_e1_ttm_p2, from the config)
-  echo "paths.persist_root=$SMOKE paths.stage_root=$STAGE paths.metrics_root=$STAGE/persistbench" \
+  # persist_root on the container disk: save_results' shutil.copytree (vmem/metrics/pipeline.py:208)
+  # chmods and fails on the volume, so results land in $SCORE_ROOT/metrics and score() copies them over.
+  echo "paths.persist_root=$SCORE_ROOT paths.stage_root=$STAGE paths.metrics_root=$STAGE/persistbench" \
        "paths.dataset_root=$SMOKE/pb_smoke_dataset paths.cases_db=$STAGE/smoke_data.db" \
        "paths.eval_python=$EVAL_VENV/bin/python paths.sam2_checkpoint=$SAM2_CKPT" \
        "paths.dinov3_repo=extern/dinov3 paths.dinov3_checkpoint=$DINOV3_CKPT"
@@ -276,6 +279,16 @@ score() {
   # TODO: verify whether the volume copy works too (then paths.cases_db can stay null).
   mkdir -p "$STAGE" "$SMOKE/metrics"; cp "$SMOKE/pb_smoke_dataset/data.db" "$STAGE/smoke_data.db"
   "$EVAL_VENV/bin/persistbench" dataset register "$SMOKE/pb_smoke_dataset"
+  # The replay model reads clips from <persist_root>/outputs/..., so the 4 bundled Phase 2 clip folders
+  # (with meta.json) are copied to the same layout under $SCORE_ROOT. Plain cp: this is the container disk.
+  local c u src dst
+  for c in x1.0_full ttm_3_7_full; do
+    for u in "$EL2" "$SIXQ"; do
+      src=$SMOKE/outputs/hans_e1_ttm_p2/$c/${u}_s0 dst=$SCORE_ROOT/outputs/hans_e1_ttm_p2/$c/${u}_s0
+      [ -s "$src/video.mp4" ] && [ -s "$src/meta.json" ] || die "bundled clip missing: $src (run unpack)"
+      rm -rf "$dst"; mkdir -p "$(dirname "$dst")"; cp -r "$src" "$dst"
+    done
+  done
   vllm_up
   trap vllm_down EXIT
   local cfgs=(notebooks/hans_e1/ttm_p2_full_x1.yaml notebooks/hans_e1/ttm_p2_full_t37.yaml)
@@ -292,10 +305,12 @@ score() {
       --judge qwen3vl-8b-local --vlm-url "http://127.0.0.1:$VLM_PORT/v1" --set $(score_set)
     timing score "${conds[$i]}" $((SECONDS - t0))
     run=$("$EP" -c "from vmem.metrics.pipeline import run_name; print(run_name('hans_e1_ttm_p2', '${conds[$i]}', 0))")
-    # The aggregate stage already copies results to <persist_root>/metrics/<run>; make sure it did.
-    # keep: the pod-disk run directory stays where PersistBench expects it.
-    [ -s "$SMOKE/metrics/$run/results.json" ] \
-      || to_volume "$STAGE/persistbench/persist_bench/$run" "$SMOKE/metrics/$run" keep
+    # The aggregate stage wrote <SCORE_ROOT>/metrics/<run> on the container disk; copy it to the volume.
+    # keep: the container-disk copy stays. The watchdog counts a run as saved once
+    # $SMOKE/metrics/<run>/results.json exists (vmem.cloud.autostop.unsaved_results).
+    [ -s "$SCORE_ROOT/metrics/$run/results.json" ] || die "no results at $SCORE_ROOT/metrics/$run"
+    to_volume "$SCORE_ROOT/metrics/$run" "$SMOKE/metrics/$run" keep
+    [ -s "$SMOKE/metrics/$run/results.json" ] || die "results.json did not reach $SMOKE/metrics/$run"
     ls "$SMOKE/metrics/$run"
   done
 }
