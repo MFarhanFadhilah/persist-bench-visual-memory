@@ -67,7 +67,8 @@ else:
 EOF
   rm -rf "$tmp/.cache"                  # huggingface_hub's lock and metadata files stay off the volume
   rm -rf "$dest"; mkdir -p "$(dirname "$dest")"
-  mv "$tmp" "$dest"                     # across filesystems: a copy, then the container-disk copy is removed
+  # Not mv: across filesystems it tries to keep permissions, which the volume rejects (no chmod).
+  cp -r --no-preserve=mode,ownership "$tmp" "$dest" && rm -rf "$tmp"
   touch "$dest/.complete"
 }
 
@@ -122,7 +123,7 @@ setup() {
     mkdir -p "$HF_TMP"
     wget -q -O "$HF_TMP/sam2.1_hiera_large.pt" \
       https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt
-    mv "$HF_TMP/sam2.1_hiera_large.pt" "$SAM2_CKPT"
+    cp --no-preserve=mode,ownership "$HF_TMP/sam2.1_hiera_large.pt" "$SAM2_CKPT" && rm -rf "$HF_TMP/sam2.1_hiera_large.pt"
   fi
   if [ -s "$DINOV3_CKPT" ]; then echo "DINOv3 checkpoint present"; else
     echo "MISSING: $DINOV3_CKPT. wget it yourself with your signed link (ViT-L/16 LVD-1689M), then rerun setup."
@@ -142,7 +143,7 @@ unpack() {
   local need=(
     "$SMOKE/pb_smoke_dataset/data.db"
     "$SMOKE/data/static/$EL2/source.mp4"
-    "$SMOKE/data/ttm/$EL2/warp.mp4" "$SMOKE/data/ttm/$EL2/warp_mask.npz"
+    "$SMOKE/data/ttm/$EL2/warp.mp4" "$SMOKE/data/ttm/$EL2/warp_mask.npz" "$SMOKE/data/ttm/$EL2/warp.json"
   )
   for cond in x1.0_full ttm_3_7_full; do
     for u in "$EL2" "$SIXQ"; do

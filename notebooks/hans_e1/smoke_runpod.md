@@ -40,11 +40,22 @@ any one of them can be rerun on its own. Assumptions not yet checked on a pod ar
 | `data/ttm/<el2VkHe>/` | Phase 0 guide (`warp.mp4`, `warp_mask.npz`, `warp.json`) | Drive `vmem_e3m/data/ttm/<uid>/` |
 | `outputs/hans_e1_ttm_p2/{x1.0_full,ttm_3_7_full}/<uid>_s0/` | the 4 finished Phase 2 clips with `meta.json` | Drive `vmem_e3m/outputs/hans_e1_ttm_p2/` |
 
-The Drive parts are not in the tar yet. Download them keeping the `data/...` and `outputs/...`
-layout under one folder, then append them:
+The Drive parts are now in the tar. The tar is 213 MB and holds all 11 required files: the guide's
+`warp.mp4`, `warp_mask.npz` and `warp.json`, plus `video.mp4` and `meta.json` for x1.0_full and
+ttm_3_7_full on el2VkHe and 6qYUT.
+
+- The clips' records say `condition` x1.0_full and ttm_3_7_full, 50 steps, no early stop, about
+  33 min each on the L4.
+- The step-10 `ttm_3_7` previews are not in the tar.
+- The guide folder also holds `sheet.png` and `warp_object.npz`, and each clip folder holds
+  `logs.npz`. They were kept as downloaded.
+- The two appends left the folder entries `outputs/` and `outputs/hans_e1_ttm_p2/` in the tar
+  twice. No file is duplicated.
+
+To rebuild the tar, unzip the Drive folders into this layout and append them from that folder:
 
 ```bash
-cd <download folder>   # holds data/ttm/<uid>/ and outputs/hans_e1_ttm_p2/...
+cd <staging folder>   # holds data/ttm/<uid>/ and outputs/hans_e1_ttm_p2/...
 COPYFILE_DISABLE=1 tar -rf ~/hans_smoke.tar data/ttm outputs
 ```
 
