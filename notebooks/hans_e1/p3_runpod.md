@@ -32,7 +32,7 @@ The same pod type as the smoke test (`smoke_runpod.md`): A100 80GB, Secure Cloud
 |---|---|
 | `data/static/<uid>/` | prepared media, from the bundle |
 | `data/ttm/<uid>/` | guides |
-| `pb_p3_dataset/` | scoring dataset, from the bundle |
+| `pb_p3_dataset_v2/` | scoring dataset, from the rule (b) bundle (the first bundle's `pb_p3_dataset/` is no longer used) |
 | `p3_cases.csv`, `ttm_registry_p3.json` | the case table and the guide registry |
 | `p3_guides_gate.txt` | the rule (b) gate's output |
 | `outputs/hans_e1_ttm_p3/<arm>/<uid>_s<seed>/` | the clips |
@@ -67,12 +67,36 @@ How the scoring dataset was built:
   scores slightly, but not permanence.
 - The 6 copied cases bring their own `visibility_dict.npy`. Each is identical to our label folders.
 
+## Rule (b) round (24 Nov 2026)
+
+Session A's gate named two cases, both with a depth-scale fit at the edge (20.0):
+- `Howto_Style_VcPdoDAJeiQ_0000027_obj_0001` (lost #10) → lost #16 `People_Blogs_hDjo5ReFUFs_0000019_obj_0013`;
+- `People_Blogs_VuYAd-Y0XGM_0000002_obj_0003` (lost #15) → lost #17 `Travel_Events_o4XJwS1FEjY_0000044_obj_0000`.
+
+They are recorded in `p3_replacements.csv`. Lost #18, `People_Blogs_qdKXHb3qx6Y_0000019_obj_0005`, is prepared as a
+standby: its caption is in `p3_captions_standby.csv`, and it is not one of the 24.
+
+`~/hans_p3_v2.tar` (2.3 GB) holds `pb_p3_dataset_v2/` (all 24 cases, `check()` 0 problems; the release `data.db`
+was unchanged) and `data/static/` for #16, #17 and #18 only. The other 22 cases' media are already on the volume.
+To continue Session A:
+
+```bash
+bash /root/vmem/notebooks/hans_e1/p3_runpod.sh setup                       # pulls the new case list
+bash /root/vmem/notebooks/hans_e1/p3_runpod.sh unpack /root/hans_p3_v2.tar # checks all 24 are complete
+bash /root/vmem/notebooks/hans_e1/p3_runpod.sh table                       # rebuild: the old table lists the replaced cases
+bash /root/vmem/notebooks/hans_e1/p3_runpod.sh guides                      # builds only #16 and #17, then the gate
+```
+
+`guides` skips a case whose guide is finished, meaning all four of `warp.json`, `warp.mp4`, `warp_mask.npz` and
+`warp_object.npz` are present. `guides` and `generate` refuse a table on the volume that is not the current 24
+cases. The replaced cases' guides stay in `data/ttm/` and are not used.
+
 ## Order
 
 ```bash
 # Session A (~1.5 h): environment, bundle, table, guides, rule (b) gate
 bash /root/vmem/notebooks/hans_e1/p3_runpod.sh setup            # as the smoke test, plus Depth Pro and SAM2 small
-bash /root/vmem/notebooks/hans_e1/p3_runpod.sh unpack /root/hans_p3.tar
+bash /root/vmem/notebooks/hans_e1/p3_runpod.sh unpack /root/hans_p3.tar     # first bundle; then hans_p3_v2.tar
 bash /root/vmem/notebooks/hans_e1/p3_runpod.sh table
 bash /root/vmem/notebooks/hans_e1/p3_runpod.sh guides           # exits non-zero if rule (b) names a case
 #   -> stop the pod

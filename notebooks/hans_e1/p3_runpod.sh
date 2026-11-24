@@ -18,7 +18,8 @@ source "$HERE/runpod_common.sh"
 P3=$VOL/p3                            # bundle, guides, clips, checks, metrics, verdict
 DATA=$P3/data                         # paths.data_root: static/<uid>/ (prepared media) and ttm/<uid>/ (guides)
 GUIDES=$DATA/ttm
-DATASET=$P3/pb_p3_dataset             # the scoring dataset (vmem.data.scoring_dataset, built on the Mac)
+DATASET=$P3/pb_p3_dataset_v2          # the scoring dataset (vmem.data.scoring_dataset, built on the Mac): v2 holds
+                                      # the 24 cases after the rule (b) replacements (p3_replacements.csv)
 TABLE=$P3/p3_cases.csv                # on the volume: Session B may be a new pod
 REGISTRY=$P3/ttm_registry_p3.json
 CHECKS=$P3/checks                     # tower.py: p3_<arm>_<uid>_s<seed>.{json,csv} + _masks.npz
@@ -53,6 +54,19 @@ s.loader.exec_module(m); print('\n'.join(m.cases()['uid']))"); }
 
 clip() { echo "$P3/outputs/$EXP/$1/${2}_s$3"; }        # <arm> <uid> <seed>: run.py's clip folder
 
+# A finished guide has all four files warp_guide.py build writes (a copy cut short has only some of them).
+guide_done() { local f; for f in warp.json warp.mp4 warp_mask.npz warp_object.npz; do
+  [ -s "$GUIDES/$1/$f" ] || return 1; done; }
+
+# The table on the volume must list exactly the current cases: after a replacement, an old table would
+# generate the replaced cases (their old guides are still on the volume). Rerun `table` if this fails.
+table_current() {
+  [ -s "$TABLE" ] || die "no $TABLE: run table"
+  diff <(python -c "import pandas as pd; print('\n'.join(sorted(pd.read_csv('$TABLE', dtype=str).uid)))") \
+       <(uids | sort) > "$STAGE/table_diff.txt" \
+    || { cat "$STAGE/table_diff.txt"; die "$TABLE is not the current 24 cases (p3_read.cases()): run table"; }
+}
+
 # The watchdog (if one is running) must not stop the pod during the hand-run steps of Session A.
 pause_watchdog() { mkdir -p "$STAGE"; touch "$STAGE/watchdog.pause"; trap 'rm -f "$STAGE/watchdog.pause"' EXIT; }
 
@@ -86,10 +100,14 @@ print(next(l.split('=', 1)[1].strip().strip('\\\"') for l in open(sys.argv[1]) i
 # ------------------------------------------------------------------------------------------ unpack
 unpack() {
   pause_watchdog
-  local tar=${1:-/root/hans_p3.tar}       # runpodctl receive puts it in the current directory
+  # Default: the rule (b) bundle, pb_p3_dataset_v2/ plus data/static/ for the new cases only (lost #16, #17 and
+  # the standby #18); the other 22 cases' media are already on the volume from hans_p3.tar. Any bundle is
+  # accepted: what counts is that all 24 current cases are complete afterwards.
+  local tar=${1:-/root/hans_p3_v2.tar}    # runpodctl receive puts it in the current directory
   [ -f "$tar" ] || die "no bundle at $tar (runpodctl receive <code> in /root, or pass the path)"
   [ -d "$REPO/.git" ] || die "run setup first (unpack checks against the committed case list)"
   untar_tolerant "$tar" "$P3"
+  echo "from this bundle: $(tar -tf "$tar" | awk -F/ '$1=="data" && $2=="static" && $3!="" {print $3}' | sort -u | tr '\n' ' ')"
   local missing=0 n=0 u
   [ -s "$DATASET/data.db" ] || { echo "MISSING $DATASET/data.db"; missing=1; }
   while read -r u; do
@@ -101,7 +119,7 @@ unpack() {
   [ "$n" = 24 ] || die "p3_read.cases() gave $n cases, expected 24"
   du -sh "$DATA/static" "$DATASET"
   [ "$missing" = 0 ] || die "the bundle is incomplete (see MISSING above)"
-  echo "bundle complete: 24 cases, data.db, prepared media"
+  echo "complete: 24 cases' prepared media, $DATASET/data.db and each case's .complete"
 }
 
 # ------------------------------------------------------------------------------------------- table
@@ -118,11 +136,12 @@ table() {
 guides() {
   pause_watchdog
   cd "$REPO"
-  [ -s "$TABLE" ] || die "run table first"
+  mkdir -p "$STAGE"
+  table_current
   [ -s "$DEPTH_PRO_CKPT" ] || die "no Depth Pro checkpoint: run setup"
   local u t0
   while read -r u; do
-    if [ -s "$GUIDES/$u/warp.json" ]; then echo "have guide $u"; continue; fi
+    if guide_done "$u"; then echo "have guide $u"; continue; fi   # finished guides are never rebuilt
     log "guide $u (Depth Pro + warp, ~1-2 min)"
     t0=$SECONDS
     rm -rf "$STAGE/ttm/$u"
@@ -141,7 +160,8 @@ guides() {
 # ---------------------------------------------------------------------------------------- generate
 generate() {
   cd "$REPO"
-  [ -s "$TABLE" ] || die "no $TABLE: run Session A (table, guides)"
+  mkdir -p "$STAGE"
+  table_current
   python notebooks/hans_e1/p3_prepare.py gate --guides "$GUIDES" > "$STAGE/gate.txt" \
     || { cat "$STAGE/gate.txt"; die "rule (b) gate fails: no clip may be generated"; }
   # The registry as ttm_p2.ipynb cell 6 builds it: sha256 of the stripped prompt -> this case's guide. A clip
