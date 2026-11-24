@@ -757,3 +757,73 @@ vs 3.6 on 6qYUT. Eye calls by Hans, not blind, made before the sharpness was see
 - Cell 13 first ran with EYE empty and failed before printing any sharpness, so the order eye-call-first was kept.
 
 **Limits.** 1 seed, 6 cases, tower.py proxy, not PersistBench's metrics.
+
+## Time-to-Move Phase 3: confirmation on PersistBench (registered 23 Nov 2026, before any Phase 3 case is drawn) (Hans)
+
+**Question.** On 24 new static cases, does Time-to-Move (tweak 3 / strong 7) raise PersistBench's hidden-frame
+scores for ReCamMaster, without lowering its visible-frame scores? Phase 2 was a screen (6 cases, 1 seed, our SAM2
+proxy, step-10 previews); this is the confirmation (finished clips, 2 seeds, PersistBench's own metrics).
+
+**Arms** (training-free; generation uses input-view information only, AGENTS.md rule 12):
+- `x1.0`: plain ReCamMaster, requested cameras as given (translation scale 1.0).
+- `ttm_3_7`: Time-to-Move, tweak 3 / strong 7, guided by `warp_guide.py` (input frames, input cameras, Depth Pro on
+  input frames; per-case depth scale fitted on the input's own motion), loaded through `ttm_loader.py`. Translation
+  scale 1.0. Settings exactly as in Phase 2; no tuning on Phase 3 cases.
+
+**Cases: 24 static cases, none used in any earlier hans_e1 study, none from a Test video, one case per source
+video.**
+- Dev (5, all included): Science_Technology_ZliGc5gke4A_0000002_obj_0000, Travel_Events_2CSiJw4a0-Y_0000048_obj_0000,
+  Science_Technology_NCV9Zaha1uY_0000035_obj_0016, People_Blogs_cj9lsW8a3RA_0000060_obj_0012,
+  Film_Animation_-z6sQledZC0_0000022_obj_0022. (r9Cw76zHxLY excluded: its video was used before.)
+- Spare (19): drawn by `select_p3.py` with seed 5787 from the static spare cases whose source video nothing in
+  hans_e1 has used and that are not from a Test video (the Mac count of 23 Nov 2026: 68 cases).
+  - Stratified by ReCamMaster's archive result (Guangzhao's per_case_scores.csv, used only to choose cases, never in
+    generation): 14 "lost" (archive hidden-frame object permanence < 0.5, or hidden-frame motion continuity null)
+    and 5 "kept". If a stratum runs short, the rest comes from the other stratum, and that is recorded.
+  - The draw writes an ordered list per stratum; drawn cases are taken in order.
+- **Replacement, input-only reasons only, decided before any clip of that case:** a case is replaced by the next
+  alternate of its stratum (a dev case: by the next alternate of the stratum its archive result puts it in) if
+  (a) its media are not in the archive or `prepare_spare.py` / the scoring-dataset `check()` fails; (b) its
+  depth-scale fit is at the edge of its range (`warp.json` `scale_at_edge`); (c) its input frames show a night or
+  crowd scene (Hans, from the input video only). Every replacement is listed with its reason.
+- **Prompts:** dev cases use `data/cases/captions.csv`. Spare cases get a caption drafted by Claude Code from the
+  input video's frames only, reviewed by Hans, committed before any Phase 3 clip (as E2C).
+
+**Clips.** 24 cases x 2 arms x seeds {0, 1} = 96 finished 50-step clips, 832x480, 81 frames, on RunPod (A100 80GB;
+the smoke test measured 11.2 min plain and 12.1 min Time-to-Move per clip). All generation first, then scoring.
+Experiment `hans_e1_ttm_p3`. Expected cost about $40-48.
+
+**Scoring.** PersistBench's own three metrics through `vmem.metrics.pipeline`, judge `qwen3vl-8b-local` (tier A;
+never compared with tier B or the paper's numbers), one run per arm and seed, on a scoring dataset built from the
+24 cases with `vmem.data.scoring_dataset` (`build_cases` + `write_index` into a new folder). tower.py runs on every
+clip as a cross-check.
+
+**Unit of analysis.** The case: each metric is averaged over the two seeds of that case and arm.
+
+**Primary outcome.** Hidden-frame motion continuity (`motion_continuity_invisible`), with a missing value (no track
+in the hidden frames, i.e. the object was not found) counted as 0.
+
+**Decision rule** (`p3_read.py`):
+- **Confirmed** if the per-case difference (ttm_3_7 minus x1.0) of the primary outcome is greater than 0 by a
+  one-sided Wilcoxon signed-rank test at alpha 0.05 (zero differences dropped), AND its mean is > 0.
+- **No harm** (each must hold, case means):
+  - mean visible-frame motion continuity difference >= -0.05;
+  - mean visible-frame object permanence difference >= -0.05;
+  - mean visible-frame appearance preservation difference >= -0.05.
+- **Verdict:** confirmed and no harm -> "Time-to-Move confirmed"; confirmed but a guardrail fails -> "helps hidden
+  frames, harms visible ones" (name which); not confirmed -> "not confirmed" (report the effect and its 95%
+  bootstrap interval over cases).
+
+**Secondary outcomes** (reported, not part of the verdict):
+- hidden-frame object permanence and hidden-frame appearance preservation (null reported as missing, with counts);
+- per clip, a camera-follow label from tower.py, for both arms: **kept** (in place: present_hidden >= 0.5 and
+  iou_hidden >= 0.15); **camera failure** (not in place and iou_visible < 0.3: the clip does not follow the requested
+  view even while the object should be visible); **lost** (not in place, iou_visible >= 0.3). The table of label
+  changes from x1.0 to ttm_3_7 shows how much of any gain comes from following the camera rather than remembering
+  the object;
+- the same results split by dev vs spare and by archive stratum (lost vs kept).
+
+**Limits.** Static scenes only: the guide merges all input frames into one frozen scene, so moving objects are out
+of scope. Tier A judge (8B), lenient on permanence (the smoke test scored a blurred plain clip as "kept"), so
+permanence is secondary. One sampler, one setting, no tuning. The archive stratum uses tier B scores of the
+original ReCamMaster runs, only for choosing cases.
