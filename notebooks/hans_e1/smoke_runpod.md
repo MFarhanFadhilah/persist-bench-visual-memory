@@ -13,6 +13,10 @@ Everything runs through `notebooks/hans_e1/smoke_runpod.sh <step>`. Each step is
 any one of them can be rerun on its own. Assumptions not yet checked on a pod are marked
 `TODO: verify` in the script.
 
+Since Phase 3, the machinery this test shares with `p3_runpod.sh` lives in `runpod_common.sh`, which
+both scripts source: env setup, weight downloads, `to_volume`, the tolerant untar, vLLM and the
+watchdog config. The code was moved unchanged, and the steps below behave as they did on 23 Nov.
+
 ## Pod
 
 - A100 80GB, Secure Cloud, network volume mounted at `/workspace`.

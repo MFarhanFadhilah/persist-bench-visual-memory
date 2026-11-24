@@ -1,0 +1,29 @@
+# hans_e1 Time-to-Move Phase 3 (registered: PREREG.md "Time-to-Move Phase 3"): arm ttm_3_7, 24 cases x seeds {0, 1}
+# Runbook: notebooks/hans_e1/p3_runpod.sh (RunPod A100). Read-out: p3_read.py. Guides: warp_guide.py (data/ttm/<uid>/).
+# The case table and the guide registry are given with --set cases.table=... model.ttm.registry=...
+inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so Phase 3 touches only notebooks/
+experiment: hans_e1_ttm_p3
+
+model:
+  loader: notebooks.hans_e1.ttm_loader:load_pipeline
+  ttm: {registry: TODO-set-by-runbook, tweak_index: 3, tstrong_index: 7}
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<the Phase 3 table built by the runbook>
+  uids: null                         # every row of that table: the 24 Phase 3 cases
+
+conditions:
+  - name: ttm_3_7
+
+seeds: [0, 1]
+
+hooks:
+  tweedie:
+    stop_after: null                 # no early stop: finished 50-step clips
+
+compute:
+  gpu: A100-80GB (RunPod Secure Cloud)
+  gpu_usd_per_hour: 2.0              # TODO: verify the Secure Cloud price
+  est_minutes_per_clip: 12.1         # smoke test, 23 Nov 2026: manifest minutes per finished clip on the A100
+  vae_minutes: 0.0                   # TODO: verify; the smoke figure is taken to include the VAE
+  load_minutes: 4.94                 # smoke test, 23 Nov 2026
+  max_usd: 25.00                     # 48 clips ~ $18-20 at the price above
