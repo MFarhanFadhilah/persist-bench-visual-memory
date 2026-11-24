@@ -161,13 +161,15 @@ unpack() {
   local tar=${1:-/root/hans_smoke.tar}     # runpodctl receive puts it in the current directory
   [ -f "$tar" ] || die "no bundle at $tar (runpodctl receive <code> in /root, or pass the path)"
   mkdir -p "$SMOKE"
-  # The volume rejects every chmod/chown, so GNU tar reports "Cannot change mode" and exits non-zero
-  # although the files are written. Ignore exactly those lines; the MISSING check below is the real test.
+  # The volume rejects every chmod/chown/utime, so GNU tar reports "Cannot change mode" / "Cannot utime"
+  # and exits non-zero although the files are written; -m (--touch) stops it restoring mtimes at all.
+  # A tar built on macOS also carries LIBARCHIVE.xattr headers, which GNU tar warns it ignores.
+  # Ignore exactly those lines; the MISSING check below is the real test.
   local untar_err=/root/stage/untar.err
   mkdir -p /root/stage
-  tar -xf "$tar" -C "$SMOKE" --no-same-owner --no-same-permissions 2>"$untar_err" || true
-  grep -vE 'Cannot change mode|Cannot change ownership|Exiting with failure status' "$untar_err" \
-    > "$untar_err.other" || true
+  tar -xmf "$tar" -C "$SMOKE" --no-same-owner --no-same-permissions 2>"$untar_err" || true
+  grep -vE 'Cannot change mode|Cannot change ownership|Cannot utime: Operation not permitted|Ignoring unknown extended header keyword|Exiting with failure status' \
+    "$untar_err" > "$untar_err.other" || true
   if [ -s "$untar_err.other" ]; then cat "$untar_err"; die "extracting $tar failed"; fi
   local need=(
     "$SMOKE/pb_smoke_dataset/data.db"
