@@ -173,3 +173,36 @@ The weights on the volume (~45 GB) are billed as storage until deleted.
 
 Every number this produces is **tier A** (an 8B substitute judge). It must never be compared with
 tier B or with the paper's numbers (`docs/evaluation.md`, "Scorer tiers").
+
+## Result (23 Nov 2026)
+
+One run on an A100 80GB PCIe. Exploratory plumbing check, tier A. The scores are not recorded here;
+they stay on the volume under `/workspace/smoke/metrics/`.
+
+| question | answer |
+|---|---|
+| 1. time per finished 50-step clip (manifest, excludes the model load) | x1.0_full 11.16 min; ttm_3_7_full 12.09 min |
+| model load per process | 4.94 min |
+| process wall time | 950 s (x1.0_full); 1032 s (ttm_3_7_full) |
+| 2. rerun of a finished clip | skipped ("Nothing to do.") |
+| A100 clip vs the bundled L4 Phase 2 clip, PSNR | x1.0_full 29.0 dB; ttm_3_7_full 35.5 dB |
+| ttm_3_7_full vs x1.0_full on the A100, PSNR | 9.7 dB |
+| 3. scoring, per 2-clip run, including model loads | 431 s (x1.0_full); 423 s (ttm_3_7_full); judge `qwen3vl-8b-local`, tier A |
+| 4. idle watchdog | stopped the pod |
+
+- The A100 clips are not bit-identical to the L4 ones, so a condition must be generated on one GPU
+  type before its clips are compared.
+- The Time-to-Move clip differs from the plain clip far more (9.7 dB) than either differs across GPUs.
+
+Problems hit on the pod, each fixed in this script:
+
+- uv's cache and Python installs defaulted onto the volume: the `UV_*` and `XDG_CACHE_HOME` exports
+  keep them on the container disk.
+- The volume refuses chmod and utime: `to_volume` ignores those errors and checks file sizes;
+  `unpack` extracts with `-m` and ignores the chmod, utime and macOS xattr-header warnings.
+- The container disk filled up with leftover downloads in `/root/hf_tmp` from the failed copies:
+  the leftovers were removed, and `to_volume` now deletes each download once its copy onto the
+  volume has been checked.
+- `save_results` fails on the volume ([pipeline.py:208](../../vmem/metrics/pipeline.py#L208)):
+  scoring runs on the container disk and the results are copied to the volume afterwards. To report
+  to the `vmem/metrics` owner (see the `score` step above).
