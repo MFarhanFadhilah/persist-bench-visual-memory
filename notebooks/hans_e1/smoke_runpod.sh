@@ -32,6 +32,9 @@ SAM2_CKPT=$MODELS/sam2/sam2.1_hiera_large.pt
 DINOV3_CKPT=$MODELS/dinov3/dinov3_vitl16_pretrain_lvd1689m-8aa4cbdd.pth   # filename as in PersistBench's checkpoints.md
 TIMINGS=$SMOKE/timings.csv
 export PIP_CACHE_DIR=/root/.cache/pip HF_HOME=/root/.cache/huggingface TORCH_HOME=/root/.cache/torch
+# uv's cache and its downloaded Pythons otherwise default to /workspace/.cache/uv on this image, and the
+# volume rejects chmod ("failed to set permissions ... Operation not permitted"): keep them on /root.
+export UV_CACHE_DIR=/root/.cache/uv UV_PYTHON_INSTALL_DIR=/root/.local/share/uv/python XDG_CACHE_HOME=/root/.cache
 
 log() { printf '\n== %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
