@@ -547,6 +547,13 @@ Amendments, per AGENTS.md rule 13.
     ramp are undocumented (config e3o_offset.yaml at e76439669471 is not available), so only scale-free comparisons
     across scenes are used; the near-tree depth (5.6) is from incl_border triangulation and the dam's ~620 from
     Jiwon's plane-sweep; three scenes only.
+- **25 Nov 2026: G1 amendment (after tracking only E3O off0 vwTFM, before any offset clip or ratio).** Window =
+  model frames 20-80 (ramp ends ~frame 17-20); a frame counts only if both masks (offset clip and off0) are
+  non-empty and touch no image edge; a shift needs >= 3 counting frames, otherwise 'not computable' (and so is any
+  ratio using it); the number of frames is reported with every shift. Reason: in off0 the generated dam drifts right
+  and leaves the frame by frame 52 with zero offset, leaving the 40-80 window nearly empty. Observation recorded: with
+  requested camera = input camera (E3O off0), the generated dam still drifts out of view while the reference keeps it
+  in view (P7-like drift, preview, position only).
 
 ## Phase 4 — result (25 Nov 2026; copied from PREREG.md)
 Run: `p4/scripts/analyse.py`, judge `Qwen/Qwen3.8-27B` (tier B), video-level bootstrap 2,000, seed 0; one score row
