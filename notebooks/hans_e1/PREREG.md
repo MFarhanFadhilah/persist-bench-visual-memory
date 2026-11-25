@@ -1117,3 +1117,45 @@ depths, D = 15 fits best, yet no D beats path. The GEN3C control does not come o
 M(15) gains relatively more over path for GEN3C, whose permanence hardly depends on the camera at all. Part C gives
 exploratory forward limits of about 10 pose units of travel for objects near Z = 5 and about 24 near Z = 50; backward
 has too few losses for any limit. All numbers are tier B (one judge, one seed per case).
+
+### Phase 4 — G1 result (25 Nov 2026) (Hans)
+Run: `p4/scripts/g1_track.py` (SAM2.1 hiera-small via `tower.track`, MPS; 22 clips: E3O 3 scenes x 6 conditions,
+E3P vwTFM x1.0 / x0.1794 x seeds 1, 2), under the G1 protocol (a2d74d0) and its amendment (359c376). Aggregates:
+`p4/analysis/g1_results.json`. Step-10 previews: position only.
+**Eye check (Hans): no track failures.** Borderline, kept: dam side4 late frames (the mask bleeds into smeared
+background by frame 80; those frames are not in any counted window), near tree side4 frame 32 (only the top of the
+tree masked; counted in the exploratory variant) and near tree fwd4 frame 80 (mask bleeds into blur).
+
+**G1 primary (registered): NOT COMPUTABLE.** Counting frames (frames 20-80, both masks non-empty and off every
+edge), dam / near tree / mid tree: side1 3 / 0 / 0, side4 0 / 0 / 1. The near tree (a tall Christmas tree) touches
+the top and bottom edges in every frame of all six of its clips, and the dam touches the edge from frame 12 at side4,
+so both registered ratios (side1, side4) are not computable. Shifts that could be computed (>= 3 frames): dam side0p5
+0.39° (3), dam side1 0.36° (3); every near- and mid-tree sideways shift is not computable.
+**G1 secondary (descriptive):** dam fwd1 0.45° (3), mid tree fwd1 0.85° (3); fwd4 and every near-tree forward shift
+not computable.
+**E3P (descriptive), mean angular error of the tracked tower against the requested object ray over the hidden frames
+60-80:** x1.0 not computable in both seeds (the tracked tower is gone after frame 36); x0.1794: 4.87° (seed 1, 6
+frames), 6.43° (seed 2, 6 frames).
+
+**EXPLORATORY, decided after the frame counts were seen: horizontal-only variant.** A frame counts if both masks are
+non-empty and touch neither the left nor the right edge (top/bottom allowed); shift = mean |difference of horizontal
+directions| in degrees; >= 3 frames; same window and ratios.
+
+| sideways shift (deg, frames) | side0p5 | side1 | side4 |
+|---|---|---|---|
+| dam (vwTFM) | 0.46 (5) | 0.19 (5) | 14.66 (5) |
+| near tree (w4-_aKB8W7s) | 0.69 (16) | 0.98 (16) | 7.79 (16) |
+| mid tree (R_rM_y5P9KY) | 1.66 (9) | 2.44 (10) | 5.42 (9) |
+
+Dam-to-near-tree ratio: side1 0.19 (inconclusive by the registered thresholds), side4 1.88 (>= 0.3, the H1 side);
+dam-to-mid-tree 0.08 and 2.70. Forward: dam 0.13 / 2.86, near tree 0.58 / 1.61, mid tree 0.62 / 2.57 (fwd1 / fwd4).
+Caveats: the dam's counted frames are 20-36 only (its off0 tower reaches the right edge after that), the trees' run
+to 52-80, so the two sides of each ratio cover different frames; side0p5 and side1 shifts are below ~1° for the dam
+and near tree, about the size of the frame-to-frame jitter (dam side0p5 > side1); one scene per depth, one seed.
+
+**Reading.** The registered G1 test cannot be computed: the near tree is too tall for the edge rule, and the dam
+leaves the frame. In the exploratory horizontal-only variant, a sideways offset of 4 moves the far dam (~620) by
+more than the near tree (~5.6) and the mid tree (~29), the opposite of what correct geometry predicts (dam near 0),
+in line with a fixed implied depth; at the smaller offsets every shift is below a few degrees and the ratios carry no
+information. Combined with the off0 observation (the dam drifts out of view with no offset at all), the previews do
+not place objects by their true depth. This is exploratory, from three scenes and step-10 previews.

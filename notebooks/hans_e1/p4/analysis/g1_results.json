@@ -1,0 +1,210 @@
+{
+ "registered": {
+  "excluded_track_failed": [],
+  "primary": {
+   "side1": {
+    "shift_dam_deg": 0.3569971919344561,
+    "shift_near_tree_deg": NaN,
+    "shift_mid_tree_deg": NaN,
+    "ratio_dam_to_near_tree": NaN,
+    "reading": "not computable",
+    "frames_dam_near_mid": [
+     3,
+     0,
+     0
+    ],
+    "ratio_dam_to_mid_tree (reported alongside)": NaN
+   },
+   "side4": {
+    "shift_dam_deg": NaN,
+    "shift_near_tree_deg": NaN,
+    "shift_mid_tree_deg": NaN,
+    "ratio_dam_to_near_tree": NaN,
+    "reading": "not computable",
+    "frames_dam_near_mid": [
+     0,
+     0,
+     1
+    ],
+    "ratio_dam_to_mid_tree (reported alongside)": NaN
+   },
+   "shift_by_offset": {
+    "Film_Animation_vwTFMeeFads_0000017_obj_0003 side0p5": {
+     "deg": 0.3949683928578729,
+     "frames": 3
+    },
+    "Film_Animation_vwTFMeeFads_0000017_obj_0003 side1": {
+     "deg": 0.3569971919344561,
+     "frames": 3
+    },
+    "Film_Animation_vwTFMeeFads_0000017_obj_0003 side4": {
+     "deg": NaN,
+     "frames": 0
+    },
+    "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001 side0p5": {
+     "deg": NaN,
+     "frames": 0
+    },
+    "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001 side1": {
+     "deg": NaN,
+     "frames": 0
+    },
+    "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001 side4": {
+     "deg": NaN,
+     "frames": 0
+    },
+    "Travel_Events_R_rM_y5P9KY_0000001_obj_0025 side0p5": {
+     "deg": NaN,
+     "frames": 0
+    },
+    "Travel_Events_R_rM_y5P9KY_0000001_obj_0025 side1": {
+     "deg": NaN,
+     "frames": 0
+    },
+    "Travel_Events_R_rM_y5P9KY_0000001_obj_0025 side4": {
+     "deg": NaN,
+     "frames": 1
+    }
+   }
+  },
+  "secondary_forward": {
+   "Film_Animation_vwTFMeeFads_0000017_obj_0003 fwd1": {
+    "deg": 0.4518624178097432,
+    "frames": 3
+   },
+   "Film_Animation_vwTFMeeFads_0000017_obj_0003 fwd4": {
+    "deg": NaN,
+    "frames": 1
+   },
+   "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001 fwd1": {
+    "deg": NaN,
+    "frames": 0
+   },
+   "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001 fwd4": {
+    "deg": NaN,
+    "frames": 0
+   },
+   "Travel_Events_R_rM_y5P9KY_0000001_obj_0025 fwd1": {
+    "deg": 0.8504962105471284,
+    "frames": 3
+   },
+   "Travel_Events_R_rM_y5P9KY_0000001_obj_0025 fwd4": {
+    "deg": NaN,
+    "frames": 1
+   }
+  },
+  "E3P": {
+   "baseline s1": {
+    "mean_error_deg": NaN,
+    "frames": 0
+   },
+   "baseline s2": {
+    "mean_error_deg": NaN,
+    "frames": 0
+   },
+   "units s1": {
+    "mean_error_deg": 4.874900773983578,
+    "frames": 6
+   },
+   "units s2": {
+    "mean_error_deg": 6.431318386480284,
+    "frames": 6
+   }
+  }
+ },
+ "EXPLORATORY_horizontal_only (decided after the frame counts were seen)": {
+  "excluded_track_failed": [],
+  "primary": {
+   "side1": {
+    "shift_dam_deg": 0.18614470569502117,
+    "shift_near_tree_deg": 0.9780516261997817,
+    "shift_mid_tree_deg": 2.4354417204531305,
+    "ratio_dam_to_near_tree": 0.19032196328764994,
+    "reading": "inconclusive",
+    "frames_dam_near_mid": [
+     5,
+     16,
+     10
+    ],
+    "ratio_dam_to_mid_tree (reported alongside)": 0.07643159929952571
+   },
+   "side4": {
+    "shift_dam_deg": 14.663497921339495,
+    "shift_near_tree_deg": 7.792477494492772,
+    "shift_mid_tree_deg": 5.424178642568297,
+    "ratio_dam_to_near_tree": 1.88175043581489,
+    "reading": "supports H1 (fixed implied depth)",
+    "frames_dam_near_mid": [
+     5,
+     16,
+     9
+    ],
+    "ratio_dam_to_mid_tree (reported alongside)": 2.703358220221978
+   },
+   "shift_by_offset": {
+    "Film_Animation_vwTFMeeFads_0000017_obj_0003 side0p5": {
+     "deg": 0.45848867509961055,
+     "frames": 5
+    },
+    "Film_Animation_vwTFMeeFads_0000017_obj_0003 side1": {
+     "deg": 0.18614470569502117,
+     "frames": 5
+    },
+    "Film_Animation_vwTFMeeFads_0000017_obj_0003 side4": {
+     "deg": 14.663497921339495,
+     "frames": 5
+    },
+    "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001 side0p5": {
+     "deg": 0.6908992947958903,
+     "frames": 16
+    },
+    "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001 side1": {
+     "deg": 0.9780516261997817,
+     "frames": 16
+    },
+    "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001 side4": {
+     "deg": 7.792477494492772,
+     "frames": 16
+    },
+    "Travel_Events_R_rM_y5P9KY_0000001_obj_0025 side0p5": {
+     "deg": 1.6577820316959206,
+     "frames": 9
+    },
+    "Travel_Events_R_rM_y5P9KY_0000001_obj_0025 side1": {
+     "deg": 2.4354417204531305,
+     "frames": 10
+    },
+    "Travel_Events_R_rM_y5P9KY_0000001_obj_0025 side4": {
+     "deg": 5.424178642568297,
+     "frames": 9
+    }
+   }
+  },
+  "secondary_forward": {
+   "Film_Animation_vwTFMeeFads_0000017_obj_0003 fwd1": {
+    "deg": 0.1281634423190514,
+    "frames": 5
+   },
+   "Film_Animation_vwTFMeeFads_0000017_obj_0003 fwd4": {
+    "deg": 2.857653346584439,
+    "frames": 3
+   },
+   "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001 fwd1": {
+    "deg": 0.5833645168597559,
+    "frames": 16
+   },
+   "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001 fwd4": {
+    "deg": 1.605467100283652,
+    "frames": 16
+   },
+   "Travel_Events_R_rM_y5P9KY_0000001_obj_0025 fwd1": {
+    "deg": 0.6211701957978246,
+    "frames": 10
+   },
+   "Travel_Events_R_rM_y5P9KY_0000001_obj_0025 fwd4": {
+    "deg": 2.570606344337389,
+    "frames": 7
+   }
+  }
+ }
+}
