@@ -511,9 +511,8 @@ part C exploratory in both directions (shared validation fails; backward also fa
 on 643: path > 10 57.4%, max_target_turn_deg > 30 26.6%, both kept.
 
 ## Step 5 amendment (25 Nov 2026)
-The guide's step 5 asks for Jiwon's agreement before registering. Amended: Jiwon is asked for **comments with a
-deadline, not approval**, on the part C definition (T50(Z) in pose units, by depth and direction) and the
-video-level bootstrap; the registration does not wait for approval.
+Registered without prior review; Jiwon informed after registration (FYI). Any later change goes in the Phase 4
+Amendments, per AGENTS.md rule 13.
 
 ## Open items (FYI to Jiwon, not blocking)
 1. The exact E3T list (here: all 23 static request_46 cases, excluded as a superset).

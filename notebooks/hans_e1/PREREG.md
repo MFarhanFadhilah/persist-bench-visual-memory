@@ -868,3 +868,148 @@ scored with `qwen3vl-8b-local` (tier A, never compare with tier B); read-out `p3
 - Actual cost: about $54 on RunPod (Session A guides + Session B
   generation, checks, scoring), vs ~$40-48 registered / ~$48-54 revised; overruns from a Ctrl-C restart, a second setup
   after the balance stop, and per-clip scoring time.
+
+## Phase 4: translation-distance limit (registered 25 Nov 2026, before any outcome value is read) (Hans)
+**Question.** How far can the requested camera translate, for an object at a given depth, before ReCamMaster loses
+it? Working log with every step: `notebooks/hans_e1/p4/log.md`. Guide: `hans_distance_limit_guide.md` (rev. 5).
+
+**Data.** The 945 static archive cases of `archive_camera_paths.csv` (`motion_persistence_v7_sampled_2k`, Test
+videos already dropped). Outcomes: Guangzhao's `per_case_scores.csv` (gitignored, never committed), ReCamMaster
+(`recammaster`) and GEN3C (`gen3c`) rows, judge **`Qwen/Qwen3.8-27B` (tier B; never compared with tier A)**. Before
+any analysis, assert exactly one row per (subset, uid, model, judge); stop if not.
+**Hidden window.** Official PersistBench labels, rebuilt for all 945 cases with `scripts/rebuild_visibility.py`
+(22/22 real files reproduced exactly): model frames after the last frame whose label is >= 0.3
+(`vmem.data.matching.case_features(..., official=...)`).
+**Units.** Pose units (the numbers ReCamMaster receives; not metres) and degrees.
+**Geometry** (`p4/scripts/case_geometry.py`, 81 model frames, poses relative to input frame 0, OpenCV axes): path
+over the 21 latent requested poses; r_k = ray through the reference-mask centroid; P = mean over hidden k of
+angle(r_0, r_k); M(D) = mean over hidden k of angle(C_0 + D r_0 - C_k, r_k), D in {5, 10, 15, 20, 30, 50, 100}.
+Frames whose reference mask touches the border or covers < 0.1% of the image are left out of P and M.
+**Direction classes.** dir_primary = forward if net_forward > 0, else backward (as E2C); dir_dominant (largest of
+|net_forward|, |net_side|, |net_y|) is exploratory.
+
+### Cohorts (`p4/scripts/eligible.py` -> `p4/analysis/eligible.csv`; first matching reason wins)
+| excluded_reason | primary | incl_border |
+|---|---|---|
+| possible memory failure (VmhpQ, 6qYUT) | 2 | 2 |
+| tracking failure (both yd5rm cases: `..._0000035_obj_0001`, `..._0000251_obj_0009`) | 2 | 2 |
+| known broken scene (sjaI08) | 1 | 1 |
+| test-split video | 0 | 0 |
+| pose jump (max latent step > 20 x median step AND > 0.10 x path; objective) | 12 | 12 |
+| no usable P/M (frame-0 reference mask empty/border/tiny, or no usable hidden frame) | 285 | 0 |
+| **eligible** | **643** (382 forward, 261 backward; 260 videos) | **928** |
+
+- **Primary** = the border rule above. **Registered sensitivity analyses:** (i) incl_border (border-touching and tiny
+  frames kept for P, M and depth); (ii) the 12 pose-jump cases kept (650 cases); (iii) path > 100 excluded
+  (6 primary cases); (iv) the pilot cases included in parts A and B.
+- **E3T pilot superset:** all 23 static `data/cases/request_46.csv` cases (the exact E3T list is unconfirmed) are
+  excluded from parts A and B, because the pilot suggested D = 15; 18 of them are in the primary cohort. They stay in
+  part C (path and depth, not D). Parts A/B: 625 cases (372 forward, 253 backward; 256 videos).
+- Cases with path < 0.01 are excluded from part C only (none in the cohort; count reported).
+
+### Part A: E3T, CONFIRMATORY
+- **Y** = ReCamMaster's `object_permanence_invisible`. **Direction requirement:** rho(M(15), Y) < 0 (Spearman).
+- **Statistic:** G = rho(path, Y) - rho(M(15), Y).
+- **Pass:** rho(M(15), Y) < 0 AND G >= 0.05 (the team's margin from the registered depth check; a point-estimate
+  margin) AND the 2.5th percentile of the bootstrap distribution of G > 0.
+- **Bootstrap:** paired, **video-level** (resample source videos with all their cases), 2,000 resamples, seed 0.
+  Secondary, for comparison: the case-level bootstrap (as E3T) and the leave-one-video-out range of G.
+- **Registered secondary outcome:** hidden-frame motion continuity (`motion_continuity_invisible`), the same G and
+  bootstrap, analysed two ways: (i) no track = 0, (ii) no track = unavailable (excluded). Reason: Phase 3 showed
+  that permanence and motion continuity can move in opposite directions (judge known lenient on permanence).
+
+### Part B: angular limit (secondary)
+logit P(lost) = b0 + b1 log(max(M(15), 0.1°)), lost = Y < 0.5, fitted separately for forward and backward;
+M50 = exp(-b0 / b1) (from the fitted pipeline). The 10%-loss point is exploratory. Pilot cases excluded.
+
+### Part C: translation-distance limit — EXPLORATORY in both directions
+- **Model** on reliable-depth cases, by dir_primary: logit P(lost) = b0 + b1 log T + b2 log Z + b3 log T log Z
+  + b4 (log Z)^2, T = path, Z = depth0. The (log Z)^2 term is included because each direction has >= 50 reliable
+  depths below 15 and >= 50 above 30 (forward 98 / 82, backward 57 / 52).
+- **T50(Z)** at Z = 5, 15, 50, 200: the path where the fitted pipeline predicts P(lost) = 0.5, found numerically
+  (root-finding over log T at fixed Z, including any standardisation), never from the closed form. Unit test on
+  synthetic data: plain and ridge fits return T50 where the pipeline predicts 0.5 +/- 0.001; the unpenalised T50
+  matches the closed form.
+- **Travel slope** s(Z) = d logit / d log T at each reported Z, from the pipeline on the original scale; its
+  bootstrap 2.5th percentile must be > 0, otherwise "increasing loss not established at this depth" and no T50.
+- **Joint support:** T50(Z) is reported only if the log-depth bin Z +/- 0.5 (in log Z) holds >= 20 cases and T50 lies
+  between that bin's 10th and 90th path percentiles; otherwise it is extrapolation.
+- **Intervals** from the video-level bootstrap (2,000, seed 0), never model standard errors.
+- **Unconstrained/unreliable-depth cases** form their own group; their loss rate is reported next to the reliable
+  subset. This shows that the samples differ; it does not correct the selection bias in T50.
+- **Geometric sanity check** (not an estimate): for mostly sideways cases, |atan(T/15) - atan(T/Z)|; the first
+  crossing of the threshold is the geometric limit, "no solution" if the peak is below it.
+- **Why exploratory (step 3e gate, recorded in the log before this registration).** The shared validation condition
+  fails: on the E3O scenes the dam triangulates to 281.6 against plane-sweep ~620 (2.2x low) and is unreliable
+  (unstable under 10-px perturbation); the two tree scenes are unreliable (reprojection 5.98°) or unconstrained, and
+  their tree/park labels are unresolved; the s x Depth Pro check on the 12 primary-reliable Phase 3 cases gives
+  Spearman 0.46 (< 0.8), 9/12 within 2x, median ratio 1.00. Data conditions (loss rates forward 0.369, backward 0.181,
+  `archive_check_summary.txt`, overall static rates):
+
+  | primary | eligible | reliable | coverage | videos | IQR log path | IQR log depth | exp. lost | exp. kept |
+  |---|---|---|---|---|---|---|---|---|
+  | forward | 382 | 237 | 0.62 | 138 | 0.66 | 1.55 | 87.5 | 149.5 |
+  | backward | 261 | 157 | 0.60 | 80 | 0.66 | 1.32 | 28.4 (< 50) | 128.6 |
+
+  Forward meets the four data conditions; backward fails expected lost. Part A is unaffected.
+
+### Safeguards for parts B and C
+| Situation | Rule |
+|---|---|
+| M(15) = 0 | floor at 0.1° before the log |
+| Expected sign | slope on log M (B), and s(Z) at every reported Z (C), positive |
+| Interval of that slope includes 0 | "increasing loss not established"; no limit claimed |
+| Slope negative with interval below 0 | "contradicts the hypothesis" |
+| Limit outside the observed range (B) or the joint path-depth support (C) | extrapolation, not a limit |
+| Zero path (C) | excluded if path < 0.01; count reported |
+| Complete or quasi-complete separation | ridge (L2) logistic regression, C = 1.0, standardised predictors (scikit-learn), the only fallback; flagged; T50 and s(Z) computed numerically from the pipeline |
+| Fewer than 50 lost or 50 kept in a direction's fit | no limit claimed for that fit |
+| Invalid bootstrap resample | only technical failure (no convergence, or separation after the ridge fallback); intervals from valid resamples; share reported; > 10% invalid -> "unstable", no limit |
+| Resample with s(Z) <= 0 or no 0.5 crossing inside the joint support | valid, counted as T50 = infinity (upper bound may be infinity); share reported |
+| Duplicate score rows | one row per (subset, uid, model, judge) asserted before any analysis |
+
+### Depth (`p4/scripts/object_depth.py`)
+Triangulation of the reference-mask centroid: the least-squares point closest to the rays C_k + t r_k over all 81
+model frames minus border/tiny frames; depth0 = |X - C_0| (pose units). **Reliable** = constrained (>= 2 frames;
+cond_A <= 1e12, a fixed numerical guard) AND in front of every camera used AND max ray angle >= 5 x ray noise (2 px
+through K) AND **reproj_err < 2.0°** AND **cond_A < 1e6** AND the **10-px perturbed depth (median of 20 draws, seed
+0) within 1.5x** of depth0. Cut-offs fixed on 25 Nov 2026 before this registration. Unreliable cases get no depth.
+Primary 394 / 643 reliable (61%); incl_border 461 / 928. Limitation: a mask centroid is not a fixed 3D point.
+**s x Depth Pro** (Phase 3 guides' depth scale x Depth Pro radial depth in the input frame-0 mask) is an
+exploratory alternative depth only. The filter 0.5 <= s <= 15 (Spearman 0.92 on 9 cases) was chosen after seeing
+the data and is **post hoc**.
+
+### Buckets and other fixed choices
+- has_long_displacement: path > 10 (descriptive; the cut sits in the main peak of the path distribution, 154 of 643
+  cases between 9 and 12). has_drastic_rotation: max_target_turn_deg > 30. Neither switched to the top quartile
+  (57.4% and 26.6% above the cut).
+- Reading the reference view is legitimate here: analysis, not ablation (AGENTS.md rule 12).
+
+### Parts D-G
+- **D (exploratory):** the (log Z)^2 term or a spline in log Z; a U-shape with its minimum near Z = 15-30 supports
+  the two-sided hypothesis. Not concluded from part A alone.
+- **E (negative control):** G for GEN3C (`gen3c`, the same Y and judge); registered secondary: the paired difference
+  G_RCM - G_GEN3C on common cases, same video-level bootstrap. A non-significant GEN3C G alone is not evidence that
+  GEN3C is unaffected.
+- **F (exploratory):** off-centre angle in a multivariable fit with path, direction and start offset; the rho(D)
+  curve over D = 5..100; dir_dominant classes; visible-frame permanence.
+- **G (clip validation):** G1, geometry on the E3O/E3P step-10 previews (position, image shift against M(D), camera
+  following; never kept/lost); G2, permanence on full-step clips only (failure_category in order: camera failure ->
+  disappeared -> misplaced -> correct; team labels kept / lost / camera failure; blind; ~20% second labeller with
+  `stats.cohen_kappa`). If no full-step clips exist: "permanence cross-check unavailable".
+
+### Disclosures
+- **Score values seen by accident** (25 Nov 2026, a grep over `data/cases/*.csv`): ReCamMaster's visible and hidden
+  permanence for the two static E3O scenes (`Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001`,
+  `Travel_Events_R_rM_y5P9KY_0000001_obj_0025`) in `human_check_40.csv`, and one dynamic case
+  (`Autos_Vehicles_w4-_aKB8W7s_0000015_obj_0021`) in `contrast_cases.csv`. Both static cases are pilot cases (excluded
+  from A and B); the dynamic case is outside Phase 4. Nothing computed used these values.
+- `notebooks/hans_e1/archive_camera_paths.csv` carries committed score columns (`rcm_inv, rcm_vis, gen3c_inv,
+  gen3c_vis`, commit 661a227); Phase 4 code reads only its camera columns. Follow-up: move the scored copy out of the
+  repo and commit a score-free version.
+- **Outcomes known in aggregate before this registration:** Spearman of path with rcm_inv -0.449 (static -0.472);
+  the depth check (path / depth_p20 not better, gain +0.035); E2C (no single camera scale works; forward moves hurt
+  most); the per-direction and per-path-quartile success rates in `archive_check_summary.txt` (used above for the
+  gate's expected counts); E3T's pilot (D = 15).
+
+**Config.** none: analysis of existing data, no new clips; scripts at commit b22360b.
