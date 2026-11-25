@@ -865,3 +865,6 @@ scored with `qwen3vl-8b-local` (tier A, never compare with tier B); read-out `p3
 - Run interruptions (balance, a Ctrl-C, disk full during the last copy) changed no clip or score: finished clips were
   skipped on resume; the last scoring run's results were copied from the pod disk after scoring completed.
 - Replacements: rule (c) x2, rule (b) x2 (see `p3_replacements.csv`), all decided before any clip.
+- Actual cost: about $54 on RunPod (Session A guides + Session B
+  generation, checks, scoring), vs ~$40-48 registered / ~$48-54 revised; overruns from a Ctrl-C restart, a second setup
+  after the balance stop, and per-clip scoring time.
