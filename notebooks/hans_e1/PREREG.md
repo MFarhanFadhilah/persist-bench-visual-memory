@@ -1025,6 +1025,28 @@ the data and is **post hoc**.
   4. T50 (and M50) are root-found for paths (angles) between 1e-3 and 1e5.
   5. Joint-support bounds (bin size, 10th-90th path percentiles) come from the original sample, not each resample.
   6. Part F's multivariable fit uses log path, forward (dir_primary), start_turn_deg and offcentre0_deg.
+- **25 Nov 2026: G1 protocol (part G1, geometry on the E3O/E3P step-10 previews), decided before any E3O/E3P clip
+  was tracked.**
+  - **G1 primary (E3O):** for each scene and SIDEWAYS offset (side0p5, side1, side4), the measured shift is the mean
+    angle between the tracked object-centroid ray in the offset clip and in the off0 clip of the same scene, over
+    model frames 40-80 (after the 5-latent ramp). The statistic is the dam-to-near-tree ratio of measured shifts at
+    side1 and at side4 (dam = Film_Animation_vwTFMeeFads_0000017_obj_0003; near tree =
+    Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001). Rationale: all scenes got the same offset, so units, axes and sign
+    cancel in the ratio. Correct geometry predicts ratio ~ Z_tree/Z_dam ~ 5.6/620 ~ 0.01; a fixed implied depth
+    (~15, H1) predicts ratio ~ 1. Reading: ratio >= 0.3 supports H1; ratio <= 0.1 supports correct geometry;
+    in between is inconclusive. The middle tree (Travel_Events_R_rM_y5P9KY_0000001_obj_0025, depth ~29) is
+    reported alongside.
+  - **G1 secondary (descriptive):** the fwd1 and fwd4 clips (their shift depends on the object's position in the
+    frame); shift vs offset size within each scene.
+  - **E3P (descriptive):** vwTFM's mean tracked-centroid angular error against the requested object ray over the
+    hidden frames, x1.0 vs x0.1794, seeds 1 and 2.
+  - **Tracking:** SAM2.1 hiera-small via tower.track, prompt = reference_mask frame 0 for E3O (generated from the
+    reference view), source_mask frame 0 for E3P. Every track is eye-checked on a contact sheet; a track that
+    locks onto the wrong object is marked track_failed, excluded and reported.
+  - **Limits:** step-10 previews (position only, never presence or kept/lost); the camera_offset's units, axes and
+    ramp are undocumented (config e3o_offset.yaml at e76439669471 is not available), so only scale-free comparisons
+    across scenes are used; the near-tree depth (5.6) is from incl_border triangulation and the dam's ~620 from
+    Jiwon's plane-sweep; three scenes only.
 
 ### Phase 4 — result (25 Nov 2026) (Hans)
 Run: `p4/scripts/analyse.py`, judge `Qwen/Qwen3.8-27B` (tier B), video-level bootstrap 2,000, seed 0; one score row
