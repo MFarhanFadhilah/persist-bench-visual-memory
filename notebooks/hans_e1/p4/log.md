@@ -514,6 +514,81 @@ on 643: path > 10 57.4%, max_target_turn_deg > 30 26.6%, both kept.
 Registered without prior review; Jiwon informed after registration (FYI). Any later change goes in the Phase 4
 Amendments, per AGENTS.md rule 13.
 
+## Phase 4 — Amendments (copied from PREREG.md)
+- **25 Nov 2026, decided after the outcome values were opened; none affects part A.** Six implementation choices in
+  `p4/scripts/analyse.py` that the registration did not fix:
+  1. The geometric first-crossing check uses part B's M50 (per direction) as its threshold.
+  2. Part B: a bootstrap resample whose slope is <= 0 or whose M50 falls outside the observed M(15) range counts as
+     M50 = infinity (the analogue of part C's T50 = infinity rule).
+  3. Quasi-separation (which triggers the registered ridge fallback) = non-convergence of the unpenalised fit, or a
+     fitted |logit| > 30 for any case.
+  4. T50 (and M50) are root-found for paths (angles) between 1e-3 and 1e5.
+  5. Joint-support bounds (bin size, 10th-90th path percentiles) come from the original sample, not each resample.
+  6. Part F's multivariable fit uses log path, forward (dir_primary), start_turn_deg and offcentre0_deg.
+
+## Phase 4 — result (25 Nov 2026; copied from PREREG.md)
+Run: `p4/scripts/analyse.py`, judge `Qwen/Qwen3.8-27B` (tier B), video-level bootstrap 2,000, seed 0; one score row
+per (subset, uid, model, judge) asserted; every eligible case has a permanence score. Aggregates:
+`p4/analysis/phase4_results.{md,json}`, `fig_rho_D_curve.png`.
+
+**Part A (confirmatory): FAIL.** Rule: rho(M15, Y) < 0 AND G >= 0.05 AND the 2.5th percentile of the video
+bootstrap of G > 0. Only the direction condition holds.
+
+| analysis | n (videos) | rho(path, Y) | rho(M15, Y) | G | video 95% | case 95% | LOVO range | verdict |
+|---|---|---|---|---|---|---|---|---|
+| **primary** | 625 (256) | -0.506 | -0.471 | **-0.034** | [-0.129, +0.063] | [-0.107, +0.044] | [-0.056, -0.018] | **FAIL** |
+| with E3T superset | 643 (260) | -0.503 | -0.481 | -0.022 | [-0.114, +0.071] | [-0.096, +0.052] | [-0.043, -0.006] | FAIL |
+| incl_border | 907 (316) | -0.473 | -0.475 | +0.002 | [-0.091, +0.097] | [-0.073, +0.072] | [-0.011, +0.015] | FAIL |
+| path <= 100 | 619 (253) | -0.492 | -0.459 | -0.033 | [-0.133, +0.064] | [-0.115, +0.051] | [-0.055, -0.016] | FAIL |
+| pose jumps kept | 632 (258) | -0.510 | -0.474 | -0.036 | [-0.132, +0.063] | [-0.108, +0.042] | [-0.057, -0.020] | FAIL |
+
+**Registered secondary outcome, hidden motion continuity, same rule: PASS both ways.** (i) no track = 0 (n 625):
+rho(path) -0.360, rho(M15) -0.492, G **+0.132** [+0.034, +0.226]; (ii) no track excluded (n 522; 103 without a
+track): rho(path) -0.043, rho(M15) -0.328, G **+0.285** [+0.194, +0.383].
+
+**Part B (secondary).** Forward (120 lost / 252 kept): slope 1.30 [0.95, 1.76], **M50 = 48.1° [38.2, 63.8]**, limit.
+Backward (45 / 208): M50 31.4°, **no limit claimed** (< 50 lost). Sensitivities: forward M50 45.8-49.7° in every
+cohort; backward reaches 50 lost only in incl_border (66 lost: 65.9° [35.1, inf]). No invalid resamples.
+
+**Part C (EXPLORATORY in both directions, per the gate).** Forward, primary (237 reliable cases, 70 / 167,
+unpenalised fit, 0% invalid):
+
+| Z | s(Z) [95%] | T50 [95%] | joint support (n, p10-p90 path) | status |
+|---|---|---|---|---|
+| 5 | 2.26 [1.21, 4.17] | 10.2 [7.5, inf] (10.6% of resamples infinite) | 55, 2.6-13.5 | limit |
+| 15 | 2.88 [2.23, 4.35] | (21.9 outside 3.9-15.4) | 71 | extrapolation |
+| 50 | 3.57 [2.66, 5.90] | 23.7 [19.4, 28.1] | 58, 7.9-49.3 | limit |
+| 200 | 4.35 [2.49, 8.15] | (15.5) | 14 (< 20) | extrapolation |
+
+Backward (157 reliable, 27 lost): no limit claimed at any Z (< 50 lost); at Z = 5, s = -0.31 [-4.49, +4.28]
+(increasing loss not established); ridge fallback in 5.4% of resamples. Sensitivities: path <= 100 and pose jumps kept
+within 0.1 of the primary; incl_border forward T50 12.7 (Z = 5) and 21.8 (Z = 50).
+Unconstrained/unreliable-depth group vs reliable subset, loss rate: forward 0.386 vs 0.295, backward 0.192 vs 0.172
+(the cases without a reliable depth are lost more often; this does not correct the bias).
+Geometric first crossing (threshold = part B M50): forward no solution at Z = 5, 15, 50, T = 20.7 at Z = 200;
+backward no solution at Z = 5, 15, T = 20.2 at Z = 50, 10.3 at Z = 200.
+
+**Part D (exploratory).** Forward b4 = +0.59 [-0.24, +1.27]; loss lowest near Z = 46 at the median path (U-shape in
+the point estimate, not established). Backward b4 = +0.08 [-2.69, +1.78].
+
+**Part E (registered secondary, negative control).** On the 625 common cases: G_GEN3C = +0.089 [-0.004, +0.188];
+G_RCM - G_GEN3C = **-0.123 [-0.244, -0.010]**, the opposite of the predicted direction. GEN3C's permanence barely
+follows path (rho -0.019; rho(M15) -0.107).
+
+**Part F (exploratory).** rho(M(D), Y): D = 5 -0.260, 10 -0.437, **15 -0.471**, 20 -0.447, 30 -0.409, 50 -0.322,
+100 -0.212; P -0.266; path -0.506. Loss by dominant direction: forward 0.35 (n 220), sideways 0.24 (260), backward
+0.18 (143). Visible permanence: rho(path) -0.296, rho(M15) -0.269. Multivariable logit (n 625): log path +2.69
+[2.13, 3.50], forward +1.08 [0.66, 1.57], start turn -0.007 [-0.048, +0.029], off-centre at frame 0 +0.085 per degree
+[+0.021, +0.166].
+
+**Reading.** M(15), the misplacement an assumed depth of 15 predicts, explains where the object ends up in the hidden
+frames (motion continuity, which scores position, passes clearly) but not whether the benchmark judges the object
+present: hidden-frame permanence follows the camera path at least as well as M(15) in every cohort. Among the assumed
+depths, D = 15 fits best, yet no D beats path. The GEN3C control does not come out in the predicted direction:
+M(15) gains relatively more over path for GEN3C, whose permanence hardly depends on the camera at all. Part C gives
+exploratory forward limits of about 10 pose units of travel for objects near Z = 5 and about 24 near Z = 50; backward
+has too few losses for any limit. All numbers are tier B (one judge, one seed per case).
+
 ## Open items (FYI to Jiwon, not blocking)
 1. The exact E3T list (here: all 23 static request_46 cases, excluded as a superset).
 2. Which yd5rm case E3T used (both are excluded).
