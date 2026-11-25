@@ -103,3 +103,61 @@ def test_install_guides_only_clips_in_the_registry(tmp_path, monkeypatch):
     sigma = float(p.scheduler.sigmas[5])                # last pinned level (tstrong 5); zero velocity keeps it
     assert torch.allclose(guided, (1 - sigma) * 2.0 + sigma * noise, atol=1e-5)
     assert p.scheduler._ttm is None
+
+
+@pytest.mark.parametrize("masked_start", [False, True])
+def test_start_step_whole_latent_or_covered_region_only(masked_start):
+    sig = torch.linspace(1, 0, 11)[:10]
+    guide, noise = torch.full((1, 2, 3), 5.0), torch.zeros(1, 2, 3)
+    mask = torch.tensor([[[1.0, 0.0, 1.0]]])
+    prev = torch.full((1, 2, 3), -1.0)
+    start = tl.guided(prev, 1, sig, guide, mask, noise, 2, 5, masked_start=masked_start)   # after step tweak - 1
+    ref = (1 - sig[2]) * guide
+    assert torch.allclose(start[..., 0], ref[..., 0]) and torch.allclose(start[..., 2], ref[..., 2])
+    if masked_start:
+        assert torch.equal(start[..., 1], prev[..., 1])          # uncovered: the model's own latent
+    else:
+        assert torch.allclose(start[..., 1], ref[..., 1])        # default: the whole latent from the guide
+    pinned = tl.guided(prev, 3, sig, guide, mask, noise, 2, 5, masked_start=masked_start)
+    assert torch.equal(pinned, tl.guided(prev, 3, sig, guide, mask, noise, 2, 5))   # later steps unchanged
+    assert torch.equal(tl.guided(prev, 0, sig, guide, mask, noise, 2, 5, masked_start=masked_start), prev)
+
+
+@pytest.mark.parametrize("masked_start", [False, True])
+def test_install_masked_start_end_to_end(tmp_path, monkeypatch, masked_start):
+    import vmem.data.inputs as inputs
+
+    monkeypatch.setattr(inputs, "load_source_video", lambda path, grid: torch.zeros(3, 81, 480, 832))
+    m = np.zeros((81, 480, 832), bool)
+    m[:, :, :416] = True                                # the guide covers the left half of every frame
+    np.savez_compressed(tmp_path / "m.npz", masks=m)
+    cfg = {"sampling": {"num_frames": 81, "height": 480, "width": 832}}
+    reg = {tl.prompt_key(["guided case"]): {"uid": "u", "video": "v.mp4", "mask": str(tmp_path / "m.npz")}}
+    p = FakePipe()
+    tl.install(p, reg, tweak=2, tstrong=5, cfg=cfg, masked_start=masked_start)
+    out = p(prompt=["guided case"], seed=0)
+    noise = torch.randn((1, 16, 21, 60, 104), generator=torch.Generator().manual_seed(0))
+    sigma = float(p.scheduler.sigmas[5])
+    left, right = out[..., :52], out[..., 52:]
+    assert torch.allclose(left, (1 - sigma) * 2.0 + sigma * noise[..., :52], atol=1e-5)   # covered: guided
+    if masked_start:
+        assert torch.allclose(right, noise[..., 52:], atol=1e-5)    # zero velocity: never left the starting noise
+    else:
+        assert torch.allclose(right, (1 - float(p.scheduler.sigmas[2])) * 2.0
+                              + float(p.scheduler.sigmas[2]) * noise[..., 52:], atol=1e-5)  # started from the guide
+
+
+def test_load_pipeline_default_keeps_masked_start_off(tmp_path, monkeypatch):
+    reg = tmp_path / "g.json"
+    reg.write_text("{}")
+    cfg = {"model": {"ttm": {"registry": str(reg), "tweak_index": 2, "tstrong_index": 5,
+                             "base_loader": "hans_e1_ttm_loader:_fake_base"}},
+           "sampling": {"num_frames": 81, "height": 480, "width": 832}}
+    import sys
+    monkeypatch.setitem(sys.modules, "hans_e1_ttm_loader", tl)
+    monkeypatch.setattr(tl, "_fake_base", lambda cfg: (FakePipe(), {}), raising=False)
+    _, info = tl.load_pipeline(cfg)
+    assert info["ttm"]["masked_start"] is False
+    cfg["model"]["ttm"]["masked_start"] = True
+    _, info = tl.load_pipeline(cfg)
+    assert info["ttm"]["masked_start"] is True

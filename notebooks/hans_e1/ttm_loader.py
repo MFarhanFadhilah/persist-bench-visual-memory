@@ -6,6 +6,9 @@ rough video of the wanted result (here warp_guide.py's re-projection of the inpu
   - after each step tweak_index .. tstrong_index - 1, the region the guide covers is replaced again by the guide
     noised to the next level, so that region follows the guide while the rest denoises freely;
   - from tstrong_index on, sampling is ordinary.
+Option ``masked_start`` (default False = the TTM rule above, unchanged for existing configs): at the start step
+(after step tweak_index - 1) only the region the guide's latent mask covers is replaced by the noised guide; the rest
+keeps the model's own latent. Meant for guides with holes, so uncovered areas are not started from the hole fill.
 The official defaults for camera control on Wan are tweak_index 2, tstrong_index 5 of 50 steps (TTM README).
 
 Why a loader and not a hooks mode: the repo's extension point for a different pipeline is ``model.loader``
@@ -19,7 +22,7 @@ Config::
 
     model:
       loader: notebooks.hans_e1.ttm_loader:load_pipeline
-      ttm: {registry: <guides.json>, tweak_index: 2, tstrong_index: 5}
+      ttm: {registry: <guides.json>, tweak_index: 2, tstrong_index: 5, masked_start: false}
 
 guides.json maps sha256(prompt) -> {"uid", "video": warp.mp4, "mask": warp_mask.npz}.
 TODO: verify on a GPU (the real pipeline path is reviewed, not executed, here).
@@ -53,15 +56,16 @@ def latent_mask(mask: np.ndarray, height: int = 480, width: int = 832, temporal:
     return torch.as_tensor(cells >= 0.5, dtype=torch.float32)[None, None]
 
 
-def guided(prev, index: int, sigmas, guide, mask, noise, tweak: int, tstrong: int):
+def guided(prev, index: int, sigmas, guide, mask, noise, tweak: int, tstrong: int, masked_start: bool = False):
     """The Time-to-Move rule applied to the scheduler's output ``prev`` (latent at the NEXT noise level) after step
-    ``index``. ``guide`` is the clean guide latent, ``noise`` the clip's starting noise."""
+    ``index``. ``guide`` is the clean guide latent, ``noise`` the clip's starting noise. With ``masked_start`` the
+    start step replaces only the covered region (as the later pinned steps do) instead of the whole latent."""
     nxt = index + 1
     if nxt >= len(sigmas) or not (tweak - 1 <= index < tstrong):
         return prev
     sigma = float(sigmas[nxt])
     ref = ((1.0 - sigma) * guide.float() + sigma * noise.float()).to(prev.dtype)
-    if index == tweak - 1:
+    if index == tweak - 1 and not masked_start:
         return ref                                     # the whole latent starts from the noised guide
     m = mask.to(device=prev.device, dtype=prev.dtype)
     return (1 - m) * prev + m * ref                    # covered region follows the guide; the rest is free
@@ -86,13 +90,14 @@ def install_guided_step(scheduler) -> None:
             st["noise"] = sample.detach().clone()          # sigma_0 = 1, so the first sample is the noise itself
         if st.get("noise") is None:
             raise RuntimeError("Time-to-Move guidance: the starting noise was not seen at step 0")
-        return guided(prev, index, self.sigmas, st["guide"], st["mask"], st["noise"], st["tweak"], st["tstrong"])
+        return guided(prev, index, self.sigmas, st["guide"], st["mask"], st["noise"], st["tweak"], st["tstrong"],
+                      bool(st.get("masked_start", False)))
 
     scheduler.__class__ = type(f"Guided{base.__name__}", (base,), {"step": step, "_ttm_guided": True})
     scheduler._ttm = None
 
 
-def install(pipe, registry: dict, tweak: int, tstrong: int, cfg: dict) -> None:
+def install(pipe, registry: dict, tweak: int, tstrong: int, cfg: dict, masked_start: bool = False) -> None:
     """Wrap ``pipe.__call__`` so each clip with a guide in ``registry`` is sampled with it."""
     import torch
 
@@ -116,7 +121,8 @@ def install(pipe, registry: dict, tweak: int, tstrong: int, cfg: dict) -> None:
             mask = latent_mask(z[z.files[0]][:grid.num_video_frames], grid.height, grid.width).to(self.device)
         if mask.shape[2:] != guide.shape[2:]:
             raise ValueError(f"guide mask {tuple(mask.shape)} does not match the guide latent {tuple(guide.shape)}")
-        self.scheduler._ttm = {"guide": guide, "mask": mask, "noise": None, "tweak": tweak, "tstrong": tstrong}
+        self.scheduler._ttm = {"guide": guide, "mask": mask, "noise": None, "tweak": tweak, "tstrong": tstrong,
+                               "masked_start": masked_start}
         try:
             with torch.no_grad():
                 return base.__call__(self, *args, **kwargs)
@@ -140,7 +146,8 @@ def load_pipeline(cfg: dict):
         pipe, info = _load_recammaster(cfg)
     with open(t["registry"]) as fh:
         registry = json.load(fh)
-    install(pipe, registry, int(t["tweak_index"]), int(t["tstrong_index"]), cfg)
+    masked_start = bool(t.get("masked_start", False))
+    install(pipe, registry, int(t["tweak_index"]), int(t["tstrong_index"]), cfg, masked_start)
     info = dict(info, ttm={"tweak_index": int(t["tweak_index"]), "tstrong_index": int(t["tstrong_index"]),
-                           "guides": len(registry)})
+                           "masked_start": masked_start, "guides": len(registry)})
     return pipe, info
