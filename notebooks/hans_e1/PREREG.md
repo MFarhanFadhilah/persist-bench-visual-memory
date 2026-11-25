@@ -833,3 +833,35 @@ original ReCamMaster runs, only for choosing cases.
 - **23 Nov 2026.** One case per source video: spare cases sharing a video with a Phase 3 dev case are dropped; the
   remaining pool is shuffled with seed 5787 and the first case of each video kept (52 cases), before stratum
   shuffles. Decided after registration, before any Phase 3 clip or score was seen (49b801b).
+
+### Time-to-Move Phase 3 — result (25 Nov 2026) (Hans)
+**Run.** 96 finished clips (24 cases x 2 arms x seeds {0, 1}), A100 80GB on RunPod, experiment `hans_e1_ttm_p3`;
+scored with `qwen3vl-8b-local` (tier A, never compare with tier B); read-out `p3_read.py`.
+
+**Registered verdict:** **"helps hidden frames, harms visible ones (appearance_preservation_visible)".**
+- **Primary** (hidden-frame motion continuity, no track = 0, case means over seeds, ttm_3_7 - x1.0): mean +0.124,
+  95% bootstrap [-0.006, +0.247], 13 up / 3 down / 8 tied of 24; one-sided Wilcoxon p = 0.0193 -> confirmed.
+- **Guardrails** (mean differences, need >= -0.05): visible motion continuity +0.099 ok; visible object permanence
+  -0.013 ok; visible appearance preservation -0.060 **FAIL**.
+
+**Secondary.**
+- Hidden object permanence -0.078 (24 cases; judge known lenient, smoke test); hidden appearance +0.053 (9 cases
+  with both).
+- Primary by source: dev +0.133 (5), spare +0.122 (19); by stratum: kept +0.105 (7), lost +0.132 (17).
+- Camera-follow labels (48 clip pairs, x1.0 -> ttm_3_7):
+
+| x1.0 label | n | -> camera failure | -> kept | -> lost |
+|---|---|---|---|---|
+| camera failure | 36 | 23 | 8 | 5 |
+| kept | 9 | 1 | 7 | 1 |
+| lost | 3 | 0 | 3 | 0 |
+
+  Kept clips 9 -> 18; most of the gain is camera following.
+
+**Notes.**
+- The bootstrap interval of the mean touches 0 while the Wilcoxon test passes (direction consistent, size
+  uncertain).
+- The 8 ties are cases neither arm tracks in the hidden frames.
+- Run interruptions (balance, a Ctrl-C, disk full during the last copy) changed no clip or score: finished clips were
+  skipped on resume; the last scoring run's results were copied from the pod disk after scoring completed.
+- Replacements: rule (c) x2, rule (b) x2 (see `p3_replacements.csv`), all decided before any clip.
