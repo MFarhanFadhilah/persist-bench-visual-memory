@@ -1159,3 +1159,87 @@ more than the near tree (~5.6) and the mid tree (~29), the opposite of what corr
 in line with a fixed implied depth; at the smaller offsets every shift is below a few degrees and the ratios carry no
 information. Combined with the off0 observation (the dam drifts out of view with no offset at all), the previews do
 not place objects by their true depth. This is exploratory, from three scenes and step-10 previews.
+
+## Phase 5: depth-matched camera scale + masked-start guidance (screen) (registered 25 Nov 2026, before any Phase 5 clip) (Hans)
+**Question.** Phase 4 found that hidden-frame permanence follows the camera path, and that the object's misplacement
+is best described by an assumed depth of 15 pose units (exploratory rho(D) curve, highest at D = 15). If ReCamMaster
+renders as if objects sat at ~15, does scaling each case's camera translation by 15 / Z (Z = the object's depth
+estimated from the input) keep the hidden object in place more often than plain ReCamMaster, alone or combined with
+Time-to-Move guidance that starts only from the guide's covered region?
+
+**Depth, input information only (AGENTS.md rule 12).** Z_input = s x the median Depth Pro radial depth inside the
+INPUT frame-0 object mask, in pose units:
+- s = the case's depth scale from its Phase 3 guide (`warp.json` `depth_scale`), fitted by `warp_guide.py` on input
+  frames and input cameras only;
+- Depth Pro on input frame 0, rescaled to the case's fx as `warp_guide.build` does, z-depth converted to radial
+  distance per pixel, median inside `source_mask.npz[0]` (`p4/scripts/depth_pro_check.py`; values in
+  `$E3M_RESULTS/p4/depthpro_check.csv`).
+Factor = 15 / Z_input. The constant 15 comes from Phase 4's rho(D) analysis: a single analysis-derived setting
+shared by every case, not per-case reference information. No reference-view pixels, masks or poses enter any arm, so
+rule 12 is satisfied. (Phase 4's triangulated depth0 uses the reference view and is not used here.)
+
+**Arms** (seed 0, step-10 previews, the Phase 2/3 pipeline):
+- `x1.0`: plain ReCamMaster, requested cameras as given (regenerated in the same session).
+- `scale_15_over_Z`: every requested camera translation multiplied by 15 / Z_input about the input camera's first
+  pose, rotations unchanged (`camera_units.py --scales-json`, as `inv_s` in Phase 2).
+- `ttm_masked`: Time-to-Move tweak 3 / strong 7 (as `ttm_3_7`) with `masked_start: true` (`ttm_loader.py`): at the
+  start step only the guide's covered region is replaced by the noised guide; the rest keeps the model's own latent.
+  Guides: the existing Phase 3 guides (`warp_guide.py`: input frames, input cameras, Depth Pro).
+- `ttm_masked + scale_15_over_Z`: both. It uses the SAME existing Phase 3 guides, rendered at the true requested
+  cameras (the guide shows the wanted output); only the camera conditioning given to ReCamMaster is scaled. No new
+  guides are built.
+
+**Cases.** From the 24 Phase 3 cases (`p3_read.cases()`), ranked by s-fit sharpness (`warp.json`
+`scale_sharpness`, an input-only measure of how sharply the input's own motion pins s; ties broken by uid):
+1. **Filter (input-only, decided before any Phase 5 clip):** exclude cases whose s lies outside [0.5, 15]. The range
+   was first noticed post hoc in Phase 4's s x Depth Pro vs triangulation check; here it is applied as a
+   pre-registered filter. Excluded, in rank order: KQsqjy-tBs4 (rank 2, s 16.38), o4XJwS1FEjY (7, s 0.123),
+   cj9lsW8a3RA (14, s 0.302), Q55ClWf3RSk (15, s 0.082), 3OtPcrFM9AA (19, s 18.10), hDjo5ReFUFs (20, s 0.407).
+2. The 12 highest-ranked remaining cases, i.e. ranks 1-16 minus the four excluded among them (the next eligible
+   case would be 8dbhBxLDhJE, rank 17).
+All 24 have a guide, none has its fit at the search edge, and all 24 have Z_input.
+
+| rank | uid | source | dir_primary | s | sharpness | Z_input | factor 15/Z |
+|---|---|---|---|---|---|---|---|
+| 1 | Autos_Vehicles_s14H0wow6WU_0000042_obj_0001 | spare | forward | 2.012 | 2.735 | 6.91 | 2.170 |
+| 3 | Travel_Events_ySWQRS2EZZY_0000032_obj_0000 | spare | forward | 13.414 | 2.225 | 23.27 | 0.645 |
+| 4 | Travel_Events_mwKhOKCFnDA_0000010_obj_0014 | spare | forward | 9.942 | 2.185 | 66.54 | 0.225 |
+| 5 | Film_Animation_-z6sQledZC0_0000022_obj_0022 | dev | forward | 2.999 | 1.680 | 46.85 | 0.320 |
+| 6 | Travel_Events_2CSiJw4a0-Y_0000048_obj_0000 | dev | forward | 1.349 | 1.658 | 6.38 | 2.351 |
+| 8 | Travel_Events_oDbMaqPZBi4_0000033_obj_0001 | spare | forward | 1.648 | 1.584 | 6.55 | 2.291 |
+| 9 | People_Blogs_3Ah4URMXhes_0000022_obj_0000 | spare | backward | 4.047 | 1.477 | 68.96 | 0.218 |
+| 10 | Film_Animation_WdsXZqv1Rrg_0000009_obj_0002 | spare | backward | 2.456 | 1.407 | 9.33 | 1.608 |
+| 11 | People_Blogs_RNCziV-EDH4_0000023_obj_0007 | spare | backward | 5.461 | 1.356 | 19.78 | 0.758 |
+| 12 | Science_Technology_oTYuVJg758o_0000007_obj_0006 | spare | backward | 2.714 | 1.319 | 8.93 | 1.679 |
+| 13 | Science_Technology_ZliGc5gke4A_0000002_obj_0000 | dev | forward | 2.714 | 1.273 | 15.98 | 0.939 |
+| 16 | People_Blogs_EHAor8lbnuc_0000007_obj_0022 | spare | forward | 6.034 | 1.225 | 32.46 | 0.462 |
+
+8 forward, 4 backward; 9 spare, 3 dev; factors 0.218-2.351 (5 cases above 1: their camera moves are enlarged).
+Prompts: the reviewed Phase 3 captions.
+
+**Clips.** 12 cases x 4 arms = 48 step-10 previews (the pilot showed previews agree with finished clips within 0.1
+on iou_visible and iou_hidden). No new guides.
+
+**Primary outcome.** Per clip, tower.py's hidden-frame "in place" (present_hidden >= 0.5 and iou_hidden >= 0.15),
+counted over the 12 cases; with iou_hidden. **Secondary outcome.** Mean iou_visible (camera following).
+
+**Decision rule** (as Phase 2), each arm against `x1.0`:
+- **Works** if its in-place count is >= x1.0's + 2 AND its mean iou_hidden gain over x1.0 (same case) is >= 0.10.
+- **No harm** if its mean iou_visible is >= 90% of x1.0's AND at most 1 case in place under x1.0 is not in place
+  under the arm.
+- **Verdict per arm:** works and no harm -> carried to a confirmation phase on fresh cases; otherwise not.
+- Also reported (same rule, descriptive): `ttm_masked + scale_15_over_Z` against `ttm_masked`, i.e. what the scale
+  adds on top of the guidance.
+
+**Limits.**
+- **Known cases.** All 12 were generated and scored in Phase 3, and the constant 15 comes from Phase 4's analysis of
+  the archive, which these cases' videos belong to. This is a screen on known cases; a confirmation must use fresh
+  cases not seen in Phase 3 or Phase 4.
+- One seed, 12 cases, step-10 previews: a screen. tower.py is a proxy for PersistBench's metrics.
+- Z_input is only as good as s. The [0.5, 15] filter keeps the range where Phase 4's s x Depth Pro check agreed with
+  triangulation, but that range was itself found post hoc (Spearman 0.92 on the 9 reliable cases inside it); within
+  it, s still has its own error.
+- Depth Pro was run on the Mac (fp32, MPS) for Z_input; s was fitted on the pod with CUDA fp16 Depth Pro, so the two
+  depths may differ slightly.
+- The combined arm pairs a guide drawn at the true cameras with scaled camera conditioning; the two may disagree,
+  which is part of what the arm tests.
