@@ -71,7 +71,7 @@ mask_area, rank). Rerunning gives the same files. No score enters the draw.
 (~33 min per clip: ~22 h of generation over 2-3 resumable sessions). All generation first, then scoring.
 Experiment `hans_e1_ttm_p6`. Budget: ~55 of the 77 Colab units left (generation ~46, guides / scoring / checks the
 rest; the scoring cost per clip is measured by the Phase 6 smoke test first). **Why one seed:** two seeds (80 clips)
-would need ~88 units, more than the 77 available.
+would need ~90-100 units (2 x ~46 for generation, plus scoring), more than the 77 available.
 
 **Scoring.** PersistBench's own three metrics through `vmem.metrics.pipeline`, judge `qwen3vl-8b-local` (tier A;
 never compared with tier B or the paper's numbers), served by vLLM in fp8 on the same L4 (settings as the smoke
@@ -137,14 +137,15 @@ seed 0):
   H1, registered and tested in Phase 4 at a780aa7, not tuned; amendment under Phase 5 in `PREREG.md`).
 - Frame-0 rule: `frame0_state == "ok"` required (filter 4b), with the border fallback below 60 cases.
 - Order: register (rules + seed) -> draw -> amendment with the drawn uids -> captions, guides, clips.
-- One seed (seed 0), 20 cases x 2 arms: two seeds ~88 units > 77 available.
+- One seed (seed 0), 20 cases x 2 arms: two seeds ~90-100 units (2 x ~46 generation + scoring) > 77 available.
 
 ## Checklist: remaining steps (planned, not built)
 
 Times are estimates; units on a Colab L4 at ~2.1 units/h (Phase 5: 7 h ~ 15 units).
 
-- [ ] **0. Depth job finishes.** `input_depth_all.py` stopped at 266 / 945 rows (26 Nov, ~02:46); rerun the same
-      command, it skips done uids. ~679 cases x ~64 s on MPS ~ 12 h. Then run it once with
+- [ ] **0. Depth job finishes.** `input_depth_all.py` stopped at 266 of 945 rows (26 Nov, ~02:46) and was
+      restarted; it skips done uids. Its log counts the cases to do: 942 = 945 minus 3 done before the first start,
+      so the finished CSV has 945 rows and the draw's 945-row check is correct. ~679 cases x ~64 s on MPS ~ 12 h. Then run it once with
       `--check-ttm <Phase 3 guides>` (the 5% check against the Phase 0/3 guides).
 - [ ] **1. Register**: this draft into PREREG.md (without the decisions section and this checklist), commit, push,
       BEFORE the draw. 10 min.
