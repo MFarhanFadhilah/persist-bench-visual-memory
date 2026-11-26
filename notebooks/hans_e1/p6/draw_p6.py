@@ -1,10 +1,11 @@
-"""hans_e1 Phase 6 (DRAFT, not registered yet: p6/PREREG_p6_draft.md): draw 20 fresh static cases + 6 ranked spares.
+"""hans_e1 Phase 6 (registered in notebooks/hans_e1/PREREG.md): draw 20 fresh static cases + 6 ranked spares.
 
 Input-only. Reads, from the input side of each case only:
   - $E3M_RESULTS/p4/input_depth_all.csv (p4/scripts/input_depth_all.py: s, scale_at_edge, mask_frac, Depth Pro
     median in the INPUT frame-0 mask, Z_input; no reference-view pixel, mask or camera) and its log;
-  - p4/analysis/distance_limit_cases.csv, columns subset, uid, video, hidden_frames, n_hidden only (the official
-    hidden window: frames after the last frame whose view_0_visibility is >= 0.3, as data/cases/README.md defines it);
+  - p4/analysis/distance_limit_cases.csv, columns subset, uid, video, path, hidden_frames, n_hidden only (the official
+    hidden window: frames after the last frame whose view_0_visibility is >= 0.3, as data/cases/README.md defines it;
+    path = the REQUESTED camera's path over the 21 latent poses, a generation input, not the reference view);
   - the cases of every earlier hans_e1 study and of the case tables under data/cases/ (the files read are listed in
     the log), turned into the set of their source videos.
 No score is read. The earlier lists that carry score columns are never opened here: draw_p6 reads only their
@@ -13,7 +14,7 @@ population tables (all cases, not a selection) are not read at all.
 
 Filters, in this order, each logged with the count it removes:
   1. status ok             error column empty and s, mask_frac, dp_radial_median present
-  2. static with hidden    subset == static, n_hidden >= 1 and a hidden_frames window, in the case table
+  2. static with hidden    subset == static, n_hidden >= 1, a hidden_frames window and a finite path, in the case table
   3. s in range, not edge  0.5 <= s <= 15 and scale_at_edge is False (the CSV's own edge flag)
   4. frame-0 mask usable   0.005 <= mask_frac <= 0.40, dp_radial_median finite, Z_input finite and > 0
   4b. frame-0 mask inside  frame0_state == "ok" (the mask touches no image border; input_depth_all.py's `usable`
@@ -24,9 +25,11 @@ Filters, in this order, each logged with the count it removes:
   6. no used video         no case from a source video (YouTube id) that has a case in any earlier hans_e1 study or
                            in data/cases/{dev,smoke,request_46}.csv: the whole video is excluded, not just the uid
   7. one case per video    per YouTube id, one case kept by the seeded draw (never by a score)
-Then the seeded draw (numpy default_rng(SEED)): 20 cases stratified as evenly as possible across the categories
-present (the uid prefix; water-filling: every category gets the same count unless it runs out, the remainder goes to
-categories in a seeded order), ranked by a seeded shuffle; then 6 spares drawn the same way from what is left.
+Then the seeded draw (numpy default_rng(SEED)), by path stratum (long: path > 10; short: path <= 10): 10 cases per
+stratum, each stratified as evenly as possible across the categories present (the uid prefix; water-filling: every
+category gets the same count unless it runs out, the remainder goes to categories in a seeded order); then 3 spares
+per stratum drawn the same way from what is left. A stratum with too few cases is filled from the other (logged).
+The 20 cases are ranked 1-20 by one seeded shuffle over both strata, the 6 spares 1-6 likewise.
 
 Every random step uses the one generator, in a fixed order, over sorted inputs: rerunning gives the same files.
 
@@ -50,12 +53,13 @@ HERE = Path(__file__).resolve().parent                 # notebooks/hans_e1/p6
 HANS_E1 = HERE.parent
 REPO = HANS_E1.parent.parent
 CASE_TABLE = HANS_E1 / "p4" / "analysis" / "distance_limit_cases.csv"
-CASE_COLUMNS = ["subset", "uid", "video", "hidden_frames", "n_hidden"]
+CASE_COLUMNS = ["subset", "uid", "video", "path", "hidden_frames", "n_hidden"]   # path: requested camera only
 DATA_CASES = REPO / "data" / "cases"
 
 SEED = 6
 N_CASES = 20
 N_SPARES = 6
+PATH_CUT = 10.0                                        # long stratum: path > 10 (Phase 4 / E2C cut)
 N_STATIC = 945                                         # rows input_depth_all.py writes for the distance-limit table
 S_RANGE = (0.5, 15.0)
 MASK_RANGE = (0.005, 0.40)
@@ -290,9 +294,12 @@ def _filters(depth: pd.DataFrame, cases: pd.DataFrame, used_vids: set[str], test
 
     step("1 status ok (no error; s, mask_frac, Depth Pro median present)",
          (t.error.fillna("").str.strip() == "") & t.s.notna() & t.mask_frac.notna())
+    path = pd.to_numeric(cases.path, errors="coerce")
     static = cases[(cases.subset == SUBSET) & (pd.to_numeric(cases.n_hidden, errors="coerce").fillna(0) >= 1)
-                   & (cases.hidden_frames.fillna("").str.strip() != "")]
-    step("2 static case with hidden frames (case table: subset static, n_hidden >= 1)", t.uid.isin(set(static.uid)))
+                   & (cases.hidden_frames.fillna("").str.strip() != "") & np.isfinite(path)]
+    step("2 static case with hidden frames and a path (case table: subset static, n_hidden >= 1)",
+         t.uid.isin(set(static.uid)))
+    t["path"] = t.uid.map(dict(zip(static.uid, pd.to_numeric(static.path))))
     edge = t.scale_at_edge.astype(str).str.strip().str.lower().isin({"true", "1"})
     step(f"3 s in [{S_RANGE[0]}, {S_RANGE[1]}] and scale_at_edge False",
          t.s.between(*S_RANGE) & ~edge)
@@ -329,17 +336,69 @@ def draw(depth: pd.DataFrame, cases: pd.DataFrame, used_vids: set[str], test_vid
     t = one_per_video(t.sort_values("uid"), rng)
     steps.append(("7 one case per source video (seeded pick)", before, before - len(t), len(t)))
 
-    t = t.assign(z_input=t.Z_input, factor=D_ASSUMED / t.Z_input, mask_area=t.mask_frac)
-    cols = ["uid", "category", "video_id", "s", "z_input", "factor", "mask_area"]
+    t = t.assign(z_input=t.Z_input, factor=D_ASSUMED / t.Z_input, mask_area=t.mask_frac,
+                 path_stratum=np.where(t.path > PATH_CUT, "long", "short"))
+    cols = ["uid", "category", "video_id", "path", "path_stratum", "s", "z_input", "factor", "mask_area"]
     t = t[cols]
-    sel, rest = stratified(t, n, rng)
-    spares, _ = stratified(t, n_spares, rng, order=rest)
+    sel, spares, notes = by_path(t, n, n_spares, rng)
+    steps += [(f"note: {x}", 0, 0, 0) for x in notes]
     assert not set(sel.uid) & set(spares.uid)
     return sel[[*cols, "rank"]], spares[[*cols, "rank"]], steps
 
 
+def allocate(avail: dict[str, int], want: int) -> tuple[dict[str, int], list[str]]:
+    """want split evenly over the strata (long first gets the smaller half if odd); a stratum short of its share
+    gives the rest to the other. Returns (count per stratum, notes)."""
+    share = {"long": want // 2, "short": want - want // 2}
+    got = {k: min(share[k], avail[k]) for k in share}
+    notes = []
+    for k, other in (("long", "short"), ("short", "long")):
+        gap = share[k] - min(share[k], avail[k])           # this stratum's own shortfall (never negative)
+        if gap > 0:
+            extra = min(gap, avail[other] - got[other])
+            got[other] += extra
+            notes.append(f"path stratum {k} has {avail[k]} cases for {share[k]}: {extra} filled from {other}")
+    if sum(got.values()) < want:
+        raise SystemExit(f"only {sum(avail.values())} eligible cases for {want} draws")
+    return got, notes
+
+
+def by_path(t: pd.DataFrame, n: int, n_spares: int, rng: np.random.Generator
+            ) -> tuple[pd.DataFrame, pd.DataFrame, list[str]]:
+    """Selection and spares, half per path stratum (category-balanced within each), ranked over both strata."""
+    strata = {k: t[t.path_stratum == k] for k in ("long", "short")}
+    avail = {k: len(v) for k, v in strata.items()}
+    n_sel, notes = allocate(avail, n)
+    n_sp, notes_sp = allocate({k: avail[k] - n_sel[k] for k in avail}, n_spares)
+    notes += [f"spares: {x}" for x in notes_sp]
+    sels, spares = [], []
+    for k in ("long", "short"):
+        if n_sel[k] + n_sp[k] == 0:
+            continue
+        if n_sel[k]:
+            sel_k, rest = stratified(strata[k], n_sel[k], rng)
+            sels.append(sel_k)
+        else:
+            rest = None
+        if n_sp[k]:
+            sp_k, _ = stratified(strata[k], n_sp[k], rng, order=rest)
+            spares.append(sp_k)
+
+    def ranked(parts: list[pd.DataFrame]) -> pd.DataFrame:
+        d = pd.concat(parts, ignore_index=True).drop(columns="rank").sort_values("uid").reset_index(drop=True)
+        d = d.iloc[rng.permutation(len(d))].reset_index(drop=True)
+        d["rank"] = range(1, len(d) + 1)
+        return d
+
+    return ranked(sels), ranked(spares), notes
+
+
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def by_stratum(t: pd.DataFrame) -> str:
+    return ", ".join(f"{c} {k}" for c, k in t.path_stratum.value_counts().sort_index().items())
 
 
 def by_category(t: pd.DataFrame) -> str:
@@ -362,6 +421,7 @@ def write_log(path: Path, depth_csv: Path, n_rows: int, steps: list, report: lis
               "Not read: " + ", ".join(f"notebooks/hans_e1/{f}" for f in NOT_READ if "distance_limit" not in f)
               + " (population tables or score files)", "",
               "Selection by category: " + by_category(sel), "Spares by category: " + by_category(spares),
+              "Selection by path stratum: " + by_stratum(sel), "Spares by path stratum: " + by_stratum(spares),
               f"factor 15/Z_input, selection: {sel.factor.min():.3f}-{sel.factor.max():.3f} "
               f"({int((sel.factor > 1).sum())} above 1)"]
     path.write_text("\n".join(lines) + "\n")

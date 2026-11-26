@@ -35,7 +35,7 @@ def row(u: str, s=2.0, edge=False, mask=0.05, rad=5.0, error="", state="ok") -> 
     return r
 
 
-def world(tmp: Path, rows: list[dict], *, subset=None, hidden=None, log=FINISHED_LOG):
+def world(tmp: Path, rows: list[dict], *, subset=None, hidden=None, path=None, log=FINISHED_LOG):
     """A depth CSV + log, a case table, an empty hans_e1 root and an empty data/cases folder."""
     depth = tmp / "res" / "input_depth_all.csv"
     depth.parent.mkdir(parents=True)
@@ -45,6 +45,7 @@ def world(tmp: Path, rows: list[dict], *, subset=None, hidden=None, log=FINISHED
     uids = [r["uid"] for r in rows]
     cases = pd.DataFrame({"subset": [(subset or {}).get(u, "static") for u in uids], "uid": uids,
                           "video": [u.rsplit("_", 3)[0] for u in uids],
+                          "path": [(path or {}).get(u, 5.0) for u in uids],
                           "hidden_frames": [(hidden or {}).get(u, "60-80") for u in uids],
                           "n_hidden": [0 if (hidden or {}).get(u, "60-80") == "" else 21 for u in uids],
                           "P_deg": 1.0})                     # a column draw_p6 must not need
@@ -136,6 +137,7 @@ def test_each_filter_removes_exactly_its_cases(tmp_path):
     test_vid = dp.parse_uid(bad["test_video"]["uid"])[1]
     used_vid = dp.parse_uid(bad["used"]["uid"])[1]
     sel, spares, steps = dp.draw(t, cases, {used_vid}, {test_vid}, min_after_frame0=0)
+    steps = [x for x in steps if not x[0].startswith("note:")]
     removed = [r for _, _, r, _ in steps]
     assert removed == [1, 2, 3, 3, 1, 1, 1, 0]                                  # filters 1-4, 4b, 5-7 in order
     assert steps[4][0].startswith("4b") and "FALLBACK" not in steps[4][0]
@@ -144,7 +146,7 @@ def test_each_filter_removes_exactly_its_cases(tmp_path):
     assert not survivors & {r["uid"] for r in bad.values()}
     assert steps[-1][3] == len(keep) + len(edges_ok)                            # inclusive bounds kept
     assert np.allclose(sel.factor, 15 / sel.z_input) and list(sel.columns) == [
-        "uid", "category", "video_id", "s", "z_input", "factor", "mask_area", "rank"]
+        "uid", "category", "video_id", "path", "path_stratum", "s", "z_input", "factor", "mask_area", "rank"]
 
 
 def test_frame0_rule_keeps_only_ok_masks_and_falls_back_to_border_below_the_minimum(tmp_path):
@@ -159,18 +161,65 @@ def test_frame0_rule_keeps_only_ok_masks_and_falls_back_to_border_below_the_mini
     sel, sp, steps = dp.draw(t, cases, set(), set(), n=8, n_spares=2, min_after_frame0=10)   # 10 >= 10: strict
     assert set(sel.uid) | set(sp.uid) <= set(ok)
     assert steps[4][2] == 21 and "FALLBACK" not in steps[4][0]
-    assert not any(name.startswith("note:") for name, *_ in steps)
+    assert not any(name.startswith("note: with frame0_state") for name, *_ in steps)
 
     sel, sp, steps = dp.draw(t, cases, set(), set(), n=8, n_spares=2, min_after_frame0=11)   # 10 < 11: fallback
     assert "FALLBACK" in steps[4][0] and steps[4][2] == 1                       # only the tiny mask removed
-    notes = [name for name, *_ in steps if name.startswith("note:")]
+    notes = [name for name, *_ in steps if name.startswith("note: with frame0_state")]
     assert len(notes) == 1 and "10 cases would remain" in notes[0]
-    assert steps[-1][0].startswith("7") and steps[-1][3] == 30
+    assert [x for x in steps if x[0].startswith("7")][0][3] == 30
 
     out = tmp_path / "out"                                                      # the log says so (default 60)
     assert dp.main(argv(depth, table, root, dc, out, len(rows))) == 0
     log = (out / "p6_draw_log.txt").read_text()
     assert "FALLBACK: border masks allowed" in log and "fell back to allowing border masks" in log
+
+
+def _draw(tmp, rows, path, **kw):
+    depth, table, root, dc = world(tmp, rows, path=path)
+    cases = pd.read_csv(table, usecols=dp.CASE_COLUMNS, dtype=str, keep_default_na=False)
+    return dp.draw(dp.load_depth(depth), cases, set(), set(), min_after_frame0=0, **kw)
+
+
+def test_half_the_cases_and_spares_come_from_each_path_stratum_category_balanced(tmp_path):
+    u = pool(4, 10)
+    path = {x: (20.0 if i % 2 else 10.0) for i, x in enumerate(u)}            # 10.0 is short (path > 10 is long)
+    sel, sp, steps = _draw(tmp_path, [row(x) for x in u], path)
+    assert sel.path_stratum.value_counts().to_dict() == {"long": 10, "short": 10}
+    assert sp.path_stratum.value_counts().to_dict() == {"long": 3, "short": 3}
+    assert ((sel.path > 10) == (sel.path_stratum == "long")).all()
+    for k in ("long", "short"):
+        assert sorted(sel[sel.path_stratum == k].category.value_counts().tolist()) == [2, 2, 3, 3]
+    assert sel["rank"].tolist() == list(range(1, 21)) and sp["rank"].tolist() == list(range(1, 7))
+    assert set(sel.path_stratum[:10]) == {"long", "short"}                     # ranked over both strata, mixed
+    assert not [n for n, *_ in steps if n.startswith("note: path") or n.startswith("note: spares")]
+
+
+def test_a_short_stratum_is_filled_from_the_other_and_logged(tmp_path):
+    u = pool(4, 10)
+    path = {x: (30.0 if i < 5 else 2.0) for i, x in enumerate(u)}             # only 5 long cases
+    sel, sp, steps = _draw(tmp_path, [row(x) for x in u], path)
+    assert sel.path_stratum.value_counts().to_dict() == {"long": 5, "short": 15}
+    assert sp.path_stratum.value_counts().to_dict() == {"short": 6}
+    notes = [n for n, *_ in steps if n.startswith("note:")]
+    assert any("long has 5 cases for 10: 5 filled from short" in n for n in notes)
+    assert any(n.startswith("note: spares: path stratum long has 0 cases for 3") for n in notes)
+
+
+def test_the_path_is_read_from_the_case_table_and_a_missing_path_drops_the_case(tmp_path):
+    u = pool(4, 8)
+    path = {u[0]: float("nan")}
+    sel, sp, steps = _draw(tmp_path, [row(x) for x in u], path)
+    assert steps[1][2] == 1 and u[0] not in set(sel.uid) | set(sp.uid)
+    assert "path" in dp.CASE_COLUMNS and not {"P_deg", "M_15_deg"} & set(dp.CASE_COLUMNS)
+
+
+def test_allocate_splits_evenly_and_refuses_when_both_strata_are_short():
+    assert dp.allocate({"long": 50, "short": 50}, 20) == ({"long": 10, "short": 10}, [])
+    got, notes = dp.allocate({"long": 2, "short": 50}, 6)
+    assert got == {"long": 2, "short": 4} and len(notes) == 1
+    with pytest.raises(SystemExit):
+        dp.allocate({"long": 3, "short": 4}, 20)
 
 
 # ------------------------------------------------------------------------------------------ exclusion
