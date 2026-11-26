@@ -666,3 +666,13 @@ not place objects by their true depth. This is exploratory, from three scenes an
 3. The E3O tree and park plane-sweep depths, and which uid is which (w4-_aKB8W7s / R_rM_y5P9KY).
 4. FYI for the owner of `vmem/data/`: the "translations ~1e-4" notes in `archive.py:15` and `prepare.py:40` are
    stale (step 1).
+
+## Phase 5 screen result
+- Colab L4, 12 cases x 4 arms x seed 0 = 48 step-10 previews (`hans_e1_ttm_p5`); tower.py rule present_hidden >= 0.5
+  and iou_hidden >= 0.15; x1.0 at 4/12 in place.
+- scale_15_over_Z 5/12, +0.061, 1.33x, 1 lost: not carried. ttm_masked 5/12, +0.137, 1.88x, 0 lost: not carried.
+  ttm_masked_scale 8/12, +0.208, 1.92x, 0 lost: CARRIED to confirmation (Phase 6).
+- Eye check (48 sheets): mwKhOKCFnDA, 3Ah4URMXhes, s14H0wow6WU, 2CSiJw4a0-Y on target (s14H0wow6WU slips at f80);
+  false track RNCziV-EDH4 f16-48; possible regression WdsXZqv1Rrg (tent left of target, carried arm). -z6sQledZC0,
+  EHAor8lbnuc, RNCziV-EDH4, oDbMaqPZBi4 fail in every arm: the frame dissolves into noise by f48-80, not tracking.
+- Screen only: step-10 previews show position, not appearance or permanence. Full text: PREREG.md, Phase 5 result.
