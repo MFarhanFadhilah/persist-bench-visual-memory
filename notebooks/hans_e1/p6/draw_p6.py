@@ -5,8 +5,10 @@ Input-only. Reads, from the input side of each case only:
     median in the INPUT frame-0 mask, Z_input; no reference-view pixel, mask or camera) and its log;
   - p4/analysis/distance_limit_cases.csv, columns subset, uid, video, hidden_frames, n_hidden only (the official
     hidden window: frames after the last frame whose view_0_visibility is >= 0.3, as data/cases/README.md defines it);
-  - uids of every earlier hans_e1 study and of the case tables under data/cases/ (the list of files is in the log).
-No score is read: files that carry score columns are read for their `uid` column only (pandas usecols), and the
+  - the cases of every earlier hans_e1 study and of the case tables under data/cases/ (the files read are listed in
+    the log), turned into the set of their source videos.
+No score is read. The earlier lists that carry score columns are never opened here: draw_p6 reads only their
+uid-only copies, p6/used_uids/<name>.txt, written once by p6/extract_used_uids.py (pandas usecols=["uid"]). The
 population tables (all cases, not a selection) are not read at all.
 
 Filters, in this order, each logged with the count it removes:
@@ -14,8 +16,9 @@ Filters, in this order, each logged with the count it removes:
   2. static with hidden    subset == static, n_hidden >= 1 and a hidden_frames window, in the case table
   3. s in range, not edge  0.5 <= s <= 15 and scale_at_edge is False (the CSV's own edge flag)
   4. frame-0 mask usable   0.005 <= mask_frac <= 0.40, dp_radial_median finite, Z_input finite and > 0
-  5. never used before     uid in no earlier hans_e1 list and in no data/cases case table
-  6. not a Test video      no case from a video of data/cases/test_candidates.csv (as Phase 3: E4 stays untouched)
+  5. not a Test video      no case from a video of data/cases/test_candidates.csv (as Phase 3: E4 stays untouched)
+  6. no used video         no case from a source video (YouTube id) that has a case in any earlier hans_e1 study or
+                           in data/cases/{dev,smoke,request_46}.csv: the whole video is excluded, not just the uid
   7. one case per video    per YouTube id, one case kept by the seeded draw (never by a score)
 Then the seeded draw (numpy default_rng(SEED)): 20 cases stratified as evenly as possible across the categories
 present (the uid prefix; water-filling: every category gets the same count unless it runs out, the remainder goes to
@@ -63,18 +66,25 @@ CASE_LISTS = {                                         # uid lists of earlier st
     "p5/p5_cases_scaled.csv": ["uid"], "e2c_cases.csv": ["uid"], "e2c_captions.csv": ["uid"],
     "step5_cases.csv": ["uid"], "step5b_cases.csv": ["uid"], "camera_paths.csv": ["uid"],
 }
-SCORED_UID_ONLY = [                                    # carry score columns: only `uid` is read (usecols)
-    "e2c_selection.csv", "short_path_failures.csv", "step5_results/step5b_screen.csv",
-]
+USED_UID_LISTS = {                                     # score-bearing lists: only their uid-only copies are read,
+    "e2c_selection.txt": "e2c_selection.csv",          # p6/used_uids/<txt>, written by p6/extract_used_uids.py
+    "short_path_failures.txt": "short_path_failures.csv",
+    "step5b_screen.txt": "step5_results/step5b_screen.csv",
+}
 NOT_READ = [                                           # population tables (every case) or scored: never read here
     "archive_camera_paths.csv", "start_offsets.csv", "p4/analysis/eligible.csv", "p4/analysis/object_depth.csv",
+    *USED_UID_LISTS.values(),                          # read only through their uid-only copies
     "p4/analysis/distance_limit_cases.csv",            # read separately, CASE_COLUMNS only (the universe)
 ]
+USED_UIDS_DIR = "p6/used_uids"                         # under the hans_e1 root
 TEXT_SUFFIXES = {".py", ".yaml", ".yml", ".md", ".sh", ".txt", ".ipynb"}
 TEXT_SKIP_DIRS = {"p6", "p4/analysis", "__pycache__"}  # p6: this phase's own files; p4/analysis: population results
-DATA_CASE_TABLES = ["dev.csv", "test_candidates.csv", "smoke.csv"]
+# data/cases tables whose videos count as used: the Dev cases, the smoke case and request_46 (its static rows are the
+# E3T pilot that suggested D = 15). test_candidates.csv is filter 5 (Test videos), counted on its own.
+DATA_CASE_TABLES = ["dev.csv", "smoke.csv", "request_46.csv"]
 TEST_TABLE = "test_candidates.csv"
 
+VIDEO_IN_TEXT_RE = re.compile(r"([A-Za-z0-9_-]{11})_\d{7}_obj_\d{4}(?!\d)")   # the 11 chars before _clip_obj
 UID_RE = re.compile(r"^(?P<category>.+)_(?P<video_id>[A-Za-z0-9_-]{11})_(?P<clip>\d{7})_obj_(?P<obj>\d{4})$")
 PROGRESS_RE = re.compile(r"^(\d+)/(\d+) done\b")
 HEADER_RE = re.compile(r"\b(\d+) cases, (\d+) done, (\d+) to do\b")
@@ -128,7 +138,7 @@ def log_finished(text: str) -> bool:
 # ------------------------------------------------------------------------------------------ used uids
 def classify_csvs(root: Path) -> list[str]:
     """CSV files under root (outside p6/) that are in none of the three lists."""
-    known = set(CASE_LISTS) | set(SCORED_UID_ONLY) | set(NOT_READ)
+    known = set(CASE_LISTS) | set(NOT_READ)
     found = {p.relative_to(root).as_posix() for p in root.rglob("*.csv")}
     return sorted(f for f in found if not f.startswith("p6/") and f not in known)
 
@@ -151,44 +161,53 @@ def _notebook_sources(path: Path) -> str:
     return "\n".join("".join(c.get("source", "")) for c in nb.get("cells", []))
 
 
-def used_uids(universe: set[str], root: Path = HANS_E1, data_cases: Path = DATA_CASES
-              ) -> tuple[set[str], list[tuple[str, int, int]], set[str]]:
-    """(uids of the universe used before, [(file, uids found, of them in the universe)], Test videos).
+def videos_in(text: str) -> set[str]:
+    """YouTube ids of every case uid written in a text, whatever precedes it (e.g. 'p5_ttm_masked_<uid>_s0')."""
+    return set(VIDEO_IN_TEXT_RE.findall(text))
 
-    Lists are read by column; every other text file of root (sources of notebooks) is searched for each universe
-    uid as a substring."""
+
+def missing_used_lists(root: Path) -> list[str]:
+    return [f"{USED_UIDS_DIR}/{n}" for n in USED_UID_LISTS if not (root / USED_UIDS_DIR / n).is_file()]
+
+
+def used_videos(universe_videos: set[str], root: Path = HANS_E1, data_cases: Path = DATA_CASES
+                ) -> tuple[set[str], list[tuple[str, int, int]], set[str]]:
+    """(source videos used before, [(file, videos found, of them among the static cases' videos)], Test videos).
+
+    Every case named anywhere in an earlier hans_e1 list, in the hans_e1 code, configs, notes and notebook sources,
+    or in data/cases/{dev,smoke,request_46}.csv, marks its whole video as used. Score-bearing lists are read only as
+    their uid-only copies (USED_UIDS_DIR)."""
     used: set[str] = set()
     report = []
 
     def add(name: str, found: set[str]) -> None:
-        hit = found & universe
-        used.update(hit)
-        report.append((name, len(found), len(hit)))
+        used.update(found)
+        report.append((name, len(found), len(found & universe_videos)))
 
     for rel, cols in CASE_LISTS.items():
         p = root / rel
         if p.is_file():
             t = pd.read_csv(p, usecols=cols, dtype=str, keep_default_na=False)
-            add(f"notebooks/hans_e1/{rel} [{', '.join(cols)}]", {u for c in cols for u in t[c] if u})
-    for rel in SCORED_UID_ONLY:
-        p = root / rel
-        if p.is_file():
-            t = pd.read_csv(p, usecols=["uid"], dtype=str, keep_default_na=False)
-            add(f"notebooks/hans_e1/{rel} [uid only: file has score columns]", set(t.uid) - {""})
+            text = "\n".join(t[c].str.cat(sep="\n") for c in cols)
+            add(f"notebooks/hans_e1/{rel} [{', '.join(cols)}]", videos_in(text))
+    for name, src in USED_UID_LISTS.items():
+        p = root / USED_UIDS_DIR / name
+        add(f"notebooks/hans_e1/{USED_UIDS_DIR}/{name} [uid-only copy of {src}]", videos_in(p.read_text()))
     for p in _text_files(root):
         text = _notebook_sources(p) if p.suffix == ".ipynb" else p.read_text(encoding="utf-8", errors="replace")
-        found = {u for u in universe if u in text}
+        found = videos_in(text)
         if found:
             kind = "text, cell sources" if p.suffix == ".ipynb" else "text"
             add(f"notebooks/hans_e1/{p.relative_to(root).as_posix()} [{kind}]", found)
-    test_videos: set[str] = set()
     for name in DATA_CASE_TABLES:
         p = data_cases / name
         if p.is_file():
             t = pd.read_csv(p, usecols=["uid"], dtype=str, keep_default_na=False)
-            add(f"data/cases/{name} [uid]", set(t.uid) - {""})
-            if name == TEST_TABLE:
-                test_videos = {parse_uid(u)[1] for u in t.uid if u}
+            add(f"data/cases/{name} [uid]", videos_in("\n".join(t.uid)))
+    test_videos: set[str] = set()
+    p = data_cases / TEST_TABLE
+    if p.is_file():
+        test_videos = videos_in("\n".join(pd.read_csv(p, usecols=["uid"], dtype=str, keep_default_na=False).uid))
     return used, report, test_videos
 
 
@@ -250,7 +269,7 @@ def load_depth(path: Path) -> pd.DataFrame:
     return t
 
 
-def draw(depth: pd.DataFrame, cases: pd.DataFrame, used: set[str], test_videos: set[str],
+def draw(depth: pd.DataFrame, cases: pd.DataFrame, used_vids: set[str], test_videos: set[str],
          seed: int = SEED, n: int = N_CASES, n_spares: int = N_SPARES) -> tuple[pd.DataFrame, pd.DataFrame, list]:
     """(selection, spares, [(filter, before, removed, after)])."""
     steps = []
@@ -273,11 +292,12 @@ def draw(depth: pd.DataFrame, cases: pd.DataFrame, used: set[str], test_videos: 
     z = t.Z_input
     step(f"4 frame-0 mask usable (area {MASK_RANGE[0]:.1%}-{MASK_RANGE[1]:.0%}, finite Depth Pro median, Z_input > 0)",
          t.mask_frac.between(*MASK_RANGE) & np.isfinite(t.dp_radial_median) & np.isfinite(z) & (z > 0))
-    step("5 never used before (earlier hans_e1 lists, data/cases case tables)", ~t.uid.isin(used))
     parsed = t.uid.map(parse_uid)
     t["category"] = parsed.str[0]
     t["video_id"] = parsed.str[1]
-    step("6 not from a Test video (data/cases/test_candidates.csv)", ~t.video_id.isin(test_videos))
+    step("5 not from a Test video (data/cases/test_candidates.csv; as Phase 3)", ~t.video_id.isin(test_videos))
+    step("6 not from a used video (any case of the video in an earlier hans_e1 study or data/cases table)",
+         ~t.video_id.isin(used_vids))
 
     rng = np.random.default_rng(seed)
     before = len(t)
@@ -302,7 +322,7 @@ def by_category(t: pd.DataFrame) -> str:
 
 
 def write_log(path: Path, depth_csv: Path, n_rows: int, steps: list, report: list, test_videos: set[str],
-              sel: pd.DataFrame, spares: pd.DataFrame, universe_n: int) -> None:
+              sel: pd.DataFrame, spares: pd.DataFrame, universe_n: int, used_n: int) -> None:
     lines = ["hans_e1 Phase 6 draw (draw_p6.py) -- input-only; no score read", "",
              f"depth table: {depth_csv.name} ({n_rows} rows, sha256 {sha256(depth_csv)[:16]})",
              f"case table: notebooks/hans_e1/{CASE_TABLE.relative_to(HANS_E1).as_posix()} "
@@ -310,9 +330,9 @@ def write_log(path: Path, depth_csv: Path, n_rows: int, steps: list, report: lis
              f"seed: numpy default_rng({SEED}); {N_CASES} cases + {N_SPARES} spares", "",
              "Filters (before -> removed -> after):"]
     lines += [f"  {name}: {b} -> -{r} -> {a}" for name, b, r, a in steps]
-    lines += ["", "Files read for 'never used before' (uids found / of them in the 945 static cases):"]
+    lines += ["", "Files read for filter 6 (source videos found / of them among the static cases' videos):"]
     lines += [f"  {name}: {f} / {h}" for name, f, h in report]
-    lines += [f"  Test videos (filter 6): {len(test_videos)}", "",
+    lines += [f"  used videos in all: {used_n} | Test videos (filter 5): {len(test_videos)}", "",
               "Not read: " + ", ".join(f"notebooks/hans_e1/{f}" for f in NOT_READ if "distance_limit" not in f)
               + " (population tables or score files)", "",
               "Selection by category: " + by_category(sel), "Spares by category: " + by_category(spares),
@@ -337,7 +357,10 @@ def main(argv: list[str] | None = None) -> int:
     problems = completeness_problems(a.depth, log, a.n_expected)
     unknown = classify_csvs(a.root)
     if unknown:
-        problems.append(f"CSV files not classified in draw_p6.py (CASE_LISTS / SCORED_UID_ONLY / NOT_READ): {unknown}")
+        problems.append(f"CSV files not classified in draw_p6.py (CASE_LISTS / NOT_READ): {unknown}")
+    absent = missing_used_lists(a.root)
+    if absent:
+        problems.append(f"uid-only lists missing: {absent} (run p6/extract_used_uids.py once)")
     if problems:
         print("REFUSING to draw:\n  - " + "\n  - ".join(problems))
         return 2
@@ -348,13 +371,14 @@ def main(argv: list[str] | None = None) -> int:
     if missing:
         print(f"REFUSING to draw: {len(missing)} static cases have no row in {a.depth.name}")
         return 2
-    used, report, test_videos = used_uids(universe, a.root, a.data_cases)
+    universe_videos = {parse_uid(u)[1] for u in universe}
+    used, report, test_videos = used_videos(universe_videos, a.root, a.data_cases)
     sel, spares, steps = draw(depth, cases, used, test_videos)
     a.out_dir.mkdir(parents=True, exist_ok=True)
     sel.to_csv(a.out_dir / "p6_selection.csv", index=False, float_format="%.6g")
     spares.to_csv(a.out_dir / "p6_spares.csv", index=False, float_format="%.6g")
     write_log(a.out_dir / "p6_draw_log.txt", a.depth, len(depth), steps, report, test_videos, sel, spares,
-              len(universe))
+              len(universe), len(used))
     print((a.out_dir / "p6_draw_log.txt").read_text())
     return 0
 

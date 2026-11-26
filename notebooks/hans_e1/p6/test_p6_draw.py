@@ -10,6 +10,10 @@ import pytest
 _spec = importlib.util.spec_from_file_location("hans_e1_draw_p6", Path(__file__).with_name("draw_p6.py"))
 dp = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(dp)
+_spec2 = importlib.util.spec_from_file_location("hans_e1_extract_used_uids",
+                                                Path(__file__).with_name("extract_used_uids.py"))
+ex = importlib.util.module_from_spec(_spec2)
+_spec2.loader.exec_module(ex)
 
 COLUMNS = ["uid", "s", "scale_sharpness", "scale_at_edge", "s_in_range", "fx", "f_est", "mask_frac",
            "frame0_state", "dp_radial_median", "Z_input", "usable", "seconds", "error", "label"]
@@ -47,7 +51,9 @@ def world(tmp: Path, rows: list[dict], *, subset=None, hidden=None, log=FINISHED
     table = tmp / "distance_limit_cases.csv"
     cases.to_csv(table, index=False)
     root, data_cases = tmp / "hans_e1", tmp / "data_cases"
-    root.mkdir()
+    (root / dp.USED_UIDS_DIR).mkdir(parents=True)
+    for name in dp.USED_UID_LISTS:
+        (root / dp.USED_UIDS_DIR / name).write_text("")
     data_cases.mkdir()
     return depth, table, root, data_cases
 
@@ -98,7 +104,6 @@ def test_refuses_an_unclassified_csv_under_hans_e1(tmp_path):
     rows = [row(u) for u in pool(4, 8)]
     depth, table, root, dc = world(tmp_path, rows)
     (root / "new_list.csv").write_text("uid\nx\n")
-    (root / "p6").mkdir()
     (root / "p6" / "p6_selection.csv").write_text("uid\nx\n")                   # p6's own outputs are exempt
     assert dp.classify_csvs(root) == ["new_list.csv"]
     assert dp.main(argv(depth, table, root, dc, tmp_path / "out", len(rows))) == 2
@@ -128,9 +133,11 @@ def test_each_filter_removes_exactly_its_cases(tmp_path):
     t = dp.load_depth(depth)
     cases = pd.read_csv(table, usecols=dp.CASE_COLUMNS, dtype=str, keep_default_na=False)
     test_vid = dp.parse_uid(bad["test_video"]["uid"])[1]
-    sel, spares, steps = dp.draw(t, cases, {bad["used"]["uid"]}, {test_vid})
+    used_vid = dp.parse_uid(bad["used"]["uid"])[1]
+    sel, spares, steps = dp.draw(t, cases, {used_vid}, {test_vid})
     removed = [r for _, _, r, _ in steps]
     assert removed == [1, 2, 3, 3, 1, 1, 0]                                     # filters 1-7 in order
+    assert "Test video" in steps[4][0] and "used video" in steps[5][0]
     survivors = set(sel.uid) | set(spares.uid)
     assert not survivors & {r["uid"] for r in bad.values()}
     assert steps[-1][3] == len(keep) + len(edges_ok)                            # inclusive bounds kept
@@ -139,45 +146,78 @@ def test_each_filter_removes_exactly_its_cases(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------ exclusion
-def test_never_used_reads_lists_scored_uid_column_text_and_notebook_sources_only(tmp_path):
-    u = pool(1, 9)
-    universe = set(u)
+def test_used_videos_come_from_lists_uid_only_copies_text_and_notebook_sources_only(tmp_path):
+    u = [uid("CatA", i) for i in range(10)]
+    vid = [dp.parse_uid(x)[1] for x in u]
     root, dc = tmp_path / "root", tmp_path / "dc"
-    (root / "p5").mkdir(parents=True)
-    (root / "step5_results").mkdir()
-    (root / "p4" / "analysis").mkdir(parents=True)
-    (root / "p6").mkdir()
+    for d in ("p5", "step5_results", "p4/analysis", dp.USED_UIDS_DIR):
+        (root / d).mkdir(parents=True, exist_ok=True)
     dc.mkdir()
     repl = pd.DataFrame({"uid": [u[0]], "replaced_by": [u[1]], "reason": "x"})
     repl.to_csv(root / "p3_replacements.csv", index=False)
     pd.DataFrame({"rank": [1], "uid": [u[2]]}).to_csv(root / "p5" / "p5_selection.csv", index=False)
-    pd.DataFrame({"uid": [u[3]], "rcm_inv": [0.1]}).to_csv(root / "short_path_failures.csv", index=False)
+    # the score-bearing CSV itself names u[9]; only its uid-only copy (u[3]) may count
+    pd.DataFrame({"uid": [u[9]], "rcm_inv": [0.1]}).to_csv(root / "short_path_failures.csv", index=False)
+    for name in dp.USED_UID_LISTS:
+        (root / dp.USED_UIDS_DIR / name).write_text(f"{u[3]}\n" if name == "short_path_failures.txt" else "")
     (root / "g1_track.py").write_text(f'DAM = "{u[4]}"\n')
-    nb = {"cells": [{"cell_type": "code", "source": [f"x = '{u[5]}'"],
+    nb = {"cells": [{"cell_type": "code", "source": [f"x = 'p5_ttm_masked_{u[5]}_s0'"],          # prefixed name
                      "outputs": [{"output_type": "stream", "text": [u[6]]}]}]}          # outputs: not read
     (root / "nb.ipynb").write_text(json.dumps(nb))
     (root / "p4" / "analysis" / "phase4_results.md").write_text(u[7])                    # population results: skipped
     (root / "p6" / "notes.md").write_text(u[8])                                          # this phase's own files
-    pd.DataFrame({"uid": ["Cat_vXXXXXXXXXX_0000001_obj_0000"]}).to_csv(dc / "dev.csv", index=False)
+    pd.DataFrame({"uid": [uid("Dyn", 55)]}).to_csv(dc / "request_46.csv", index=False)  # any case, static or not
     pd.DataFrame({"uid": [uid("Other", 77)]}).to_csv(dc / "test_candidates.csv", index=False)
-    used, report, test_videos = dp.used_uids(universe, root, dc)
-    assert used == set(u[:6])
+    used, report, test_videos = dp.used_videos(set(vid), root, dc)
+    assert used == set(vid[:6]) | {"v0000000055"}
     assert test_videos == {"v0000000077"}
     names = " ".join(n for n, _, _ in report)
-    assert "uid only" in names and "phase4_results" not in names and "p6/" not in names
+    assert "uid-only copy of short_path_failures.csv" in names and "phase4_results" not in names
+    assert "notes.md" not in names and "notebooks/hans_e1/short_path_failures.csv" not in names
 
 
-def test_used_and_dev_cases_are_never_drawn(tmp_path):
+def test_a_used_case_excludes_its_whole_video(tmp_path):
+    u = pool(4, 8)
+    siblings = [uid("CatA", 0, clip=c) for c in (2, 3)]              # same video as the used case u[0]
+    other = uid("CatB", 100, clip=9)                                 # same video as the Dev case u[8]
+    depth, table, root, dc = world(tmp_path, [row(x) for x in u + siblings + [other]])
+    pd.DataFrame({"uid": [u[0]]}).to_csv(root / "p3_selection.csv", index=False)
+    pd.DataFrame({"uid": [u[8]], "prompt": "p"}).to_csv(dc / "dev.csv", index=False)
+    out = tmp_path / "out"
+    assert dp.main(argv(depth, table, root, dc, out, len(u) + 3)) == 0
+    drawn = set(pd.read_csv(out / "p6_selection.csv").uid) | set(pd.read_csv(out / "p6_spares.csv").uid)
+    gone = {u[0], u[8], *siblings, other}
+    assert len(drawn) == 26 and not drawn & gone
+    log = (out / "p6_draw_log.txt").read_text()
+    assert "p3_selection.csv [uid]: 1 / 1" in log and "data/cases/dev.csv [uid]: 1 / 1" in log
+    assert "6 not from a used video" in log and ": 35 -> -5 -> 30" in log           # 3 + 2 cases of 2 videos
+
+
+def test_refuses_when_a_uid_only_list_is_missing(tmp_path):
     u = pool(4, 8)
     depth, table, root, dc = world(tmp_path, [row(x) for x in u])
-    pd.DataFrame({"uid": u[:5]}).to_csv(root / "p3_selection.csv", index=False)
-    pd.DataFrame({"uid": [u[5]], "prompt": "p"}).to_csv(dc / "dev.csv", index=False)
-    out = tmp_path / "out"
-    assert dp.main(argv(depth, table, root, dc, out, len(u))) == 0
-    drawn = set(pd.read_csv(out / "p6_selection.csv").uid) | set(pd.read_csv(out / "p6_spares.csv").uid)
-    assert len(drawn) == 26 and not drawn & set(u[:6])
-    log = (out / "p6_draw_log.txt").read_text()
-    assert "p3_selection.csv [uid]: 5 / 5" in log and "data/cases/dev.csv [uid]: 1 / 1" in log
+    (root / dp.USED_UIDS_DIR / "e2c_selection.txt").unlink()
+    assert dp.main(argv(depth, table, root, dc, tmp_path / "out", len(u))) == 2
+
+
+def test_extract_reads_only_the_uid_column(tmp_path, monkeypatch):
+    assert {f"{n}.txt" for n in ex.SOURCES} == set(dp.USED_UID_LISTS)
+    assert {ex.SOURCES[n[:-4]] for n in dp.USED_UID_LISTS} == set(dp.USED_UID_LISTS.values())
+    root = tmp_path / "root"
+    (root / "step5_results").mkdir(parents=True)
+    for rel in ex.SOURCES.values():
+        pd.DataFrame({"uid": ["b", "a", "b", ""], "rcm_inv": [0.9, 0.1, 0.2, 0.3]}).to_csv(root / rel, index=False)
+    calls = []
+    real = pd.read_csv
+
+    def spy(*a, **k):
+        calls.append(k.get("usecols"))
+        return real(*a, **k)
+
+    monkeypatch.setattr(ex.pd, "read_csv", spy)
+    ex.main(root, root / "out")
+    assert calls == [["uid"]] * len(ex.SOURCES)
+    assert (root / "out" / "e2c_selection.txt").read_text() == "a\nb\n"
 
 
 # ------------------------------------------------------------------------------------- one per video

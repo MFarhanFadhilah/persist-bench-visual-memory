@@ -30,11 +30,17 @@ the count removed (`p6/p6_draw_log.txt`):
    is >= 0.3, as `data/cases/README.md` defines it; only `subset, uid, video, hidden_frames, n_hidden` are read).
 3. **s in [0.5, 15] and not at the edge of its fit range** (the CSV's own `scale_at_edge`).
 4. **frame-0 mask usable**: mask area 0.5%-40% of the frame, a finite Depth Pro median inside it, Z_input > 0.
-5. **never used before**: no uid of any earlier hans_e1 study (Phase 0/1/2/3/4/5 selections, alternates and
-   replacements, G1, E2 / E2C / S1 / Step 4 / Step 5 lists, every uid named in the hans_e1 code, configs, notes and
-   notebook sources) and no uid of the case tables `data/cases/dev.csv`, `test_candidates.csv`, `smoke.csv`. The
-   files read are listed in the log. Files with score columns are read for their `uid` column only.
-6. **not from a Test video** (`data/cases/test_candidates.csv`), as Phase 3: E4 stays untouched.
+5. **not from a Test video** (`data/cases/test_candidates.csv`), following Phase 3 ("none from a Test video"): E4's
+   cases stay untouched.
+6. **not from a used video**: a source video (YouTube id) is excluded entirely if ANY of its cases appears in an
+   earlier hans_e1 study (Phase 0/1/2/3/4/5 selections, alternates and replacements, G1, E2 / E2C / S1 / Step 4 /
+   Step 5 lists, every case named in the hans_e1 code, configs, notes and notebook sources) or in
+   `data/cases/dev.csv`, `smoke.csv` or `request_46.csv` (whose static rows are the E3T pilot that suggested
+   D = 15). The files read are listed in the log. The earlier lists that carry score columns
+   (`e2c_selection.csv`, `short_path_failures.csv`, `step5_results/step5b_screen.csv`) are never opened by the
+   draw: `p6/extract_used_uids.py` copied their `uid` column once (pandas `usecols=["uid"]`, no other column loaded)
+   to `p6/used_uids/<name>.txt`, and `draw_p6.py` reads only those copies. On the Mac count of 26 Nov 2026
+   (before the depth filters), this removes 129 of the 322 static videos, leaving 392 cases in 193 videos.
 7. **one case per source video** (the YouTube id in the uid): one per video, picked by the seeded generator.
 Then a seeded draw (`numpy.random.default_rng(6)`): 20 cases stratified as evenly as possible across the categories
 present (the uid prefix: each category gets the same count unless it runs out; the remainder goes to categories in
@@ -89,9 +95,14 @@ seed 0):
 - the same results split by category and by factor (15 / Z_input > 1: camera moves enlarged; < 1: shrunk).
 
 **Limits.**
-- **The constant 15 is not independent of these cases.** It comes from Phase 4's rho(D) analysis over the archive
-  results of all 945 static cases, these 20 included. Phase 6 cases are fresh for generation (no hans_e1 clip, no
-  guide, no tower.py check), but their archive scores entered the choice of 15.
+- **Where 15 comes from.** The constant was fixed before any Phase 4 outcome was read: it is hypothesis H1 (ReCamMaster
+  renders as if objects sat at ~15 pose units), from the E3T pilot ("the pilot suggested D = 15"; its cases, the
+  static rows of `data/cases/request_46.csv`, were excluded from Phase 4 parts A and B and their videos are excluded
+  here by filter 6; the E3O scenes were H1's geometry check in G1). Phase 4 registered it as the predictor M(15)
+  (a780aa7, before any outcome value was read) and tested it there; it was not tuned on Phase 4's outcomes.
+  Phase 4's later exploratory rho(D) curve also peaked at D = 15 (the wording in the Phase 5 registration), which
+  agrees with H1 but is not its source. Phase 6 cases are fresh for generation (no hans_e1 clip, guide or tower.py
+  check, and no case from a video used before).
 - One seed (Phase 3 had two); case-level noise and seed noise are not separated.
 - Static scenes only; tier A judge (8B), lenient on permanence, so permanence is secondary.
 - Z_input is only as good as s; the [0.5, 15] range was found post hoc in Phase 4 (applied as a filter in Phase 5).
@@ -105,21 +116,16 @@ seed 0):
 
 ## Open questions for Hans (settle before registering; delete this section then)
 
-1. **Cases from a used video.** The spec excludes used *uids*. 93 of the 322 static videos have a case used in an
-   earlier hans_e1 study; a fresh case from one of them is a different object in a scene we have generated before.
-   Phase 3 excluded used *videos*. Keep uid-level (as drafted) or exclude used videos too (one switch in
-   `draw_p6.py`, smaller pool)?
-2. **Test videos.** Filter 6 is not in the spec; it was added because Phase 3 had it and E4's cases must stay
-   untouched. Keep?
-3. **Score files read for uids.** `e2c_selection.csv`, `short_path_failures.csv` and
-   `step5_results/step5b_screen.csv` carry score columns; `draw_p6.py` reads only their `uid` column
-   (`pandas usecols`). Without them, E2C / Step 5 alternates could be drawn. Acceptable, or should Hans export
-   uid-only copies first?
-4. **Border masks.** Filter 4 follows the spec (area + finite depth). `input_depth_all.py`'s `usable` flag also
+Answered 26 Nov 2026 (applied above): exclusion by source video, not uid; the "no Test video" filter kept, following
+Phase 3; score-bearing lists read only as uid-only copies (`p6/extract_used_uids.py`); the provenance of 15 stated
+(fixed before Phase 4 outcomes as H1, registered and tested in Phase 4 at a780aa7, not tuned). Still open:
+
+1. **Border masks.** Filter 4 follows the spec (area + finite depth). `input_depth_all.py`'s `usable` flag also
    requires `frame0_state == "ok"` (Phase 4 treated a frame-0 mask touching the image border as unusable). Add it?
-5. **Registration before the draw.** Phase 3 was registered "before any Phase 3 case is drawn". Proposed order:
-   review this draft -> copy into PREREG.md and commit -> run `draw_p6.py`.
-6. **One seed or two.** 40 clips fit the budget; 80 do not. One seed is drafted.
+2. **Registration before the draw.** Phase 3 was registered "before any Phase 3 case is drawn". Proposed order:
+   review this draft -> copy into PREREG.md and commit -> run `draw_p6.py`. Note: the draw scans hans_e1 files for
+   used cases, so it must run before any Phase 6 uid is written outside `p6/` (or the rerun would exclude them).
+3. **One seed or two.** 40 clips fit the budget; 80 do not. One seed is drafted.
 
 ## Checklist: remaining steps (planned, not built)
 
@@ -128,8 +134,9 @@ Times are estimates; units on a Colab L4 at ~2.1 units/h (Phase 5: 7 h ~ 15 unit
 - [ ] **0. Depth job finishes.** `input_depth_all.py` stopped at 266 / 945 rows (26 Nov, ~02:46); rerun the same
       command, it skips done uids. ~679 cases x ~64 s on MPS ~ 12 h. Then run it once with
       `--check-ttm <Phase 3 guides>` (the 5% check against the Phase 0/3 guides).
-- [ ] **1. Register** (open question 5): this draft into PREREG.md, commit, push. 10 min.
-- [ ] **2. Draw.** `python notebooks/hans_e1/p6/draw_p6.py` -> `p6_selection.csv`, `p6_spares.csv`,
+- [ ] **1. Register** (open question 2): this draft into PREREG.md, commit, push. 10 min.
+- [ ] **2. Draw.** (`p6/used_uids/*.txt` already written by `extract_used_uids.py`, 26 Nov.)
+      `python notebooks/hans_e1/p6/draw_p6.py` -> `p6_selection.csv`, `p6_spares.csv`,
       `p6_draw_log.txt`; Hans reads the log; commit. < 1 min to run, 15 min to review.
 - [ ] **3. Media prep** (Mac, CPU): `prepare_spare.py` for the 20 + 6 cases from the archive (prepared media under
       a new `data/static/<uid>/`, as Phase 3's spares), then the scoring dataset (`vmem.data.scoring_dataset`

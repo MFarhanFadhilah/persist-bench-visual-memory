@@ -1291,3 +1291,7 @@ tower.py's numbers are written to Drive and not printed.
 
 **Not confirmatory.** Both cases were in the Phase 5 screen (and in Phase 3), so nothing here is evidence for or
 against `ttm_masked_scale`; Phase 6 is drawn from fresh cases.
+
+### Phase 6 smoke — Amendments (Hans)
+- **26 Nov 2026, before any smoke clip.** tower.py's numbers are printed in the notebook (`SHOW_TOWER = True`):
+  tower.py is our position check, used by eye with the sheets. PersistBench's results stay unprinted and unread.
