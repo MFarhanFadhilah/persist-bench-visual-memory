@@ -1507,3 +1507,9 @@ seed 0):
     the best-ranked unused Entertainment spare, spare 4 `Entertainment_saZ0hvsOAc4_0000066_obj_0008` (short).
   Both replacements take slots 16 and 17 (generation block 3). Unused spares left: 1 (Howto_Style, long),
   2 (Film_Animation, short), 5 (Film_Animation, long), 6 (Science_Technology, short).
+- **26 Nov 2026, before any Phase 6 clip: order within a block.** The registered Clips text has each block's session
+  generate the `x1.0` clips, then the `ttm_masked_scale` clips. Changed to `ttm_masked_scale` FIRST, then `x1.0`, in
+  the same session, so that a problem loading the Mac-built guides on CUDA shows up in the block's first clip. The
+  guided arm's first clip of each block runs on its own, and tower.py and its mask sheet are shown before the rest
+  (a look, not a gate): 3 model loads per block instead of 2 (~7 min more per block). Pairing, session ids, blocks,
+  cases, arms and the read-out are unchanged.

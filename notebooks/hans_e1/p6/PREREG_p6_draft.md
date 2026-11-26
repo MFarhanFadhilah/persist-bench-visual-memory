@@ -88,8 +88,9 @@ factor = 15 / z_input, mask_area, rank). Rerunning gives the same files. No scor
   under E2: the kept clip's x1.0 seed 0 against its earlier-session copy, 26.76 dB PSNR, likely the Colab
   environment), so the two arms of a case are generated in the SAME session. Generation runs
   in 3 blocks by draw rank: ranks 1-7, 8-14, 15-20; a replacement takes its slot's block. Within a block, one Colab
-  session generates the `x1.0` clips of the block, then its `ttm_masked_scale` clips (2 model loads per block;
-  ~7.7 h for a 7-case block).
+  session generates the `ttm_masked_scale` clips of the block FIRST, then its `x1.0` clips (amended 26 Nov 2026,
+  before any clip: originally `x1.0` first; 3 model loads per block, the guided arm's first clip checked alone;
+  ~7.8 h for a 7-case block).
 - **Session id.** At notebook start, before any clip, the notebook sets `RUNPOD_POD_ID=colab-<VM boot time>-<random
   6-hex tag>`; `vmem.experiments.run` writes it as `pod_id` (and inside `session_id`) into every clip's `meta.json`
   and manifest record, unchanged code. Two clips share a session if their `pod_id` is equal.
@@ -211,9 +212,11 @@ Times are estimates; units on a Colab L4 at ~2.1 units/h (Phase 5: 7 h ~ 15 unit
       3 blocks by draw rank (a replacement takes its slot's block):
       - first cell: `RUNPOD_POD_ID=colab-<VM boot time, /proc/stat btime>-<random 6-hex tag>`, printed and written
         to Drive (`p6_sessions.csv`: id, block, start time), before any clip;
-      - Block 1 (ranks 1-7): setup ~25 min + `x1.0` 7 clips + `ttm_masked_scale` 7 clips, ONE session, ~7.7 h;
-      - Block 2 (ranks 8-14): the same, ~7.7 h;
-      - Block 3 (ranks 15-20): the same, 6 cases, ~6.6 h;
+      - Block 1 (slots 1-7): setup ~25 min + `ttm_masked_scale` FIRST (cell 9a: the first case alone; 9b: its
+        tower.py line and mask sheet shown, no stop; 9c: the other 6) + `x1.0` 7 clips (9d), ONE session, ~7.8 h
+        (amended 26 Nov 2026: guided arm first, so a CUDA guide-loading problem shows in the first clip);
+      - Block 2 (slots 8-14): the same, ~7.8 h;
+      - Block 3 (slots 15-20): the same, 6 cases, ~6.7 h;
       - an interrupted block is finished in the next session (resume skips finished clips); a cell lists the pairs
         whose two clips have different `pod_id`s (from `meta.json`);
       - Scoring session: tower.py on 40 clips (~1 h) + scoring both runs (time per clip from the smoke test; the judge
