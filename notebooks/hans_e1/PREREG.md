@@ -1274,6 +1274,9 @@ counted over the 12 cases; with iou_hidden. **Secondary outcome.** Mean iou_visi
     dissolves into noise by frames 48-80, not because of tracking.
 - **Caveat:** step-10 previews show position only; appearance and permanence need finished 50-step clips. This is a
   screen, not a confirmation.
+- **26 Nov 2026:** re-fitting s on the Mac (MPS fp32) puts 3 of the 12 Phase 5 cases (WdsXZqv1Rrg, mwKhOKCFnDA,
+  oDbMaqPZBi4) one s-grid step (x1.105) from the pod (CUDA fp16) fit, so their 15/Z factors carry about 10%
+  uncertainty; the screen's verdict is unchanged.
 
 ## Phase 6 smoke (exploratory, not a test) (registered 26 Nov 2026, before any Phase 6 clip) (Hans)
 **Purpose.** Before Phase 6 spends ~50 Colab units: (a) does PersistBench tier-A scoring (SAM2 + DINOv3 + DINOv2 +
@@ -1462,4 +1465,35 @@ seed 0):
 
 ### Phase 6 — Amendments (Hans)
 
-(none)
+- **26 Nov 2026, the draw (before any Phase 6 caption, guide or clip).** `p6/draw_p6.py`, seed 6, on
+  `input_depth_all.csv` (945 rows, 0 errors). `p6/p6_draw_log.txt` sha256
+  `747074bcaaea9ba4afc232b0341441dd3ead0ba8dac17b15fc29758a61fd8351`. Border fallback NOT used (128 cases left
+  after all filters, >= 60). Path strata filled as registered (10 + 10 cases, 3 + 3 spares; no fill).
+  Selection (rank, stratum, uid):
+   1. short `Howto_Style_DCsevPdUZ5s_0000000_obj_0001`
+   2. long  `Howto_Style_ON3HR7aAhPo_0000007_obj_0010`
+   3. long  `Travel_Events_fSc7UXWfTs0_0000004_obj_0013`
+   4. short `Comedy_2bjmLGvR5BY_0000000_obj_0001`
+   5. long  `Autos_Vehicles_sBF-6wzdPXc_0000014_obj_0012`
+   6. short `Education_iBknM-KWMmE_0000029_obj_0001`
+   7. short `Autos_Vehicles_qJLbltlhKis_0000003_obj_0015`
+   8. long  `People_Blogs_n06tz7q8Ngw_0000011_obj_0003`
+   9. long  `People_Blogs_8FRv30Ucdvw_0000003_obj_0001`
+  10. long  `Science_Technology_uhaPfcudagI_0000017_obj_0009`
+  11. short `Science_Technology_l4mjxR94AWI_0000000_obj_0012`
+  12. short `Film_Animation_DwctHtHz8jM_0000018_obj_0000`
+  13. long  `Autos_Vehicles_nhGss2k4YoQ_0000007_obj_0004`
+  14. long  `Entertainment_I9u-rdFmdT0_0000017_obj_0021`
+  15. short `People_Blogs_SHZ2KxVYubE_0000049_obj_0001`
+  16. short `Travel_Events_UZS-E4-XEwQ_0000004_obj_0011`
+  17. short `Entertainment_UjcpPNMb0qo_0000059_obj_0005`
+  18. long  `Travel_Events_VfASQCDoubI_0000002_obj_0008`
+  19. long  `Film_Animation_2L9syQXwZT4_0000017_obj_0011`
+  20. short `Science_Technology_yz6cdBAEyfQ_0000002_obj_0003`
+  Spares (rank, stratum, uid):
+  1. long  `Howto_Style_mvl0bvV93bA_0000000_obj_0000`
+  2. short `Film_Animation_b2Q8WR4-rMs_0000003_obj_0000`
+  3. long  `Travel_Events_ALayBSMX0gc_0000029_obj_0000`
+  4. short `Entertainment_saZ0hvsOAc4_0000066_obj_0008`
+  5. long  `Film_Animation_Of4mvIJU-Uw_0000004_obj_0019`
+  6. short `Science_Technology_f55viXjJ_FA_0000012_obj_0006`
