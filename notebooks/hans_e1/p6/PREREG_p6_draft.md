@@ -119,7 +119,9 @@ seed 0):
   objects than the static population. The log reports how many filter 4b removed (and whether the fallback was used);
   the result holds for that kind of case and may not carry over to large or edge objects.
 - Static scenes only; tier A judge (8B), lenient on permanence, so permanence is secondary.
-- Z_input is only as good as s; the [0.5, 15] range was found post hoc in Phase 4 (applied as a filter in Phase 5).
+- Z_input is only as good as s. The [0.5, 15] filter on s (filter 3) was first noticed post hoc in Phase 4 (s x
+  Depth Pro vs triangulation, Spearman 0.92 on the 9 reliable cases inside the range), pre-registered as a filter in
+  Phase 5, and is inherited here unchanged; within the range, s still has its own error.
 - The guide is drawn at the true cameras while the conditioning is scaled; the two may disagree (part of the arm).
 
 ### Phase 6 — Amendments (Hans)

@@ -1254,7 +1254,7 @@ counted over the 12 cases; with iou_hidden. **Secondary outcome.** Mean iou_visi
   analysis of the archive", read "fixed by the E3T pilot, registered and tested in Phase 4". The Phase 5 arms,
   cases and decision rule are unaffected.
 
-## Phase 5 — result (screen, step-10 previews)
+## Phase 5 — result (26 Nov 2026) (Hans)
 - **Run:** Colab L4, 12 cases x 4 arms x 1 seed = 48 step-10 previews, experiment `hans_e1_ttm_p5`, configs
   `p5/p5_x1.yaml`, `p5/p5_scale.yaml`, `p5/p5_ttm_masked.yaml`, `p5/p5_ttm_masked_scale.yaml`.
 - **Placement** (tower.py rule: present_hidden >= 0.5 and iou_hidden >= 0.15), against x1.0 at 4/12 in place:
@@ -1269,7 +1269,7 @@ counted over the 12 cases; with iou_hidden. **Secondary outcome.** Mean iou_visi
   - The 4 newly placed cases (mwKhOKCFnDA, 3Ah4URMXhes, s14H0wow6WU, 2CSiJw4a0-Y) track the right object on target.
   - The tracker slips at frame 80 in s14H0wow6WU.
   - There is a false track on the snow slope in RNCziV-EDH4, frames 16-48 (the case fails anyway).
-  - Possible regression on WdsXZqv1Rrg: in the carried arm a tent appears left of the target.
+  - Possible regression on WdsXZqv1Rrg: in the carried arm the tent sits left of the target.
   - The 4 cases that fail in every arm (-z6sQledZC0, EHAor8lbnuc, RNCziV-EDH4, oDbMaqPZBi4) fail because the frame
     dissolves into noise by frames 48-80, not because of tracking.
 - **Caveat:** step-10 previews show position only; appearance and permanence need finished 50-step clips. This is a
