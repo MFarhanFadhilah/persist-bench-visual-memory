@@ -1,0 +1,231 @@
+"""notebooks/hans_e1/p6/draw_p6.py on synthetic tables only (no real data, no media, no GPU)."""
+import importlib.util
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+_spec = importlib.util.spec_from_file_location("hans_e1_draw_p6", Path(__file__).with_name("draw_p6.py"))
+dp = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(dp)
+
+COLUMNS = ["uid", "s", "scale_sharpness", "scale_at_edge", "s_in_range", "fx", "f_est", "mask_frac",
+           "frame0_state", "dp_radial_median", "Z_input", "usable", "seconds", "error", "label"]
+FINISHED_LOG = "[x] 10 cases, 0 done, 10 to do -> out.csv\nDepth Pro loaded\n5/10 done, 1 min\n10/10 done, 2 min\n"
+
+
+def uid(cat: str, vid: int, clip: int = 1, obj: int = 0) -> str:
+    return f"{cat}_v{vid:010d}_{clip:07d}_obj_{obj:04d}"
+
+
+def row(u: str, s=2.0, edge=False, mask=0.05, rad=5.0, error="") -> dict:
+    r = dict.fromkeys(COLUMNS, "")
+    if error:
+        r.update(uid=u, error=error)
+        return r
+    r.update(uid=u, s=s, scale_sharpness=2.0, scale_at_edge=edge, s_in_range=dp.S_RANGE[0] <= s <= dp.S_RANGE[1],
+             fx=500.0, f_est=500.0, mask_frac=mask, frame0_state="ok", dp_radial_median=rad, Z_input=s * rad,
+             usable=True, seconds=1.0, label="synthetic")
+    return r
+
+
+def world(tmp: Path, rows: list[dict], *, subset=None, hidden=None, log=FINISHED_LOG):
+    """A depth CSV + log, a case table, an empty hans_e1 root and an empty data/cases folder."""
+    depth = tmp / "res" / "input_depth_all.csv"
+    depth.parent.mkdir(parents=True)
+    pd.DataFrame(rows, columns=COLUMNS).to_csv(depth, index=False)
+    if log is not None:
+        depth.with_suffix(".log").write_text(log)
+    uids = [r["uid"] for r in rows]
+    cases = pd.DataFrame({"subset": [(subset or {}).get(u, "static") for u in uids], "uid": uids,
+                          "video": [u.rsplit("_", 3)[0] for u in uids],
+                          "hidden_frames": [(hidden or {}).get(u, "60-80") for u in uids],
+                          "n_hidden": [0 if (hidden or {}).get(u, "60-80") == "" else 21 for u in uids],
+                          "P_deg": 1.0})                     # a column draw_p6 must not need
+    table = tmp / "distance_limit_cases.csv"
+    cases.to_csv(table, index=False)
+    root, data_cases = tmp / "hans_e1", tmp / "data_cases"
+    root.mkdir()
+    data_cases.mkdir()
+    return depth, table, root, data_cases
+
+
+def argv(depth, table, root, data_cases, out, n_expected):
+    return ["--depth", str(depth), "--cases", str(table), "--root", str(root), "--data-cases", str(data_cases),
+            "--out-dir", str(out), "--n-expected", str(n_expected)]
+
+
+def pool(n_cats=4, per_cat=8):
+    return [uid(f"Cat{chr(65 + c)}", c * 100 + i) for c in range(n_cats) for i in range(per_cat)]
+
+
+# ------------------------------------------------------------------------------------------- identity
+def test_parse_uid_keeps_underscores_inside_the_youtube_id():
+    assert dp.parse_uid("Travel_Events_R_rM_y5P9KY_0000001_obj_0025") == ("Travel_Events", "R_rM_y5P9KY")
+    assert dp.parse_uid("Film_Animation_-z6sQledZC0_0000022_obj_0022") == ("Film_Animation", "-z6sQledZC0")
+    with pytest.raises(ValueError):
+        dp.parse_uid("not_a_uid")
+
+
+# --------------------------------------------------------------------------------------- incomplete
+@pytest.mark.parametrize("text,finished", [
+    (FINISHED_LOG, True),
+    ("[x] 945 cases, 945 done, 0 to do -> out.csv\n", True),                       # rerun with nothing left
+    ("[x] 945 cases, 3 done, 942 to do\n25/942 done\n250/942 done\n", False),      # still running / killed
+    (FINISHED_LOG + "[x] 10 cases, 8 done, 2 to do\n1/2 done\n", False),           # a later session cut short
+    ("[x] 10 cases, 0 done, 10 to do\n5/10 done\n[x] 10 cases, 5 done, 5 to do\n5/5 done\n", True),
+    ("", False),
+])
+def test_log_finished(text, finished):
+    assert dp.log_finished(text) is finished
+
+
+def test_refuses_when_rows_are_missing_or_the_log_does_not_show_the_end(tmp_path):
+    rows = [row(u) for u in pool(1, 5)]
+    depth, table, root, dc = world(tmp_path, rows, log="[x] 10 cases, 0 done, 10 to do\n5/10 done\n")
+    out = tmp_path / "out"
+    assert dp.main(argv(depth, table, root, dc, out, 10)) == 2                  # 5 rows < 10, log unfinished
+    problems = dp.completeness_problems(depth, depth.with_suffix(".log"), 10)
+    assert len(problems) == 2 and "fewer than 10" in problems[0] and "does not show" in problems[1]
+    assert not out.exists()                                                       # nothing written
+    depth.with_suffix(".log").unlink()
+    assert any("no log" in p for p in dp.completeness_problems(depth, depth.with_suffix(".log"), 5))
+
+
+def test_refuses_an_unclassified_csv_under_hans_e1(tmp_path):
+    rows = [row(u) for u in pool(4, 8)]
+    depth, table, root, dc = world(tmp_path, rows)
+    (root / "new_list.csv").write_text("uid\nx\n")
+    (root / "p6").mkdir()
+    (root / "p6" / "p6_selection.csv").write_text("uid\nx\n")                   # p6's own outputs are exempt
+    assert dp.classify_csvs(root) == ["new_list.csv"]
+    assert dp.main(argv(depth, table, root, dc, tmp_path / "out", len(rows))) == 2
+
+
+# ------------------------------------------------------------------------------------------- filters
+def test_each_filter_removes_exactly_its_cases(tmp_path):
+    keep = pool(4, 8)
+    bad = {
+        "error": row(uid("CatA", 900), error="ValueError: boom"),
+        "dynamic": row(uid("CatA", 901)),
+        "no_hidden": row(uid("CatA", 902)),
+        "s_low": row(uid("CatB", 903), s=0.49),
+        "s_high": row(uid("CatB", 904), s=15.01),
+        "edge": row(uid("CatB", 905), edge=True),
+        "mask_small": row(uid("CatC", 906), mask=0.004),
+        "mask_big": row(uid("CatC", 907), mask=0.41),
+        "no_depth": row(uid("CatC", 908), rad=float("nan")),
+        "used": row(uid("CatD", 909)),
+        "test_video": row(uid("CatD", 910, clip=5)),
+    }
+    edges_ok = [row(uid("CatD", 911), s=0.5, mask=0.005), row(uid("CatD", 912), s=15.0, mask=0.40)]
+    rows = [row(u) for u in keep] + list(bad.values()) + edges_ok
+    subset = {bad["dynamic"]["uid"]: "dynamic"}
+    hidden = {bad["no_hidden"]["uid"]: ""}
+    depth, table, root, dc = world(tmp_path, rows, subset=subset, hidden=hidden)
+    t = dp.load_depth(depth)
+    cases = pd.read_csv(table, usecols=dp.CASE_COLUMNS, dtype=str, keep_default_na=False)
+    test_vid = dp.parse_uid(bad["test_video"]["uid"])[1]
+    sel, spares, steps = dp.draw(t, cases, {bad["used"]["uid"]}, {test_vid})
+    removed = [r for _, _, r, _ in steps]
+    assert removed == [1, 2, 3, 3, 1, 1, 0]                                     # filters 1-7 in order
+    survivors = set(sel.uid) | set(spares.uid)
+    assert not survivors & {r["uid"] for r in bad.values()}
+    assert steps[-1][3] == len(keep) + len(edges_ok)                            # inclusive bounds kept
+    assert np.allclose(sel.factor, 15 / sel.z_input) and list(sel.columns) == [
+        "uid", "category", "video_id", "s", "z_input", "factor", "mask_area", "rank"]
+
+
+# ------------------------------------------------------------------------------------------ exclusion
+def test_never_used_reads_lists_scored_uid_column_text_and_notebook_sources_only(tmp_path):
+    u = pool(1, 9)
+    universe = set(u)
+    root, dc = tmp_path / "root", tmp_path / "dc"
+    (root / "p5").mkdir(parents=True)
+    (root / "step5_results").mkdir()
+    (root / "p4" / "analysis").mkdir(parents=True)
+    (root / "p6").mkdir()
+    dc.mkdir()
+    repl = pd.DataFrame({"uid": [u[0]], "replaced_by": [u[1]], "reason": "x"})
+    repl.to_csv(root / "p3_replacements.csv", index=False)
+    pd.DataFrame({"rank": [1], "uid": [u[2]]}).to_csv(root / "p5" / "p5_selection.csv", index=False)
+    pd.DataFrame({"uid": [u[3]], "rcm_inv": [0.1]}).to_csv(root / "short_path_failures.csv", index=False)
+    (root / "g1_track.py").write_text(f'DAM = "{u[4]}"\n')
+    nb = {"cells": [{"cell_type": "code", "source": [f"x = '{u[5]}'"],
+                     "outputs": [{"output_type": "stream", "text": [u[6]]}]}]}          # outputs: not read
+    (root / "nb.ipynb").write_text(json.dumps(nb))
+    (root / "p4" / "analysis" / "phase4_results.md").write_text(u[7])                    # population results: skipped
+    (root / "p6" / "notes.md").write_text(u[8])                                          # this phase's own files
+    pd.DataFrame({"uid": ["Cat_vXXXXXXXXXX_0000001_obj_0000"]}).to_csv(dc / "dev.csv", index=False)
+    pd.DataFrame({"uid": [uid("Other", 77)]}).to_csv(dc / "test_candidates.csv", index=False)
+    used, report, test_videos = dp.used_uids(universe, root, dc)
+    assert used == set(u[:6])
+    assert test_videos == {"v0000000077"}
+    names = " ".join(n for n, _, _ in report)
+    assert "uid only" in names and "phase4_results" not in names and "p6/" not in names
+
+
+def test_used_and_dev_cases_are_never_drawn(tmp_path):
+    u = pool(4, 8)
+    depth, table, root, dc = world(tmp_path, [row(x) for x in u])
+    pd.DataFrame({"uid": u[:5]}).to_csv(root / "p3_selection.csv", index=False)
+    pd.DataFrame({"uid": [u[5]], "prompt": "p"}).to_csv(dc / "dev.csv", index=False)
+    out = tmp_path / "out"
+    assert dp.main(argv(depth, table, root, dc, out, len(u))) == 0
+    drawn = set(pd.read_csv(out / "p6_selection.csv").uid) | set(pd.read_csv(out / "p6_spares.csv").uid)
+    assert len(drawn) == 26 and not drawn & set(u[:6])
+    log = (out / "p6_draw_log.txt").read_text()
+    assert "p3_selection.csv [uid]: 5 / 5" in log and "data/cases/dev.csv [uid]: 1 / 1" in log
+
+
+# ------------------------------------------------------------------------------------- one per video
+def test_one_case_per_video_by_the_seeded_draw_independent_of_row_order():
+    rows = [{"uid": uid("CatA", v, clip=c), "video_id": f"v{v:010d}"} for v in range(5) for c in range(1, 4)]
+    df = pd.DataFrame(rows)
+    a = dp.one_per_video(df, np.random.default_rng(6))
+    b = dp.one_per_video(df.sample(frac=1, random_state=1), np.random.default_rng(6))
+    assert a.video_id.is_unique and len(a) == 5
+    assert a.uid.tolist() == b.uid.tolist()
+
+
+# ---------------------------------------------------------------------------------- stratified draw
+def test_water_fill_is_as_even_as_possible():
+    rng = np.random.default_rng(6)
+    q = dp.water_fill({"A": 10, "B": 10, "C": 10, "D": 2}, 20, rng)
+    assert q["D"] == 2 and sorted([q["A"], q["B"], q["C"]]) == [6, 6, 6]
+    q = dp.water_fill({"A": 10, "B": 10, "C": 10}, 20, np.random.default_rng(6))
+    assert sorted(q.values()) == [6, 7, 7]                                      # remainder by the seeded order
+    with pytest.raises(SystemExit):
+        dp.water_fill({"A": 3}, 4, rng)
+
+
+def test_selection_and_spares_are_stratified_disjoint_and_ranked(tmp_path):
+    u = pool(5, 10)
+    depth, table, root, dc = world(tmp_path, [row(x) for x in u])
+    out = tmp_path / "out"
+    assert dp.main(argv(depth, table, root, dc, out, len(u))) == 0
+    sel, sp = pd.read_csv(out / "p6_selection.csv"), pd.read_csv(out / "p6_spares.csv")
+    assert len(sel) == 20 and sel.category.value_counts().tolist() == [4] * 5
+    assert len(sp) == 6 and sorted(sp.category.value_counts().tolist()) == [1, 1, 1, 1, 2]
+    assert sel["rank"].tolist() == list(range(1, 21)) and sp["rank"].tolist() == list(range(1, 7))
+    assert not set(sel.uid) & set(sp.uid) and sel.video_id.is_unique
+
+
+# --------------------------------------------------------------------------------------- determinism
+def test_rerun_gives_identical_files_even_with_rows_in_another_order(tmp_path):
+    u = pool(4, 9)
+    rows = [row(x, s=1 + i / 10) for i, x in enumerate(u)]
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    da, ta, ra, ca = world(a, rows)
+    db, tb, rb, cb = world(b, rows[::-1])
+    for d, t, r, c in ((da, ta, ra, ca), (db, tb, rb, cb)):
+        assert dp.main(argv(d, t, r, c, d.parent.parent / "out1", len(u))) == 0
+    assert dp.main(argv(da, ta, ra, ca, a / "out2", len(u))) == 0
+    for f in ("p6_selection.csv", "p6_spares.csv"):
+        assert (a / "out1" / f).read_bytes() == (a / "out2" / f).read_bytes() == (b / "out1" / f).read_bytes()
+    log1, log2 = (a / "out1" / "p6_draw_log.txt").read_text(), (a / "out2" / "p6_draw_log.txt").read_text()
+    assert log1 == log2
