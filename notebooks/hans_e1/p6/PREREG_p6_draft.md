@@ -2,9 +2,14 @@
 
 > Status: draft for Hans's review (written 26 Nov 2026). It becomes the registration only when it is copied into
 > `notebooks/hans_e1/PREREG.md` and committed. No Phase 6 case has been drawn and no Phase 6 clip generated.
-> The open questions at the end must be settled first.
+> The open questions are settled (26 Nov 2026); the order is: register, then draw, then amend with the drawn uids.
 
 ## Phase 6: depth-matched camera scale + masked-start guidance, confirmation on PersistBench (registered <date>, before any Phase 6 case is drawn) (Hans)
+
+**Order.** This registration (the filters, the draw rules and seed 6) is committed to `PREREG.md` BEFORE
+`draw_p6.py` runs. The drawn uids (selection and spares, with the draw log's sha256) then go into a dated entry under
+*Phase 6 — Amendments*, committed before any Phase 6 caption, guide or clip. The draw scans hans_e1 files for used
+cases, so no Phase 6 uid is written outside `p6/` before it runs.
 
 **Question.** On 20 fresh static cases, does `ttm_masked_scale` (the arm the Phase 5 screen carried) raise
 PersistBench's hidden-frame scores for ReCamMaster, without lowering its visible-frame scores? Phase 5 was a screen
@@ -30,6 +35,10 @@ the count removed (`p6/p6_draw_log.txt`):
    is >= 0.3, as `data/cases/README.md` defines it; only `subset, uid, video, hidden_frames, n_hidden` are read).
 3. **s in [0.5, 15] and not at the edge of its fit range** (the CSV's own `scale_at_edge`).
 4. **frame-0 mask usable**: mask area 0.5%-40% of the frame, a finite Depth Pro median inside it, Z_input > 0.
+   4b. **frame-0 mask inside the image**: `frame0_state == "ok"` (the input frame-0 mask touches no image border;
+   the rule of `input_depth_all.py`'s `usable` flag, as Phase 4). **Fallback:** if fewer than 60 cases would remain
+   after all seven filters, border masks are allowed (`frame0_state` in {ok, border}; tiny or empty masks stay out)
+   and the log says so. The fallback is decided from counts alone, before the seeded generator is created.
 5. **not from a Test video** (`data/cases/test_candidates.csv`), following Phase 3 ("none from a Test video"): E4's
    cases stay untouched.
 6. **not from a used video**: a source video (YouTube id) is excluded entirely if ANY of its cases appears in an
@@ -58,10 +67,11 @@ mask_area, rank). Rerunning gives the same files. No score enters the draw.
 - **Prompts:** a caption per case drafted by Claude Code from the input video's frames only, reviewed by Hans,
   committed before any Phase 6 clip (as E2C and Phase 3).
 
-**Clips.** 20 cases x 2 arms x seed 0 = 40 finished 50-step clips, 832x480, 81 frames, on a Colab L4
+**Clips.** One seed: 20 cases x 2 arms x seed 0 = 40 finished 50-step clips, 832x480, 81 frames, on a Colab L4
 (~33 min per clip: ~22 h of generation over 2-3 resumable sessions). All generation first, then scoring.
 Experiment `hans_e1_ttm_p6`. Budget: ~55 of the 77 Colab units left (generation ~46, guides / scoring / checks the
-rest; the scoring cost per clip is measured by the Phase 6 smoke test first).
+rest; the scoring cost per clip is measured by the Phase 6 smoke test first). **Why one seed:** two seeds (80 clips)
+would need ~88 units, more than the 77 available.
 
 **Scoring.** PersistBench's own three metrics through `vmem.metrics.pipeline`, judge `qwen3vl-8b-local` (tier A;
 never compared with tier B or the paper's numbers), served by vLLM in fp8 on the same L4 (settings as the smoke
@@ -103,7 +113,11 @@ seed 0):
   Phase 4's later exploratory rho(D) curve also peaked at D = 15 (the wording in the Phase 5 registration), which
   agrees with H1 but is not its source. Phase 6 cases are fresh for generation (no hans_e1 clip, guide or tower.py
   check, and no case from a video used before).
-- One seed (Phase 3 had two); case-level noise and seed noise are not separated.
+- One seed (Phase 3 had two; two would not fit the budget): case-level noise and seed noise are not separated.
+- **Small-object skew.** Filter 4b drops objects whose frame-0 mask touches the image border; large objects and
+  objects near the frame edge are the ones most likely to touch it, so the cases lean towards smaller, more central
+  objects than the static population. The log reports how many filter 4b removed (and whether the fallback was used);
+  the result holds for that kind of case and may not carry over to large or edge objects.
 - Static scenes only; tier A judge (8B), lenient on permanence, so permanence is secondary.
 - Z_input is only as good as s; the [0.5, 15] range was found post hoc in Phase 4 (applied as a filter in Phase 5).
 - The guide is drawn at the true cameras while the conditioning is scaled; the two may disagree (part of the arm).
@@ -114,18 +128,14 @@ seed 0):
 
 ---
 
-## Open questions for Hans (settle before registering; delete this section then)
+## Decisions taken on this draft (26 Nov 2026; delete this section when registering)
 
-Answered 26 Nov 2026 (applied above): exclusion by source video, not uid; the "no Test video" filter kept, following
-Phase 3; score-bearing lists read only as uid-only copies (`p6/extract_used_uids.py`); the provenance of 15 stated
-(fixed before Phase 4 outcomes as H1, registered and tested in Phase 4 at a780aa7, not tuned). Still open:
-
-1. **Border masks.** Filter 4 follows the spec (area + finite depth). `input_depth_all.py`'s `usable` flag also
-   requires `frame0_state == "ok"` (Phase 4 treated a frame-0 mask touching the image border as unusable). Add it?
-2. **Registration before the draw.** Phase 3 was registered "before any Phase 3 case is drawn". Proposed order:
-   review this draft -> copy into PREREG.md and commit -> run `draw_p6.py`. Note: the draw scans hans_e1 files for
-   used cases, so it must run before any Phase 6 uid is written outside `p6/` (or the rerun would exclude them).
-3. **One seed or two.** 40 clips fit the budget; 80 do not. One seed is drafted.
+- Exclusion by source video, not uid; the "no Test video" filter kept, following Phase 3; score-bearing lists read
+  only as uid-only copies (`p6/extract_used_uids.py`); the provenance of 15 stated (fixed before Phase 4 outcomes as
+  H1, registered and tested in Phase 4 at a780aa7, not tuned; amendment under Phase 5 in `PREREG.md`).
+- Frame-0 rule: `frame0_state == "ok"` required (filter 4b), with the border fallback below 60 cases.
+- Order: register (rules + seed) -> draw -> amendment with the drawn uids -> captions, guides, clips.
+- One seed (seed 0), 20 cases x 2 arms: two seeds ~88 units > 77 available.
 
 ## Checklist: remaining steps (planned, not built)
 
@@ -134,10 +144,13 @@ Times are estimates; units on a Colab L4 at ~2.1 units/h (Phase 5: 7 h ~ 15 unit
 - [ ] **0. Depth job finishes.** `input_depth_all.py` stopped at 266 / 945 rows (26 Nov, ~02:46); rerun the same
       command, it skips done uids. ~679 cases x ~64 s on MPS ~ 12 h. Then run it once with
       `--check-ttm <Phase 3 guides>` (the 5% check against the Phase 0/3 guides).
-- [ ] **1. Register** (open question 2): this draft into PREREG.md, commit, push. 10 min.
+- [ ] **1. Register**: this draft into PREREG.md (without the decisions section and this checklist), commit, push,
+      BEFORE the draw. 10 min.
 - [ ] **2. Draw.** (`p6/used_uids/*.txt` already written by `extract_used_uids.py`, 26 Nov.)
       `python notebooks/hans_e1/p6/draw_p6.py` -> `p6_selection.csv`, `p6_spares.csv`,
-      `p6_draw_log.txt`; Hans reads the log; commit. < 1 min to run, 15 min to review.
+      `p6_draw_log.txt`; Hans reads the log (filter 4b count, fallback or not); then a dated amendment under
+      *Phase 6 — Amendments* listing the 20 + 6 uids and the log's sha256, committed with the three files, before
+      any caption, guide or clip. < 1 min to run, 15 min to review.
 - [ ] **3. Media prep** (Mac, CPU): `prepare_spare.py` for the 20 + 6 cases from the archive (prepared media under
       a new `data/static/<uid>/`, as Phase 3's spares), then the scoring dataset (`vmem.data.scoring_dataset`
       `build_cases` + `write_index` + `check`, into `~/pb_p6_dataset`). Replacement rule (a) applied here. ~1-1.5 h.

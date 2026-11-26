@@ -24,13 +24,13 @@ def uid(cat: str, vid: int, clip: int = 1, obj: int = 0) -> str:
     return f"{cat}_v{vid:010d}_{clip:07d}_obj_{obj:04d}"
 
 
-def row(u: str, s=2.0, edge=False, mask=0.05, rad=5.0, error="") -> dict:
+def row(u: str, s=2.0, edge=False, mask=0.05, rad=5.0, error="", state="ok") -> dict:
     r = dict.fromkeys(COLUMNS, "")
     if error:
         r.update(uid=u, error=error)
         return r
     r.update(uid=u, s=s, scale_sharpness=2.0, scale_at_edge=edge, s_in_range=dp.S_RANGE[0] <= s <= dp.S_RANGE[1],
-             fx=500.0, f_est=500.0, mask_frac=mask, frame0_state="ok", dp_radial_median=rad, Z_input=s * rad,
+             fx=500.0, f_est=500.0, mask_frac=mask, frame0_state=state, dp_radial_median=rad, Z_input=s * rad,
              usable=True, seconds=1.0, label="synthetic")
     return r
 
@@ -122,6 +122,7 @@ def test_each_filter_removes_exactly_its_cases(tmp_path):
         "mask_small": row(uid("CatC", 906), mask=0.004),
         "mask_big": row(uid("CatC", 907), mask=0.41),
         "no_depth": row(uid("CatC", 908), rad=float("nan")),
+        "border": row(uid("CatC", 913), state="border"),
         "used": row(uid("CatD", 909)),
         "test_video": row(uid("CatD", 910, clip=5)),
     }
@@ -134,15 +135,42 @@ def test_each_filter_removes_exactly_its_cases(tmp_path):
     cases = pd.read_csv(table, usecols=dp.CASE_COLUMNS, dtype=str, keep_default_na=False)
     test_vid = dp.parse_uid(bad["test_video"]["uid"])[1]
     used_vid = dp.parse_uid(bad["used"]["uid"])[1]
-    sel, spares, steps = dp.draw(t, cases, {used_vid}, {test_vid})
+    sel, spares, steps = dp.draw(t, cases, {used_vid}, {test_vid}, min_after_frame0=0)
     removed = [r for _, _, r, _ in steps]
-    assert removed == [1, 2, 3, 3, 1, 1, 0]                                     # filters 1-7 in order
-    assert "Test video" in steps[4][0] and "used video" in steps[5][0]
+    assert removed == [1, 2, 3, 3, 1, 1, 1, 0]                                  # filters 1-4, 4b, 5-7 in order
+    assert steps[4][0].startswith("4b") and "FALLBACK" not in steps[4][0]
+    assert "Test video" in steps[5][0] and "used video" in steps[6][0]
     survivors = set(sel.uid) | set(spares.uid)
     assert not survivors & {r["uid"] for r in bad.values()}
     assert steps[-1][3] == len(keep) + len(edges_ok)                            # inclusive bounds kept
     assert np.allclose(sel.factor, 15 / sel.z_input) and list(sel.columns) == [
         "uid", "category", "video_id", "s", "z_input", "factor", "mask_area", "rank"]
+
+
+def test_frame0_rule_keeps_only_ok_masks_and_falls_back_to_border_below_the_minimum(tmp_path):
+    ok = pool(2, 5)                                                             # 10 videos, frame-0 mask ok
+    border = [uid("CatA", 700 + i) for i in range(20)]                         # 20 more videos, masks at the border
+    tiny = [uid("CatB", 800)]
+    rows = [row(u) for u in ok] + [row(u, state="border") for u in border] + [row(u, state="tiny") for u in tiny]
+    depth, table, root, dc = world(tmp_path, rows)
+    t = dp.load_depth(depth)
+    cases = pd.read_csv(table, usecols=dp.CASE_COLUMNS, dtype=str, keep_default_na=False)
+
+    sel, sp, steps = dp.draw(t, cases, set(), set(), n=8, n_spares=2, min_after_frame0=10)   # 10 >= 10: strict
+    assert set(sel.uid) | set(sp.uid) <= set(ok)
+    assert steps[4][2] == 21 and "FALLBACK" not in steps[4][0]
+    assert not any(name.startswith("note:") for name, *_ in steps)
+
+    sel, sp, steps = dp.draw(t, cases, set(), set(), n=8, n_spares=2, min_after_frame0=11)   # 10 < 11: fallback
+    assert "FALLBACK" in steps[4][0] and steps[4][2] == 1                       # only the tiny mask removed
+    notes = [name for name, *_ in steps if name.startswith("note:")]
+    assert len(notes) == 1 and "10 cases would remain" in notes[0]
+    assert steps[-1][0].startswith("7") and steps[-1][3] == 30
+
+    out = tmp_path / "out"                                                      # the log says so (default 60)
+    assert dp.main(argv(depth, table, root, dc, out, len(rows))) == 0
+    log = (out / "p6_draw_log.txt").read_text()
+    assert "FALLBACK: border masks allowed" in log and "fell back to allowing border masks" in log
 
 
 # ------------------------------------------------------------------------------------------ exclusion

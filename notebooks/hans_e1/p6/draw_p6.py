@@ -16,6 +16,10 @@ Filters, in this order, each logged with the count it removes:
   2. static with hidden    subset == static, n_hidden >= 1 and a hidden_frames window, in the case table
   3. s in range, not edge  0.5 <= s <= 15 and scale_at_edge is False (the CSV's own edge flag)
   4. frame-0 mask usable   0.005 <= mask_frac <= 0.40, dp_radial_median finite, Z_input finite and > 0
+  4b. frame-0 mask inside  frame0_state == "ok" (the mask touches no image border; input_depth_all.py's `usable`
+                           rule). Fallback, decided before any random step: if fewer than MIN_AFTER_FRAME0 (60) cases
+                           would remain after all filters (filter 7 included: the number of distinct videos left),
+                           border masks are allowed (frame0_state in {ok, border}) and the log says so
   5. not a Test video      no case from a video of data/cases/test_candidates.csv (as Phase 3: E4 stays untouched)
   6. no used video         no case from a source video (YouTube id) that has a case in any earlier hans_e1 study or
                            in data/cases/{dev,smoke,request_46}.csv: the whole video is excluded, not just the uid
@@ -57,6 +61,9 @@ S_RANGE = (0.5, 15.0)
 MASK_RANGE = (0.005, 0.40)
 D_ASSUMED = 15.0                                       # factor = 15 / Z_input (Phase 5)
 SUBSET = "static"
+MIN_AFTER_FRAME0 = 60                                  # filter 4b falls back to allowing border masks below this
+FRAME0_STRICT = ("ok",)
+FRAME0_FALLBACK = ("ok", "border")                     # tiny / empty masks stay out either way
 
 # Every CSV under notebooks/hans_e1/ (outside p6/) must be in exactly one of these three lists; draw_p6 refuses to
 # run otherwise, so a new list of used cases cannot be missed silently.
@@ -269,9 +276,9 @@ def load_depth(path: Path) -> pd.DataFrame:
     return t
 
 
-def draw(depth: pd.DataFrame, cases: pd.DataFrame, used_vids: set[str], test_videos: set[str],
-         seed: int = SEED, n: int = N_CASES, n_spares: int = N_SPARES) -> tuple[pd.DataFrame, pd.DataFrame, list]:
-    """(selection, spares, [(filter, before, removed, after)])."""
+def _filters(depth: pd.DataFrame, cases: pd.DataFrame, used_vids: set[str], test_videos: set[str],
+             frame0_states: tuple[str, ...]) -> tuple[pd.DataFrame, list]:
+    """Filters 1-6 (with 4b allowing frame0_states): (survivors, [(filter, before, removed, after)])."""
     steps = []
     t = depth.copy()
 
@@ -292,12 +299,30 @@ def draw(depth: pd.DataFrame, cases: pd.DataFrame, used_vids: set[str], test_vid
     z = t.Z_input
     step(f"4 frame-0 mask usable (area {MASK_RANGE[0]:.1%}-{MASK_RANGE[1]:.0%}, finite Depth Pro median, Z_input > 0)",
          t.mask_frac.between(*MASK_RANGE) & np.isfinite(t.dp_radial_median) & np.isfinite(z) & (z > 0))
+    label = " or ".join(frame0_states)
+    fallback = "" if tuple(frame0_states) == FRAME0_STRICT else " (FALLBACK: border masks allowed)"
+    step(f"4b frame-0 mask state {label}{fallback}",
+         t.frame0_state.astype(str).str.strip().isin(set(frame0_states)))
     parsed = t.uid.map(parse_uid)
     t["category"] = parsed.str[0]
     t["video_id"] = parsed.str[1]
     step("5 not from a Test video (data/cases/test_candidates.csv; as Phase 3)", ~t.video_id.isin(test_videos))
     step("6 not from a used video (any case of the video in an earlier hans_e1 study or data/cases table)",
          ~t.video_id.isin(used_vids))
+    return t, steps
+
+
+def draw(depth: pd.DataFrame, cases: pd.DataFrame, used_vids: set[str], test_videos: set[str],
+         seed: int = SEED, n: int = N_CASES, n_spares: int = N_SPARES, min_after_frame0: int = MIN_AFTER_FRAME0
+         ) -> tuple[pd.DataFrame, pd.DataFrame, list]:
+    """(selection, spares, [(filter, before, removed, after)]). The 4b fallback is decided from counts alone (the
+    videos left after filters 1-6 = the cases left after filter 7), before the generator is created."""
+    t, steps = _filters(depth, cases, used_vids, test_videos, FRAME0_STRICT)
+    if t.video_id.nunique() < min_after_frame0:
+        strict_n = t.video_id.nunique()
+        t, steps = _filters(depth, cases, used_vids, test_videos, FRAME0_FALLBACK)
+        steps.append((f"note: with frame0_state ok only, {strict_n} cases would remain after filter 7 "
+                      f"(< {min_after_frame0}); filter 4b fell back to allowing border masks", 0, 0, 0))
 
     rng = np.random.default_rng(seed)
     before = len(t)
@@ -329,7 +354,8 @@ def write_log(path: Path, depth_csv: Path, n_rows: int, steps: list, report: lis
              f"(columns {', '.join(CASE_COLUMNS)}; {universe_n} uids)",
              f"seed: numpy default_rng({SEED}); {N_CASES} cases + {N_SPARES} spares", "",
              "Filters (before -> removed -> after):"]
-    lines += [f"  {name}: {b} -> -{r} -> {a}" for name, b, r, a in steps]
+    lines += [f"  {name}" if name.startswith("note:") else f"  {name}: {b} -> -{r} -> {a}"
+              for name, b, r, a in steps]
     lines += ["", "Files read for filter 6 (source videos found / of them among the static cases' videos):"]
     lines += [f"  {name}: {f} / {h}" for name, f, h in report]
     lines += [f"  used videos in all: {used_n} | Test videos (filter 5): {len(test_videos)}", "",

@@ -1244,6 +1244,16 @@ counted over the 12 cases; with iou_hidden. **Secondary outcome.** Mean iou_visi
 - The combined arm pairs a guide drawn at the true cameras with scaled camera conditioning; the two may disagree,
   which is part of what the arm tests.
 
+### Phase 5 — Amendments (Hans)
+
+- **26 Nov 2026, after the Phase 5 screen; a correction of provenance, the registered text above is unchanged.**
+  The constant 15 was not chosen by Phase 4's rho(D) analysis. It was fixed by the E3T pilot ("the pilot suggested
+  D = 15", hypothesis H1) and registered in Phase 4 as the predictor M(15) before any Phase 4 outcome was read
+  (commit a780aa7). Phase 4's rho(D) analysis tested it (part F, exploratory: the curve peaked at D = 15); it did not
+  choose it. Where the text above says "the constant 15 comes from Phase 4's rho(D) analysis" or "from Phase 4's
+  analysis of the archive", read "fixed by the E3T pilot, registered and tested in Phase 4". The Phase 5 arms,
+  cases and decision rule are unaffected.
+
 ## Phase 5 — result (screen, step-10 previews)
 - **Run:** Colab L4, 12 cases x 4 arms x 1 seed = 48 step-10 previews, experiment `hans_e1_ttm_p5`, configs
   `p5/p5_x1.yaml`, `p5/p5_scale.yaml`, `p5/p5_ttm_masked.yaml`, `p5/p5_ttm_masked_scale.yaml`.
