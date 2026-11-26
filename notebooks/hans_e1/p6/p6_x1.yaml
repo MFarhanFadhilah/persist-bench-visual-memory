@@ -1,0 +1,28 @@
+# hans_e1 Phase 6 (registered: PREREG.md "Phase 6: depth-matched camera scale + masked-start guidance, confirmation
+# on PersistBench"): arm x1.0 -- plain ReCamMaster, requested cameras as given (p6_cases.csv), FINISHED 50-step clips.
+# Notebook: p6/p6_colab.ipynb (Colab L4, 3 blocks by slot, both arms of a block in one session). Read-out:
+# p6/p6_read.py. Tables: p6/p6_prepare.py. As p5/p5_x1.yaml, without stop_after.
+# The case table and the block's uids are given with --set cases.table=... cases.uids=[...]
+inherit: ../../../configs/base.yaml     # kept in notebooks/hans_e1/ so Phase 6 touches only notebooks/
+experiment: hans_e1_ttm_p6
+
+model:
+  loader: null
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<p6_cases.csv>
+  uids: null                         # replaced per block by --set cases.uids=[...] (p6_slots.csv)
+
+conditions:
+  - name: x1.0
+
+seeds: [0]
+
+# no hooks: every clip runs all 50 steps (finished clips)
+
+compute:
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # nominal, as Phase 5 (Colab bills compute units); TODO: verify
+  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4 (Phase 2; the Phase 6 smoke measures it again)
+  vae_minutes: 1.9
+  load_minutes: 7
+  max_usd: 11.00                     # one arm, 20 clips ~ $9.9 at the figures above; a block (<= 7 clips) ~ $3.5

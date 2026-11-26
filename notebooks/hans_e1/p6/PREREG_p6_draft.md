@@ -179,10 +179,9 @@ seed 0):
 
 Times are estimates; units on a Colab L4 at ~2.1 units/h (Phase 5: 7 h ~ 15 units).
 
-- [ ] **0. Depth job finishes.** `input_depth_all.py` stopped at 266 of 945 rows (26 Nov, ~02:46) and was
-      restarted; it skips done uids. Its log counts the cases to do: 942 = 945 minus 3 done before the first start,
-      so the finished CSV has 945 rows and the draw's 945-row check is correct. ~679 cases x ~64 s on MPS ~ 12 h. Then run it once with
-      `--check-ttm <Phase 3 guides>` (the 5% check against the Phase 0/3 guides).
+- [x] **0. Depth job finished** (26 Nov 2026): `input_depth_all.csv` has 945 rows, 0 errors. `--check-ttm` against
+      the Phase 3 guides: 16/26 within 5%; 10 differ, 8 of them by about one s-grid step (x1.105), attributed to the
+      pod's CUDA fp16 Depth Pro vs the Mac's MPS fp32. Therefore Phase 6 guides are built on the Mac (step 6).
 - [x] **1. Register**: this draft into PREREG.md (without the decisions section and this checklist), commit, push,
       BEFORE the draw (26 Nov 2026, "Phase 6: registered (before draw)").
 - [ ] **2. Draw.** (`p6/used_uids/*.txt` already written by `extract_used_uids.py`, 26 Nov.)
