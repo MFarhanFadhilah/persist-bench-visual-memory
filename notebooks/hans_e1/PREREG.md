@@ -1497,3 +1497,13 @@ seed 0):
   4. short `Entertainment_saZ0hvsOAc4_0000066_obj_0008`
   5. long  `Film_Animation_Of4mvIJU-Uw_0000004_obj_0019`
   6. short `Science_Technology_f55viXjJ_FA_0000012_obj_0006`
+- **26 Nov 2026, replacement rule (c), decided by Hans from the input videos only, before any Phase 6 clip**
+  (`p6/p6_replacements.csv`):
+  - #16 `Travel_Events_UZS-E4-XEwQ_0000004_obj_0011` (short): crowd of moving people and dark scene -> replaced by
+    the best-ranked unused Travel_Events spare, spare 3 `Travel_Events_ALayBSMX0gc_0000029_obj_0000` (**long**).
+    The selection's path strata become **11 long / 9 short** (registered 10 / 10); not rebalanced, because the
+    registered rule replaces within the category, not the stratum.
+  - #17 `Entertainment_UjcpPNMb0qo_0000059_obj_0005` (short): crowd of moving people and dark scene -> replaced by
+    the best-ranked unused Entertainment spare, spare 4 `Entertainment_saZ0hvsOAc4_0000066_obj_0008` (short).
+  Both replacements take slots 16 and 17 (generation block 3). Unused spares left: 1 (Howto_Style, long),
+  2 (Film_Animation, short), 5 (Film_Animation, long), 6 (Science_Technology, short).
