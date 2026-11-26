@@ -1264,3 +1264,30 @@ counted over the 12 cases; with iou_hidden. **Secondary outcome.** Mean iou_visi
     dissolves into noise by frames 48-80, not because of tracking.
 - **Caveat:** step-10 previews show position only; appearance and permanence need finished 50-step clips. This is a
   screen, not a confirmation.
+
+## Phase 6 smoke (exploratory, not a test) (registered 26 Nov 2026, before any Phase 6 clip) (Hans)
+**Purpose.** Before Phase 6 spends ~50 Colab units: (a) does PersistBench tier-A scoring (SAM2 + DINOv3 + DINOv2 +
+the `qwen3vl-8b-local` judge, served by vLLM with `--quantization fp8` on the same GPU) run on ONE Colab L4, and how
+long per clip per stage (stage / evaluate / aggregate) and how much GPU memory does it take? (b) Do the step-10
+failures of Phase 5 survive into a finished 50-step clip?
+
+**Cases** (full uids as in `p5/p5_selection.csv`; table `p6/p6_smoke_cases_scaled.csv` = those 2 rows of
+`p5/p5_cases_scaled.csv`, unchanged):
+- `Film_Animation_-z6sQledZC0_0000022_obj_0022`: failed in every Phase 5 arm; the frame dissolved into noise.
+- `Film_Animation_WdsXZqv1Rrg_0000009_obj_0002`: possible regression in the carried arm (a tent left of the target
+  in the preview).
+
+**Clips.** Arm `ttm_masked_scale` (the arm Phase 5 carried: Time-to-Move 3 / 7 with `masked_start`, the Phase 3
+guides, camera translations x 15 / Z_input), seed 0, all 50 steps (finished clips): 2 clips. Config
+`p6/p6_smoke_full.yaml` (= `p5/p5_ttm_masked_scale.yaml` without `stop_after`), experiment `hans_e1_p6_smoke`,
+notebook `p6/p6_smoke_colab.ipynb` (Colab L4, about 3 h, about 6 units). Scoring dataset: the same 2 cases taken
+unchanged from the Phase 3 scoring dataset (`p6/p6_smoke_dataset.py`).
+
+**What is read.** Operational facts only: seconds per stage, peak GPU memory, whether the vLLM server starts at the
+chosen memory share, and PASS / FAIL (PASS if both clips get a `result.json` and the run a `results.json` without
+error). The notebook looks at the mask sheets and at the Phase 5 preview above the finished clip, by eye.
+**The PersistBench scores are not printed, not read and not used for any decision**: they stay on Drive.
+tower.py's numbers are written to Drive and not printed.
+
+**Not confirmatory.** Both cases were in the Phase 5 screen (and in Phase 3), so nothing here is evidence for or
+against `ttm_masked_scale`; Phase 6 is drawn from fresh cases.
