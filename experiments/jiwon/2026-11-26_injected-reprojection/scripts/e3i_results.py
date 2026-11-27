@@ -7,8 +7,8 @@ Per clip:
   latent frame; IoU with the reference mask per latent frame; in place in the hidden frames (Hans's E2 rule: present in
   >= half of them and mean IoU >= 0.15). Primary.
 - the picture: PSNR against the reference footage per video frame, separately where the target was known (the
-  injected layout: did it survive?) and where it was not (what the model had to supply), mean over video frames 20-80;
-  also for the decoded clean-video estimates at steps 9, 10, 15, 25.
+  injected layout: did the model take it up?) and where it was not (what the model had to supply), mean over video
+  frames 20-80; for the clip (the step-10 estimate: the run stops after step 10) and the decoded step-9 estimate.
 Writes $E3M_RESULTS/analysis/e3i_results.json and $E3M_RESULTS/figures/e3i_strip.jpg.
 """
 import json
@@ -29,7 +29,7 @@ import e3o_measure as m  # noqa: E402
 CASES = {"kept": ("People_Blogs_4AEMa_Zt4_4_0000007_obj_0000", "64-80"),
          "lost": ("Film_Animation_vwTFMeeFads_0000017_obj_0003", "60-80")}
 CONDS = ["free", "inject10", "inject10_rotonly"]
-STEPS = [9, 10, 15, 25]
+STEPS = [9]                     # video.mp4 is the step-10 estimate (stop_after 10); step 9 decoded beside it
 LATE = range(20, 81)
 G = TokenGrid()
 TRACKER = Path(__file__).resolve().parents[2] / "2026-10-29_e3k-cut-e3s-screen" / "scripts" / "track_output_object.py"

@@ -156,3 +156,30 @@ All before any clip, 26 Nov 2026:
    the two views share their centre, the reprojection became an exact rotation with no depth. The truth for every
    measure became the reference footage, so the target is no longer its own yardstick. The primary reading became the
    object's placement in the hidden frames.
+5. **Every clip stops after step 10 (26 Nov 2026, 22:28 EST, Jiwon, before any clip).**
+   - **The clip:** the video is the clean-video estimate at step 10, the first step after release: the model's own
+     picture right after the last held step. Step 9, the last held step, is decoded beside it (`tweedie` steps 9 and
+     10, `stop_after: 10`). Tested: the stop reads the latent held after step 9, the hook still records
+     `into_model_max_gap`, and the scheduler comes off (`tests/test_inject.py`).
+   - **The question this first run answers:** does the model take up the injected layout at all, even though the
+     target is only 0.4-4.8 % of the held cells?
+   - **Deferred to full clips** if it does: whether the layout survives the free steps 10-49.
+   - **Readings, adjusted:**
+     - Primary: the object's placement against the reference mask (IoU, hidden and visible latent frames) in the
+       step-10 estimate.
+     - Presence in the hidden frames is reported with care: step-10 previews show placement reliably but can show an
+       object present that the finished clip loses (E3M check).
+     - Reading 2: PSNR against the reference on the known pixels of the step-10 estimate, injected minus `free`, with
+       the same thresholds.
+     - Readings 3 and 4 as before, on the step-10 estimates.
+   - **Budget:** 6 step-10 previews (`--dry-run`: 54 min + 7 min load), plus 6 step-9 decodes: about 1 h, about
+     $0.90; cap $1.50.
+6. **Scope of the method (clarification, no change to this run).** The method is general: requested and input cameras
+   may differ in both rotation and translation at each moment. The per-frame camera-to-camera transform then has a
+   turning part, exact with no depth, and a moving part that shifts each point by about (distance moved) / (its
+   depth), from the input's own stereo depth. Regions the requested camera sees that the input frame does not are
+   unknown, including those behind nearer objects. `vmem/data/reproject.py` implements and tests both parts.
+   PersistBench's two views share their centre, so this run exercises only the turning part. Testing the moving part
+   needs pairs where the requested camera really stands elsewhere, with real footage from there as the truth (for
+   example ReCamMaster's MultiCamVideo); the target builder would then take a depth map instead of refusing pairs
+   whose centres differ.

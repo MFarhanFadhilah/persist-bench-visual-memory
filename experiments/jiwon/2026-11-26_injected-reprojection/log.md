@@ -39,3 +39,6 @@
 - Truth = the reference footage. Primary = the object in place in the hidden frames (Hans's rule); secondary = PSNR
   vs reference on known pixels, injected minus free.
 - Old E3O-based targets (`e3i_side1_*`) deleted from the media folders.
+- **Amendment 5 (Jiwon, before any clip):** step-10 previews (stop after step 10; step 9 decoded too). Question: does
+  the model take up the faint injected layout at all? ~1 h, ~$0.90. Amendment 6 clarifies the method is general
+  (rotation and translation); this run exercises only the rotation case.

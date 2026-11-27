@@ -181,3 +181,25 @@ def test_inject_needs_a_target():
     no_target = TokenInfo(num_frames=F, per_frame=h * w, query_idx=np.arange(1), query_frame=np.zeros(1, int))
     with pytest.raises(ValueError, match="target"):
         HookManager(pipe, {"inject": {"video": "t.mp4", "mask": "t.npz", "until_step": 5}}, STEPS, no_target)
+
+
+def test_stopping_after_step_10_reads_the_model_right_after_release():
+    """E3I amendment 5: tweedie stop_after 10 with inject until_step 10. Step 10 is the first free step: its x0 comes
+    from the latent held after step 9, the hook still checks what reached the model, then the run stops."""
+    from vmem.models.hooks import EarlyStop
+
+    z = torch.randn(1, 16, F, h, w, generator=torch.Generator().manual_seed(11))
+    pipe = FakePipe(z)
+    cfg = {"inject": {"video": "t.mp4", "mask": "t.npz", "until_step": 10},
+           "tweedie": {"steps": [9, 10], "stop_after": 10}}
+    hooks = HookManager(pipe, cfg, STEPS, tokens(known_left_half()))
+    try:
+        with pytest.raises(EarlyStop) as stop:
+            denoise(pipe, hooks)
+        rec = hooks.describe()["inject"]
+        kept = sorted(hooks.tweedie)
+    finally:
+        hooks.remove()
+    assert stop.value.step == 10 and kept == [9, 10]
+    assert rec["applied_steps"] == list(range(10)) and rec["into_model_max_gap"] == 0.0
+    assert "step" not in vars(pipe.scheduler)

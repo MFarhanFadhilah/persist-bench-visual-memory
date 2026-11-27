@@ -5,6 +5,7 @@
 # input = the input view, requested camera = the reference view's camera (data/cases/dev.csv). The two views share the
 # camera centre in every frame, so the input frame reprojects into the requested view by a pure rotation, exactly and
 # without depth, wherever the input sees (vmem.data.reproject; written into each case's media folder).
+# Every clip stops after step 10 (amendment 5): this first run asks whether the model takes up the layout at all.
 #   free               the dataset's requested camera, no injection (the benchmark run)
 #   inject10           the same camera; for steps 0-9 the latents are held to the reprojected input where it is known
 #                      (hooks.inject), then the model runs free
@@ -32,13 +33,14 @@ conditions:
       hooks: {inject: {video: e3i_target.mp4, mask: e3i_mask.npz, until_step: 10}}
 
 hooks:
-  tweedie:                           # the clean-video estimate at release and after: does the injected layout stay?
-    steps: [9, 10, 15, 25]
-    decode: [9, 10, 15, 25]
+  tweedie:                           # step-10 previews (prereg amendment 5): the video is the clean-video estimate
+    steps: [9, 10]                   # at step 10, the first step after release; step 9 (the last held step) is
+    decode: [9]                      # decoded too
+    stop_after: 10
 
-compute:                             # the L4: ~38.5 s per step (both CFG passes) -> ~34 min per 50-step clip
+compute:                             # the L4 as measured in E3P (8.7 min per step-10 preview)
   gpu: NVIDIA L4 (GCP g2-standard-8)
   gpu_usd_per_hour: 0.85
   est_minutes_per_clip: 34.0
   vae_minutes: 1.9
-  max_usd: 4.00
+  max_usd: 1.50

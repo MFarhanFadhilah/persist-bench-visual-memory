@@ -10,7 +10,9 @@ video frame f the camera-to-camera matrix (vmem.data.reproject) is then a pure r
 
     T_f = inv(c2w_requested,f) @ c2w_input,f = [ R_ref,f^T R_in,f | 0 ]
 
-and the reprojection is the homography K R K^-1: exact at any depth, no depth map needed. Pixels the input frame does
+and the reprojection is the homography K R K^-1: exact at any depth, no depth map needed. (The method is general:
+vmem.data.reproject also moves each point by its depth when the cameras stand apart. Such pairs need a depth map here,
+so this builder refuses them.) Pixels the input frame does
 not see (outside its view at that moment: among them the object once it has left the input view) are unknown. Built
 from the input only, its frames and cameras plus the requested camera (AGENTS.md rule 12); the reference footage
 and masks are only drawn in the check figure.
