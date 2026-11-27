@@ -145,3 +145,7 @@ and 25.
   camera input keep the injected layout better than the requested camera's translation?
 - **Captured through `generate()`:** `inject10_rotonly` gets |t| = 0 at every pose, the rotations unchanged (the
   tree still turns 67.6 deg).
+- **Correction (same day, before any clip):** the section on how faint the injected layout is gave the target's
+  weight during the injection as 5-12 %. It is 0.4 % after step 0, rising to 4.8 % after step 9 (1 - sigma_next,
+  computed from FlowMatchScheduler(shift=5, sigma_min=0, extra_one_step=True) at 50 steps). 12 % is reached only
+  after step 19, and 23 % after step 29. Nothing else changes.
