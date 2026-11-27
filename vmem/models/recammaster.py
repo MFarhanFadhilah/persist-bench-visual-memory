@@ -253,14 +253,16 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
 def case_camera(case, cfg: dict, grid: TokenGrid, translation_scale: float) -> torch.Tensor:
     """The camera the pipeline is given for ``case``, ``(1, 21, 12)`` bfloat16: its requested trajectory relative to
     ``camera_reference``'s first pose (or its own), translations times ``translation_scale``, then shifted by
-    ``sampling.camera_offset`` if set. One function for the run's camera and swap_camera's other camera, so the two
-    differ only in the factor."""
+    ``sampling.camera_offset`` if set, or with no translation at all under ``sampling.camera_rotation_only``. One
+    function for the run's camera and swap_camera's other camera, so the two differ only in the factor."""
     from vmem.data.inputs import load_camera
 
     return load_camera(case.camera, cfg["paths"]["recammaster_repo"], grid,
                        reference=getattr(case, "camera_reference", None),
                        translation_scale=float(translation_scale),
-                       offset=(cfg.get("sampling") or {}).get("camera_offset"))[None].to(torch.bfloat16)
+                       offset=(cfg.get("sampling") or {}).get("camera_offset"),
+                       rotation_only=bool((cfg.get("sampling") or {}).get("camera_rotation_only", False))
+                       )[None].to(torch.bfloat16)
 
 
 def generate(pipe, case, cfg: dict, hooks: HookManager | None):

@@ -16,7 +16,7 @@ import imageio.v2 as imageio
 import numpy as np
 
 SCENES = {"near": "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001", "far": "Film_Animation_vwTFMeeFads_0000017_obj_0003"}
-CONDS = ["free", "inject10", "inject10_inputcam"]
+CONDS = ["free", "inject10", "inject10_rotonly"]
 STEPS = [9, 10, 15, 25]
 LATE = range(20, 81)
 NAME = "e3i_side1"
@@ -61,7 +61,7 @@ def main() -> int:
             rows.append((c, final))
             print(f"{role:<5} {c:<18} PSNR vs target, frames 20-80: final {r['psnrLate']:5.1f} dB | "
                   + " ".join(f"s{s} {r.get(f'psnrLate_s{s}', float('nan')):5.1f}" for s in STEPS))
-        for c in ("inject10", "inject10_inputcam"):
+        for c in ("inject10", "inject10_rotonly"):
             delta = res[f"{role}/{c}"]["psnrLate"] - res[f"{role}/free"]["psnrLate"]
             reading = "kept" if delta >= 3 else "snapped back" if delta <= 1 else "partly kept"
             res[f"{role}/{c}"].update({"deltaVsFree": delta, "reading": reading})

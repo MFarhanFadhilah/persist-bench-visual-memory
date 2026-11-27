@@ -25,3 +25,6 @@
   - `e3o_truth.py` paths from the environment (rule 7); depth decompressed once.
   - Noted in the prereg: the injection is faint (sigma 0.952 at release); the budget includes the decodes (~$3.70).
 - **Targets rebuilt** with the fixed warp: unchanged in substance (near 68 % known, far 100 %).
+- **Amendment 1 (Jiwon, before any clip):** `inject10_inputcam` -> `inject10_rotonly` (`sampling.camera_rotation_only`:
+  rotations kept, every translation 0). The input's own camera still carries its whole path, the translation the
+  model misreads.

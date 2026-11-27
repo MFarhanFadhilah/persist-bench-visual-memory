@@ -129,3 +129,19 @@ and 25.
   validity check.
 
 ## Amendments
+
+### Amendment 1 (26 Nov 2026, 21:48 EST), before any clip
+
+- **Change:** `inject10_inputcam` is replaced by `inject10_rotonly`. The model is given the requested camera's
+  rotations with every translation set to 0 (new switch `sampling.camera_rotation_only`, `vmem/data/cameras.py`,
+  tested in `tests/test_cameras.py`), plus the same injection.
+- **Why (Jiwon):** the input's own camera still carries the input's whole path (23 units for the dam), the very
+  translation ReCamMaster misreads. Rotation-only is the formulation's intent: geometry does all the translating
+  through the injected layout, and the model only turns and fills.
+- **Caveat:** in ReCamMaster's convention, zero translation literally means "stay at the input's first-frame
+  position", which a moving input contradicts. For the dam, the model barely perceives the input's movement, so
+  this should conflict least. For the near tree, whose movement is plainly visible, it may conflict more.
+- **Reading 2 becomes:** `inject10_rotonly` against `inject10`, by the same measure: does a translation-free
+  camera input keep the injected layout better than the requested camera's translation?
+- **Captured through `generate()`:** `inject10_rotonly` gets |t| = 0 at every pose, the rotations unchanged (the
+  tree still turns 67.6 deg).

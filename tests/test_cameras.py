@@ -222,3 +222,43 @@ def test_run_refuses_a_malformed_offset(tmp_path, capsys):
                    "      sampling:\n        camera_offset: {left: 4}\n")
     assert main(["--config", str(cfg), "--dry-run"]) == 2
     assert "camera_offset" in capsys.readouterr().out
+
+
+def test_rotation_only_keeps_the_turns_and_drops_every_translation():
+    t = yaw(np.linspace(0, 40, 21))
+    t[:, :3, 3] = np.c_[np.linspace(0, 9, 21), np.zeros(21), np.linspace(0, -23, 21)]   # a long path, as vwTFM
+    base = relative_poses(t, t)
+    rot = relative_poses(t, t, rotation_only=True)
+    assert np.allclose(rot[:, :3, :3], base[:, :3, :3]) and np.allclose(rot[:, :3, 3], 0)
+    assert np.abs(base[:, :3, 3]).max() > 20
+    for bad in ({"translation_scale": 0.5}, {"offset": {"x": 1.0}}):
+        with pytest.raises(ValueError, match="camera_rotation_only"):
+            relative_poses(t, t, rotation_only=True, **bad)
+
+
+def test_load_camera_rotation_only(tmp_path):
+    torch = pytest.importorskip("torch")
+    from vmem.data.inputs import load_camera
+    from vmem.data.tokens import TokenGrid
+
+    g = TokenGrid()
+    t = yaw(np.linspace(0, 30, g.num_video_frames))
+    t[:, 2, 3] = np.linspace(0, -12, g.num_video_frames)
+    np.save(tmp_path / "t.npy", t)
+    full = load_camera(str(tmp_path / "t.npy"), "", g, reference=str(tmp_path / "t.npy")).reshape(g.f, 3, 4)
+    rot = load_camera(str(tmp_path / "t.npy"), "", g, reference=str(tmp_path / "t.npy"),
+                      rotation_only=True).reshape(g.f, 3, 4)
+    assert torch.allclose(rot[:, :, :3], full[:, :, :3]) and torch.all(rot[:, :, 3] == 0)
+    assert full[:, :, 3].abs().max() > 10
+    with pytest.raises(ValueError, match="camera_rotation_only"):
+        load_camera("preset:1", "", g, rotation_only=True)
+
+
+def test_run_refuses_rotation_only_with_a_translation_setting(tmp_path, capsys):
+    from vmem.experiments.run import main
+
+    cfg = _table(tmp_path, prompt="a street")
+    cfg.write_text(cfg.read_text() + "conditions:\n  - name: rot\n    override:\n"
+                   "      sampling:\n        camera_rotation_only: true\n        camera_offset: {x: 1.0}\n")
+    assert main(["--config", str(cfg), "--dry-run"]) == 2
+    assert "camera_rotation_only" in capsys.readouterr().out

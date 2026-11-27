@@ -8,8 +8,9 @@
 #   free               the requested camera, no injection (the E3O side1 request run to the end)
 #   inject10           the requested camera; for steps 0-9 the latents are held to the target where it is known
 #                      (hooks.inject), then the model runs free
-#   inject10_inputcam  the same injection, but the model is given the input's own camera (no extra shift): the
-#                      shift reaches it only through the injected layout (camera input and layout disagree)
+#   inject10_rotonly   the same injection, but the model is given the requested camera's rotations with no
+#                      translation at all (sampling.camera_rotation_only): every translation, the input's own path
+#                      included, reaches it only through the injected layout (prereg/E3I.md, amendment 1)
 inherit: base.yaml
 experiment: E3I
 
@@ -28,8 +29,9 @@ conditions:
     override:
       sampling: {camera_offset: {x: 1.0, ramp_latent: 5}}
       hooks: {inject: {video: e3i_side1_target.mp4, mask: e3i_side1_mask.npz, until_step: 10}}
-  - name: inject10_inputcam
+  - name: inject10_rotonly
     override:
+      sampling: {camera_rotation_only: true}
       hooks: {inject: {video: e3i_side1_target.mp4, mask: e3i_side1_mask.npz, until_step: 10}}
 
 hooks:

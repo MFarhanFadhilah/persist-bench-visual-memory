@@ -264,6 +264,16 @@ def main(argv=None):
                 print(f"REFUSING: condition {j.condition!r} has sampling.camera_translation_scale = {sc!r} "
                       f"(fill it from `python -m vmem.data.cameras --scale-report`)")
                 return 2
+        ro = j.cfg["sampling"].get("camera_rotation_only", False)
+        if not isinstance(ro, bool):
+            print(f"REFUSING: condition {j.condition!r}: sampling.camera_rotation_only must be true or false, "
+                  f"got {ro!r}")
+            return 2
+        if ro and (j.cfg["sampling"].get("camera_offset") or j.cfg["sampling"].get("camera_translation_scale",
+                                                                                  1.0) != 1.0):
+            print(f"REFUSING: condition {j.condition!r}: sampling.camera_rotation_only drops every translation, so "
+                  "it cannot be combined with camera_offset or camera_translation_scale")
+            return 2
         if j.cfg["sampling"].get("camera_offset"):
             from vmem.data.cameras import check_offset
             try:

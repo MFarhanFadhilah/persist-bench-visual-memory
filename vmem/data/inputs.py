@@ -82,14 +82,15 @@ def _parse_matrix(s: str) -> np.ndarray:
 
 
 def _relative_embedding(c2ws: list[np.ndarray], reference: np.ndarray | None = None,
-                        translation_scale: float = 1.0, offset: dict | None = None) -> torch.Tensor:
+                        translation_scale: float = 1.0, offset: dict | None = None,
+                        rotation_only: bool = False) -> torch.Tensor:
     """c2w list (one per latent frame) -> (21, 12), as get_relative_pose does.
 
     The script takes element [1] of get_relative_pose([cam0, cam_i]), i.e. inv(cam0) @ c2w_i.
     cam0 is the first target pose by default (inference script; frame 0 is then ~I), or the first
     pose of ``reference`` (training convention: the input camera; see vmem/data/cameras.py).
     """
-    rel = relative_poses(np.stack(c2ws), reference, translation_scale, offset)
+    rel = relative_poses(np.stack(c2ws), reference, translation_scale, offset, rotation_only)
     emb = torch.as_tensor(rel[:, :3, :].astype(np.float32))
     return emb.reshape(len(rel), 12)
 
@@ -121,7 +122,8 @@ def _poses(path: str, grid: TokenGrid) -> np.ndarray:
 
 
 def load_camera(spec: str, recammaster_repo: str, grid: TokenGrid, reference: str | None = None,
-                translation_scale: float = 1.0, offset: dict | None = None) -> torch.Tensor:
+                translation_scale: float = 1.0, offset: dict | None = None,
+                rotation_only: bool = False) -> torch.Tensor:
     """Returns (21, 12) float32.
 
     * ``preset:<n>``: ReCamMaster preset n (1-10), identical to --cam_type n.
@@ -149,8 +151,10 @@ def load_camera(spec: str, recammaster_repo: str, grid: TokenGrid, reference: st
             raise ValueError(f"{spec}: camera_translation_scale applies to c2w trajectories only")
         if offset:
             raise ValueError(f"{spec}: camera_offset applies to c2w trajectories only")
+        if rotation_only:
+            raise ValueError(f"{spec}: camera_rotation_only applies to c2w trajectories only")
         if spec.startswith("preset:"):
             return preset_camera(int(spec.split(":")[1]), recammaster_repo, grid)
         return torch.as_tensor(np.load(spec).astype(np.float32))
     ref = _poses(reference, grid) if reference else None
-    return _relative_embedding(list(_poses(spec, grid)), ref, translation_scale, offset)
+    return _relative_embedding(list(_poses(spec, grid)), ref, translation_scale, offset, rotation_only)

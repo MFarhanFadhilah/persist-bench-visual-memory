@@ -61,11 +61,19 @@ def check_offset(offset: dict | None) -> dict | None:
 
 
 def relative_poses(target_c2w: np.ndarray, reference_c2w: np.ndarray | None = None,
-                   translation_scale: float = 1.0, offset: dict | None = None) -> np.ndarray:
+                   translation_scale: float = 1.0, offset: dict | None = None,
+                   rotation_only: bool = False) -> np.ndarray:
     """(N, 4, 4) target poses relative to ``reference_c2w[0]`` (or ``target_c2w[0]`` if None), with
     the relative translations multiplied by ``translation_scale`` (1.0 = unchanged), then shifted by ``offset``
     (``check_offset``): the shift is applied in the origin pose's camera axes, growing linearly from nothing at
-    pose 0 to its full size at pose ``ramp_latent`` and constant after. Rotations are never changed."""
+    pose 0 to its full size at pose ``ramp_latent`` and constant after. Rotations are never changed.
+
+    ``rotation_only`` (``sampling.camera_rotation_only``): every relative translation is set to 0 and the rotations
+    kept, i.e. the camera turns as requested but stays at the origin pose's position. It cannot be combined with a
+    translation scale or an offset (both would be dropped)."""
+    if rotation_only and (translation_scale != 1.0 or check_offset(offset) is not None):
+        raise ValueError("camera_rotation_only drops every translation: it cannot be combined with "
+                         "camera_translation_scale or camera_offset")
     target = np.asarray(target_c2w, dtype=np.float64)
     origin = target[0] if reference_c2w is None else np.asarray(reference_c2w, dtype=np.float64)[0]
     rel = np.linalg.inv(origin) @ target
@@ -78,6 +86,8 @@ def relative_poses(target_c2w: np.ndarray, reference_c2w: np.ndarray | None = No
         ramp = off["ramp_latent"]
         w = np.ones(len(rel)) if ramp == 0 else np.clip(np.arange(len(rel)) / ramp, 0.0, 1.0)
         rel[:, :3, 3] += w[:, None] * np.array([off["x"], off["y"], off["z"]])
+    if rotation_only:
+        rel[:, :3, 3] = 0.0
     return rel
 
 
