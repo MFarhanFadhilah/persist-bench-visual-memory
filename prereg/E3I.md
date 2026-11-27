@@ -183,3 +183,49 @@ All before any clip, 26 Nov 2026:
    needs pairs where the requested camera really stands elsewhere, with real footage from there as the truth (for
    example ReCamMaster's MultiCamVideo); the target builder would then take a depth map instead of refusing pairs
    whose centres differ.
+7. **The winner to 50 steps; two more bad cases at step 10; the general method parked (27 Nov 2026, Jiwon, after the
+   step-10 result, before any clip of what this adds).**
+   - **(a) `inject10_rotonly` to the end** (`configs/e3i_full.yaml`, condition `inject10_rotonly_full`): the step-10
+     run's `inject10_rotonly` on the kept and lost pair, not stopped. Estimates decoded at steps 10, 25 and 40, the
+     steps E3M decoded.
+     - **Baseline, not rerun:** the existing full seed-0 clips, `outputs/E3M/baseline/<uid>_s0`. They are
+       byte-identical to E3K's hook-free clip (kept) and to E3R's (both).
+     - **Checked before this amendment:**
+       - the camera input and the source video are byte-identical at E3R's commit (2da7d69) and now;
+       - prompt, seed and sampling settings are identical in the run records;
+       - E3I's step-10 `free` clips are byte-identical to E3D's step-10 baseline.
+
+       E3M's stored step-10 previews differ from E3I's step-10 `free` clips (34-40 dB), so previews from the two paths
+       (stopped run vs. stored estimate) are not compared with each other.
+     - **Readings 1-4 as registered,** on the finished clips: `inject10_rotonly_full` against the E3M baseline, with
+       reading 2's thresholds. PSNR at steps 10, 25 and 40 is compared with E3M's decodes at the same steps (same
+       path).
+     - **The question:** does the lost tower stay in place through step 50, with the kept building still in place?
+     - **Validity:** as before (steps 0-9 applied, `into_model_max_gap` 0, target hashes kept f68a72d5a6f79252 /
+       ebfc2bc99d2b9ec4, lost 51baa45a3219bce7 / 0cd0422b6148dc05).
+   - **(b) Two more bad cases at step 10** (`configs/e3i_more.yaml`):
+     - **Cases:** the next static Dev negatives in rank order (`selection_manifest.csv`; rank 2 is the lost tower):
+       rank 4 `Science_Technology_NCV9Zaha1uY_0000035_obj_0016` and rank 6
+       `Travel_Events_yd5rmt7dn0s_0000035_obj_0001`. Negative means ReCamMaster failed in Guangzhao's scores.
+     - **Media:** the team's prepared Dev media (`pb_prepared.zip` on the team Drive), `vmem.data.prepare` output like
+       every Dev case.
+     - **Conditions:** `free` and `inject10_rotonly`, exactly as in the step-10 run (stop after step 10, step 9
+       decoded).
+     - **Gate, before any clip** (`e3i_targets.py neg4 neg6`): the builder refuses cameras that do not share a centre.
+       The target must match the reference footage on its known pixels at >= 30 dB (mean over video frames 20-80),
+       and at >= 10 dB above the same warp with the rotation inverted. On the first pair this gives 36.2 / 9.0 dB
+       (kept) and 41.7 / 11.8 dB (lost), with the injected files rebuilt byte for byte. A case that fails is not run.
+     - **Readings 1-4 as in amendment 5,** per case. `free` is these cases' first clip with our setup, so whether
+       each is bad under seed 0 is read from `free` itself.
+     - **Seen before this amendment:** the cases' table rows, ranks and Guangzhao's scores. Not their footage.
+   - **(c) Parked, not part of E3I now:** trajectories where the requested camera stands elsewhere than the input
+     camera at the same moment. This needs:
+     - per-frame depth from the input alone (plane-sweep stereo on `source.mp4` with `input_c2w.npy`);
+     - unconfident depth counted as unknown;
+     - a validation that reprojects input frame f-k into the requested camera at f, against the reference footage;
+     - possibly a per-case travel scale from E3O's assumed depth (20-55 units).
+
+     Not needed for PersistBench, where the two cameras share a centre at every frame.
+   - **Budget:** (a) 2 clips, 68 min + 7 min load + 6 decodes (~11 min), ~$1.25, cap $1.60. (b) 4 previews, 36 min
+     + 7 min load + 4 decodes, ~$0.70, cap $1.00. Run in one VM session when (b)'s media arrives in time, otherwise in
+     two. The VM is shared with Shifeng: start it only while it is stopped.

@@ -1,7 +1,8 @@
 """E3I targets (prereg/E3I.md): each case's input frames reprojected into the dataset's requested camera, for
 hooks.inject.
 
-    python e3i_targets.py      # writes e3i_target.mp4 and e3i_mask.npz into each case's media folder
+    python e3i_targets.py              # the kept and lost pair: e3i_target.mp4 and e3i_mask.npz in each media folder
+    python e3i_targets.py neg4 neg6    # amendment 7's two more bad cases (figure/report get a suffix)
 
 The cases are PersistBench's (data/cases/dev.csv): input = the input view (source.mp4, input_c2w.npy), requested
 camera = the reference view's camera (target_c2w.npy), exactly what the benchmark asks ReCamMaster for. PersistBench
@@ -20,6 +21,10 @@ and masks are only drawn in the check figure.
 Per case: e3i_target.mp4 (832 x 480, 81 frames; unknown pixels filled smoothly so the VAE sees no hard edge, never
 injected) and e3i_mask.npz ("known", (81, 480, 832) bool); $E3M_RESULTS/figures/e3i_targets.jpg (rows: input,
 target with unknown greyed, the reference footage with the object's reference outline; video frames 0-80).
+
+The check (amendment 7, a gate before any clip of a new case): PSNR of the target against the reference footage on the
+known pixels, mean over video frames 20-80, at least 30 dB; and at least 10 dB above the same warp with the rotation
+inverted (the wrong direction), so the agreement comes from the geometry and not from similar-looking views.
 """
 import json
 import sys
@@ -37,14 +42,39 @@ from vmem.data.tokens import TokenGrid
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "2026-11-19_offset-cameras" / "scripts"))
 import e3o_measure as m  # noqa: E402  (input_rgb: the model's frames; model_K: intrinsics after its crop)
 
-CASES = {"kept": "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000", "lost": "Film_Animation_vwTFMeeFads_0000017_obj_0003"}
+CASES = {"kept": "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000", "lost": "Film_Animation_vwTFMeeFads_0000017_obj_0003",
+         "neg4": "Science_Technology_NCV9Zaha1uY_0000035_obj_0016",      # amendment 7: Dev static negatives,
+         "neg6": "Travel_Events_yd5rmt7dn0s_0000035_obj_0001"}           # ranks 4 and 6
+FIRST = ["kept", "lost"]
 NAME = "e3i"
 STRIP = (0, 20, 40, 60, 72, 80)
+LATE = range(20, 81)
+GATE_DB, MARGIN_DB = 30.0, 10.0
 
 
-def main() -> int:
-    sheet, report = [], {}
-    for role, uid in CASES.items():
+def psnr(a, b, sel):
+    if not sel.any():
+        return float("nan")
+    mse = np.mean((a[sel].astype(float) - b[sel].astype(float)) ** 2)
+    return float(10 * np.log10(255.0 ** 2 / max(mse, 1e-9)))
+
+
+def inverted(T):
+    """The same camera-to-camera transform turned the wrong way (the control)."""
+    Ti = T.copy()
+    Ti[:3, :3] = T[:3, :3].T
+    return Ti
+
+
+def main(argv=None) -> int:
+    roles = list(argv if argv is not None else sys.argv[1:]) or FIRST
+    unknown_roles = [r for r in roles if r not in CASES]
+    if unknown_roles:
+        raise SystemExit(f"unknown case(s) {unknown_roles}; known: {list(CASES)}")
+    tag = "" if roles == FIRST else "_" + "_".join(roles)
+    sheet, report, failed = [], {}, []
+    for role in roles:
+        uid = CASES[role]
         d = _paths.MEDIA / "static" / uid
         frames = m.input_rgb(d / "source.mp4")
         ref = m.input_rgb(d / "reference.mp4")
@@ -65,12 +95,25 @@ def main() -> int:
         np.savez_compressed(d / f"{NAME}_mask.npz", known=known)
         refm = load_mask(str(d / "reference_mask.npz"), TokenGrid())
         obj_known = [float((known[f] & refm[f]).sum() / max(refm[f].sum(), 1)) for f in range(len(known))]
+        check = float(np.nanmean([psnr(out[f], ref[f], known[f]) for f in LATE]))
+        ctrl = []
+        for f in LATE:
+            img, kn = warp(frames[f], flat, K, K, inverted(c2c(c2w_in[f], c2w_req[f])))
+            ctrl.append(psnr(img, ref[f], kn))
+        control = float(np.nanmean(ctrl))
+        passed = bool(check >= GATE_DB and check - control >= MARGIN_DB)
+        if not passed:
+            failed.append(role)
         report[role] = {"uid": uid, "centreGap": gap, "knownShare": float(known.mean()),
                         "knownSharePerFrame": [float(k.mean()) for k in known],
-                        "objectInKnownRegion": obj_known}
+                        "objectInKnownRegion": obj_known,
+                        "check": {"psnrKnownVsReference": check, "psnrInvertedControl": control, "passed": passed}}
         print(f"{role:<5} {uid[:30]}: centres shared (gap {gap:.1e}); known {known.mean():.0%} overall; "
               f"frames 0/40/60/80: {[f'{known[f].mean():.0%}' for f in (0, 40, 60, 80)]}; share of the object (reference "
               f"mask) the target knows at frames 0/40/60/80: {[f'{obj_known[f]:.0%}' for f in (0, 40, 60, 80)]}")
+        print(f"      check: target vs reference on known pixels, frames 20-80: {check:.1f} dB; inverted rotation "
+              f"{control:.1f} dB -> {'PASS' if passed else 'FAIL'} (needs >= {GATE_DB:.0f} dB and >= {MARGIN_DB:.0f} "
+              "dB above the control)")
         rows = {"input": [], "target": [], "reference": []}
         for f in STRIP:
             t = out[f].copy()
@@ -87,10 +130,14 @@ def main() -> int:
                 rows[k].append(cv2.resize(im, (320, 185)))
         sheet += [np.concatenate(rows[k], 1) for k in ("input", "target", "reference")]
     _paths.FIGURES.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(_paths.FIGURES / "e3i_targets.jpg"), cv2.cvtColor(np.concatenate(sheet, 0), cv2.COLOR_RGB2BGR),
-                [cv2.IMWRITE_JPEG_QUALITY, 84])
-    (_paths.ANALYSIS / "e3i_targets.json").write_text(json.dumps(report, indent=1))
-    print("wrote", _paths.FIGURES / "e3i_targets.jpg")
+    _paths.ANALYSIS.mkdir(parents=True, exist_ok=True)
+    fig = _paths.FIGURES / f"e3i_targets{tag}.jpg"
+    cv2.imwrite(str(fig), cv2.cvtColor(np.concatenate(sheet, 0), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 84])
+    (_paths.ANALYSIS / f"e3i_targets{tag}.json").write_text(json.dumps(report, indent=1))
+    print("wrote", fig)
+    if failed:
+        print(f"GATE FAILED for {failed}: do not run these cases (prereg/E3I.md amendment 7)")
+        return 1
     return 0
 
 

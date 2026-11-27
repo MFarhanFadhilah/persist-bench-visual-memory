@@ -1,0 +1,36 @@
+# E3I amendment 7a - the step-10 winner run to the end: inject10_rotonly, all 50 steps, on the kept and lost Dev pair.
+# Pre-registration: prereg/E3I.md (amendment 7). Targets: as configs/e3i_inject.yaml (already in each media folder).
+#
+# The baseline is not rerun: the full seed-0 clips of the same cases already exist (outputs/E3M/baseline/<uid>_s0,
+# byte-identical to E3K's hook-free clip and to E3R's). Same model, prompt, camera input, source video and seed; the
+# camera and video inputs are byte-identical at E3R's commit and now (checked 27 Nov, amendment 7).
+#   inject10_rotonly_full   the step-10 run's inject10_rotonly (same target, same rotation-only camera), not stopped
+# Clean-video estimates are decoded at steps 10, 25 and 40, the steps E3M decoded for the baseline.
+inherit: base.yaml
+experiment: E3I
+
+cases:
+  table: data/cases/dev.csv
+  uids:
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000      # E3M kept (the white building)
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003    # E3M lost (the dam tower)
+
+seeds: [0]
+
+conditions:
+  - name: inject10_rotonly_full
+    override:
+      sampling: {camera_rotation_only: true}
+      hooks: {inject: {video: e3i_target.mp4, mask: e3i_mask.npz, until_step: 10}}
+
+hooks:
+  tweedie:
+    steps: [10, 25, 40]
+    decode: [10, 25, 40]
+
+compute:                             # the L4 as measured in E3P
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 1.60
