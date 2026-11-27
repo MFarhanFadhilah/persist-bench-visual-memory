@@ -88,6 +88,9 @@ class TokenInfo:
     # swap_camera's other camera (not a token set): the case's requested camera with its translations rescaled, in
     # the form the pipeline is given its own ((1, 21, 12) bfloat16; vmem.models.recammaster.case_camera)
     swap_camera: torch.Tensor | None = None
+    # hooks.inject's target (not a token set): {"video": (1, C, T, H, W) in [-1, 1], "known": (T, H, W) bool}, the
+    # case's input frames reprojected to the requested camera (vmem.data.reproject; built from the input only)
+    inject: dict | None = None
 
 
 @dataclass
@@ -146,6 +149,7 @@ class HookManager:
         self.corr_settings: dict | None = None
         self.token_states: dict | None = None     # block -> (tokens, dim) float16, hooks.token_states
         self.states_settings: dict | None = None
+        self.inject_record: dict | None = None    # hooks.inject: what was injected, and when
         try:
             self._attach()
         except BaseException:
@@ -188,6 +192,8 @@ class HookManager:
             self._attach_correspondence(self.cfg["correspondence"])
         if self.cfg.get("token_states"):
             self._attach_token_states(self.cfg["token_states"])
+        if self.cfg.get("inject"):              # before tweedie: its x0 is then taken from what the model saw
+            self._attach_inject(self.cfg["inject"])
         if self.cfg.get("tweedie"):
             self._attach_tweedie(self.cfg["tweedie"])
 
@@ -695,6 +701,76 @@ class HookManager:
 
         sched.step = step
 
+    # ------------------------------------------------------------ inject
+    INJECT_KEYS = {"video", "mask", "until_step", "erode"}
+
+    def _attach_inject(self, cfg: dict):
+        """Hold the generated latents to a target in its known regions for the first ``until_step`` steps, then let
+        the model run free. After step i < until_step the scheduler's output becomes, where the target is known,
+
+            x_next = (1 - sigma_next) * z_target + sigma_next * eps
+
+        (the scheduler's own noising, FlowMatchScheduler.add_noise), with z_target the target video's VAE latents and
+        eps the clip's starting noise (the latent at step 0, where sigma = 1). Unknown cells are the model's own.
+        A latent cell is known only if every pixel it encodes is, then ``erode`` more cells are taken off the known
+        region's edge (the VAE mixes neighbouring pixels)."""
+        unknown = set(cfg) - self.INJECT_KEYS
+        if unknown:
+            raise ValueError(f"hooks.inject takes {sorted(self.INJECT_KEYS)}, got {sorted(unknown)}")
+        until = cfg.get("until_step")
+        if isinstance(until, bool) or not isinstance(until, int) or not 1 <= until <= self.num_steps:
+            raise ValueError(f"hooks.inject.until_step must be a step count in 1..{self.num_steps}, got {until!r}")
+        erode = cfg.get("erode", 1)
+        if isinstance(erode, bool) or not isinstance(erode, int) or erode < 0:
+            raise ValueError(f"hooks.inject.erode must be a whole number >= 0, got {erode!r}")
+        target = getattr(self.tokens, "inject", None) if self.tokens is not None else None
+        if not target:
+            raise ValueError("hooks.inject needs the case's target (TokenInfo.inject, built from hooks.inject.video "
+                             "and .mask)")
+        z = seams.encode_video(self.pipe, target["video"])
+        m = seams.latent_known_mask(target["known"], tuple(z.shape)).to(z.device)
+        if erode:
+            gone = torch.nn.functional.max_pool3d((~m).float(), kernel_size=(1, 2 * erode + 1, 2 * erode + 1),
+                                                  stride=1, padding=(0, erode, erode)) > 0
+            m = m & ~gone
+        sched = self.pipe.scheduler
+        orig = sched.step
+        if self._orig_step is None:
+            self._orig_step = orig
+        state = {"eps": None, "applied": [], "held": None}
+        # into_model_max_gap: at each step after an injected one, the largest difference in the known cells between
+        # the latent the model is handed and what was held there; 0 proves the injection reached the model
+        self.inject_record = {"until_step": until, "erode": erode, "known_share": float(m.float().mean()),
+                              "applied_steps": state["applied"], "sigma_at_release": None,
+                              "into_model_max_gap": None, "target_sha256": target.get("sha256")}
+
+        def step(model_output, timestep, sample, **kw):
+            i = self.step
+            if i == 0:
+                sigma0 = seams.scheduler_sigma(sched, timestep)
+                if abs(sigma0 - 1.0) > 1e-3:
+                    raise ValueError(f"hooks.inject needs the loop to start from pure noise (sigma 1), got {sigma0}")
+                state["eps"] = sample.detach().float().clone()
+            if state["held"] is not None:
+                gap = float((sample.detach().float() - state["held"]).abs()[m.expand_as(sample)].max())
+                prev = self.inject_record["into_model_max_gap"]
+                self.inject_record["into_model_max_gap"] = gap if prev is None else max(prev, gap)
+                state["held"] = None
+            out = orig(model_output, timestep, sample, **kw)
+            if 0 <= i < until:
+                if state["eps"] is None:
+                    raise RuntimeError("hooks.inject did not see step 0, so it has no starting noise")
+                s = seams.scheduler_next_sigma(sched, timestep)
+                held = (1.0 - s) * z.float() + s * state["eps"]
+                out = torch.where(m, held.to(out.dtype), out)
+                state["held"] = out.detach().float()
+                state["applied"].append(i)
+                if i == until - 1:
+                    self.inject_record["sigma_at_release"] = s
+            return out
+
+        sched.step = step
+
     # ------------------------------------------------------------ provenance
     def describe(self) -> dict:
         """What was actually attached, with every default resolved.
@@ -741,6 +817,9 @@ class HookManager:
             out["attention_log"] = {"blocks": self.attn.blocks, "steps": self.attn.steps,
                                     "num_query_tokens": int(len(self.tokens.query_idx)),
                                     "query_source": getattr(self.tokens, "query_source", None)}
+        if self.inject_record is not None:
+            out["inject"] = {**self.inject_record, "video": (self.cfg.get("inject") or {}).get("video"),
+                             "mask": (self.cfg.get("inject") or {}).get("mask")}
         if self.cfg.get("tweedie"):
             out["tweedie"] = {"kept_steps": sorted(self.tweedie),
                               "stop_after": self.cfg["tweedie"].get("stop_after")}

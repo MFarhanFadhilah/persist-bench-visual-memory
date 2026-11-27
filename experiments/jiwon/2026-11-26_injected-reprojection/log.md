@@ -1,0 +1,27 @@
+# E3I - inject the reprojected input into the first denoising steps, then let ReCamMaster run free
+
+- **Owner:** Jiwon · **Started:** 2026-11-26 · **Status:** registered; reviewed; launching
+- **Question:** with the correct layout held for steps 0-9 (the input reprojected to the requested camera with
+  depth), does ReCamMaster keep it after release, fill what the moved camera newly sees, and does it matter whether
+  its camera input agrees with the injected layout?
+- **Pre-registration:** `prereg/E3I.md`. **Config:** `configs/e3i_inject.yaml` (6 full clips, ~4 h, ~$3.50).
+- **Scripts:** `scripts/e3i_targets.py` (targets into each case's media folder), `scripts/e3i_results.py` (readout).
+- **Code:** `vmem/data/reproject.py`, `hooks.inject` (`vmem/models/hooks.py` + seams), `inject_target`
+  (`vmem/models/recammaster.py`); tests `tests/test_reproject.py`, `tests/test_inject.py`.
+
+## 26 Nov, design (from the camera-geometry discussion)
+
+- **Why.** Pixel motion is depth-free only when the camera's centre stays put; ReCamMaster handles rotation but
+  misjudges translation. Do the translation with geometry, and leave to the model what geometry cannot see.
+- **c2c vs c2w-then-w2c.** They are the same transform for one source frame (tested equal); composing one matrix per
+  frame keeps the numbers small. The real choice is single-frame (time-aligned, chosen) vs fusing all frames in a
+  world point cloud (fills more, but smears moving things; later).
+- **Targets:** near 68 % known (frames 20-80), far 100 %. Known latent cells: 67 % / 99 %. Eye check of
+  `figures/e3i_targets.jpg`: the near scene shifts left with the newly seen right side unknown; the far target is
+  the input moved about 1 px.
+- **Review (independent agent, before the run):** no blocking bug. Fixed:
+  - the warp's occlusion order (several starting depths, the nearest surface kept, a test with a sharp post);
+  - the hook now records `into_model_max_gap` and the target hashes; the pre-flight checks the mask's shape;
+  - `e3o_truth.py` paths from the environment (rule 7); depth decompressed once.
+  - Noted in the prereg: the injection is faint (sigma 0.952 at release); the budget includes the decodes (~$3.70).
+- **Targets rebuilt** with the fixed warp: unchanged in substance (near 68 % known, far 100 %).

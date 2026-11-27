@@ -1,0 +1,45 @@
+# E3I - inject the reprojected input into the first denoising steps, then let ReCamMaster run free.
+# Pre-registration: prereg/E3I.md. Targets: experiments/jiwon/2026-11-26_injected-reprojection/scripts/e3i_targets.py
+# (each case's input frames warped to the requested camera with stereo depth, one camera-to-camera matrix per frame,
+# vmem.data.reproject; written into the case's media folder).
+#
+# Two E3O scenes (near: the Christmas tree; far: the dam towers), requested camera = the footage's own path + 1 unit
+# right (E3O's side1). Full 50-step clips, seed 0.
+#   free               the requested camera, no injection (the E3O side1 request run to the end)
+#   inject10           the requested camera; for steps 0-9 the latents are held to the target where it is known
+#                      (hooks.inject), then the model runs free
+#   inject10_inputcam  the same injection, but the model is given the input's own camera (no extra shift): the
+#                      shift reaches it only through the injected layout (camera input and layout disagree)
+inherit: base.yaml
+experiment: E3I
+
+cases:
+  table: data/cases/e3o_offset.csv
+  uids:
+    - Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001    # E3O near (the Christmas tree)
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003    # E3O far (the dam towers)
+
+seeds: [0]
+
+conditions:
+  - name: free
+    override: {sampling: {camera_offset: {x: 1.0, ramp_latent: 5}}}
+  - name: inject10
+    override:
+      sampling: {camera_offset: {x: 1.0, ramp_latent: 5}}
+      hooks: {inject: {video: e3i_side1_target.mp4, mask: e3i_side1_mask.npz, until_step: 10}}
+  - name: inject10_inputcam
+    override:
+      hooks: {inject: {video: e3i_side1_target.mp4, mask: e3i_side1_mask.npz, until_step: 10}}
+
+hooks:
+  tweedie:                           # the clean-video estimate at release and after: does the injected layout stay?
+    steps: [9, 10, 15, 25]
+    decode: [9, 10, 15, 25]
+
+compute:                             # the L4: ~38.5 s per step (both CFG passes) -> ~34 min per 50-step clip
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 4.00

@@ -117,6 +117,32 @@ def attention_backend() -> str:
     return "torch_sdpa"
 
 
+def inject_paths(case, inject_cfg: dict) -> tuple[str, str]:
+    """hooks.inject.video and .mask are file names in the case's own media folder (next to its source video)."""
+    folder = os.path.dirname(case.source_video)
+    for key in ("video", "mask"):
+        if not inject_cfg.get(key):
+            raise ValueError(f"hooks.inject needs {key}: a file name in the case's media folder")
+    return os.path.join(folder, inject_cfg["video"]), os.path.join(folder, inject_cfg["mask"])
+
+
+def inject_target(case, inject_cfg: dict, grid: TokenGrid) -> dict:
+    """hooks.inject's target for this case: the video as the pipeline reads a source video, and its known-pixel mask
+    (an npz with "known", (T, H, W) bool at the model's frame size). Built from the INPUT only (the case's source
+    video, its camera and the requested camera: vmem.data.reproject), so AGENTS.md rule 12 holds."""
+    from vmem.data.inputs import load_source_video
+
+    vpath, mpath = inject_paths(case, inject_cfg)
+    known = np.load(mpath)["known"].astype(bool)
+    want = (grid.num_video_frames, grid.height, grid.width)
+    if known.shape != want:
+        raise ValueError(f"{mpath}: known mask {known.shape}, the clip needs {want}")
+    import hashlib
+
+    sha = {k: hashlib.sha256(Path(f).read_bytes()).hexdigest()[:16] for k, f in (("video", vpath), ("mask", mpath))}
+    return {"video": load_source_video(vpath, grid)[None], "known": known, "sha256": sha}
+
+
 def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
     """Query/object token sets for this case, or None if no hook needs them."""
     from vmem.data.inputs import load_mask
@@ -129,9 +155,11 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
     knockout = abl.get("mode") in ("mask_object_attention", "boost_key_attention")
     swap = abl.get("mode") == "swap_camera"
     grid_logs = bool(hooks.get("correspondence") or hooks.get("token_states"))   # E3O: they need the token grid
+    inject_cfg = hooks.get("inject") or {}
     if (not alog and not abl.get("token_mask") and not knockout and not amaps and not agroups and not swap
-            and not grid_logs):
+            and not grid_logs and not inject_cfg):
         return None
+    inject = inject_target(case, inject_cfg, grid) if inject_cfg else None
     swap_camera = None
     if swap:
         # The other camera is the case's own requested camera with its translations rescaled: an input of the
@@ -218,7 +246,8 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
                      source_object=src_obj, ablation_tokens=abl_tokens, ablation_keys=abl_keys,
                      boost_tokens=boost_tokens, oracle_tokens=oracle_tokens, query_source=qsrc,
                      height=grid.h, width=grid.w, map_tokens=chosen,
-                     groups=groups, group_queries=queries, hidden_latent=hidden_lat, swap_camera=swap_camera)
+                     groups=groups, group_queries=queries, hidden_latent=hidden_lat, swap_camera=swap_camera,
+                     inject=inject)
 
 
 def case_camera(case, cfg: dict, grid: TokenGrid, translation_scale: float) -> torch.Tensor:

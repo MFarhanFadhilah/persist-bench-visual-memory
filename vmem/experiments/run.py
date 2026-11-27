@@ -271,6 +271,24 @@ def main(argv=None):
             except ValueError as e:
                 print(f"REFUSING: condition {j.condition!r}: {e}")
                 return 2
+        inj = (j.cfg.get("hooks") or {}).get("inject")
+        if inj and not args.dry_run and j.case.source_video:
+            from vmem.models.recammaster import inject_paths
+            try:
+                missing = [f for f in inject_paths(j.case, inj) if not Path(f).exists()]
+            except ValueError as e:
+                print(f"REFUSING: condition {j.condition!r}: {e}")
+                return 2
+            if missing:
+                print(f"REFUSING: {j.case.uid}: hooks.inject file(s) missing: {missing}")
+                return 2
+            import numpy as np
+            shape = np.load(inject_paths(j.case, inj)[1])["known"].shape    # before the model loads
+            want = (int(j.cfg["sampling"]["num_frames"]), int(j.cfg["sampling"]["height"]),
+                    int(j.cfg["sampling"]["width"]))
+            if tuple(shape) != want:
+                print(f"REFUSING: {j.case.uid}: hooks.inject mask is {tuple(shape)}, the clip needs {want}")
+                return 2
         abl = (j.cfg.get("hooks") or {}).get("ablation")
         if abl and not abl.get("blocks"):
             print(f"REFUSING: condition {j.condition!r} has an ablation with no blocks (TODO in config?)")
