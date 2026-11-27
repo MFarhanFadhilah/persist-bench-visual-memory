@@ -2,7 +2,7 @@
 # on PersistBench"): arm ttm_masked_scale -- Time-to-Move tweak 3 / strong 7 with masked_start, guided by the
 # Mac-built Phase 6 guides (drawn at the TRUE requested cameras), camera conditioning x 15 / Z_input
 # (p6_cases_scaled.csv), FINISHED 50-step clips. As p5/p5_ttm_masked_scale.yaml, without stop_after.
-# Notebook: p6/p6_colab.ipynb. Read-out: p6/p6_read.py. Tables and registry: p6/p6_prepare.py.
+# Runbook: p6/p6_runpod.md (p6_runpod.sh, RunPod A100). Read-out: p6/p6_read.py. Tables and registry: p6/p6_prepare.py.
 # The case table, the block's uids and the guide registry are given with
 # --set cases.table=... cases.uids=[...] model.ttm.registry=...
 inherit: ../../../configs/base.yaml     # kept in notebooks/hans_e1/ so Phase 6 touches only notebooks/
@@ -22,10 +22,10 @@ seeds: [0]
 
 # no hooks: every clip runs all 50 steps (finished clips)
 
-compute:
-  gpu: NVIDIA L4 (Colab)
-  gpu_usd_per_hour: 0.85             # nominal, as Phase 5 (Colab bills compute units); TODO: verify
-  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4 (Phase 2; the Phase 6 smoke measures it again)
-  vae_minutes: 1.9
-  load_minutes: 7
-  max_usd: 11.00                     # one arm, 20 clips ~ $9.9 at the figures above; a block (<= 7 clips) ~ $3.5
+compute:                             # PREREG amendment 27 Nov 2026: RunPod A100 80GB for all 40 clips
+  gpu: A100-80GB (RunPod)
+  gpu_usd_per_hour: 2.0              # as Phase 3; TODO: verify the price RunPod shows
+  est_minutes_per_clip: 12.1         # smoke test, 23 Nov 2026: ttm_3_7 on the A100; masked_start assumed the same (TODO: verify)
+  vae_minutes: 0.0                   # as Phase 3: the smoke figure is taken to include the VAE
+  load_minutes: 4.94                 # smoke test, 23 Nov 2026
+  max_usd: 12.00                     # one arm, 20 clips ~ $8 at the figures above; a block (<= 7 clips) ~ $3

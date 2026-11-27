@@ -4,7 +4,7 @@ guidance, confirmation on PersistBench"), through p3_read.py's own functions.
 Inputs: PersistBench's per-case results for each arm (vmem.metrics.results.load_run on
 <persist_root>/metrics/<run_name(hans_e1_ttm_p6, arm, 0)>), each clip's meta.json (for its session id, `pod_id`),
 tower.py's checks (p6_<arm>_<uid>_s0.json) and the committed slots (p6_slots.csv: the 20 cases in use). Every
-number is tier A (qwen3vl-8b-local, fp8 on an L4): compare only the two Phase 6 arms, never with Phase 3, tier B or
+number is tier A (qwen3vl-8b-local, bf16 on the A100): compare only the two Phase 6 arms, never with Phase 3, tier B or
 the paper.
 
 The rule, as registered (p3_read.py's case_means / paired / wilcoxon_greater / bootstrap_ci / verdict, with arms
@@ -18,7 +18,8 @@ x1.0 and ttm_masked_scale and seed 0, N = 20):
   - verdict: confirmed + no harm -> "ttm_masked_scale confirmed"; confirmed + a guardrail fails -> "helps hidden
     frames, harms visible ones" (which); otherwise "not confirmed" (effect and 95% bootstrap interval).
 Registered sensitivity analysis (reported next to the verdict, not part of it): the primary test repeated on the
-same-session pairs only (both clips with one pod_id); the pairs from different sessions are listed.
+same-session pairs only (both clips with one pod_id); the pairs from different sessions are listed. The GPU type of
+every clip (meta.json gpu_type) is listed; any clip not on the main type is named (amendment of 27 Nov 2026).
 Secondary (reported, no verdict): hidden-frame permanence and appearance; camera-follow labels from tower.py and
 their changes x1.0 -> ttm_masked_scale; the primary difference by path stratum, by category and by factor
 (15 / Z_input > 1: camera moves enlarged; < 1: shrunk).
@@ -86,10 +87,23 @@ def sessions(outputs: Path, uids) -> pd.DataFrame:
         row = {"uid": u}
         for a in ARMS:
             f = Path(outputs) / EXPERIMENT / a / f"{u}_s0" / "meta.json"
-            row[a] = json.loads(f.read_text())["record"].get("pod_id") if f.is_file() else None
+            rec = json.loads(f.read_text())["record"] if f.is_file() else {}
+            row[a], row[f"gpu {a}"] = rec.get("pod_id"), rec.get("gpu_type")
         row["same_session"] = bool(row[ARMS[0]]) and row[ARMS[0]] == row[ARMS[1]]
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def gpu_types(ses: pd.DataFrame) -> str:
+    """The GPU type of every clip (amendment of 27 Nov 2026: one A100 type for all 40); any other type is named."""
+    g = pd.concat([ses[["uid", f"gpu {a}"]].rename(columns={f"gpu {a}": "gpu"}).assign(arm=a) for a in ARMS])
+    counts = g["gpu"].fillna("unknown").value_counts()
+    line = "GPU types (one type registered for all clips): " + ", ".join(f"{k} x{v}" for k, v in counts.items())
+    if len(counts) <= 1:
+        return line
+    main = counts.index[0]
+    odd = g[g["gpu"].fillna("unknown") != main]
+    return line + "\n  clips not on " + main + ": " + ", ".join(f"{r.arm}/{r.uid}" for r in odd.itertuples())
 
 
 def same_session_primary(m: pd.DataFrame, ses: pd.DataFrame) -> tuple[str, dict]:
@@ -115,7 +129,8 @@ def same_session_primary(m: pd.DataFrame, ses: pd.DataFrame) -> tuple[str, dict]
 def report(m: pd.DataFrame, missing: list[str], cs: pd.DataFrame, ses: pd.DataFrame,
            cam: pd.DataFrame | None) -> str:
     text, _ = P3.verdict(m, missing)
-    out = [phase6_text(text), "", same_session_primary(m, ses)[0], "", "Secondary (not part of the verdict):"]
+    out = [phase6_text(text), "", same_session_primary(m, ses)[0], "", gpu_types(ses), "",
+           "Secondary (not part of the verdict):"]
     for s in P3.SECONDARY:
         ds = P3.paired(m, s)
         out.append(f"  {s}: mean difference {ds.mean():+.3f} over {len(ds)} cases with both arms")
@@ -131,7 +146,7 @@ def report(m: pd.DataFrame, missing: list[str], cs: pd.DataFrame, ses: pd.DataFr
     out.append(ses.to_string(index=False))
     out.append("\n  per-case values (x1.0 | ttm_masked_scale):")
     out.append(m.unstack("arm").round(3).to_string())
-    out.append("\nAll scores tier A (qwen3vl-8b-local, fp8 on an L4): compare only these two arms; never with "
+    out.append("\nAll scores tier A (qwen3vl-8b-local, bf16 on the A100): compare only these two arms; never with "
                "Phase 3, tier B or the paper's numbers.")
     return "\n".join(out)
 

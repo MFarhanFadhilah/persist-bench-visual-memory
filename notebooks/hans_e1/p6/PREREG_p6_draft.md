@@ -222,6 +222,12 @@ Times are estimates; units on a Colab L4 at ~2.1 units/h (Phase 5: 7 h ~ 15 unit
       - Scoring session: tower.py on 40 clips (~1 h) + scoring both runs (time per clip from the smoke test; the judge
         setup ~30 min) + `p6_read.py`.
       ~22 h generation + ~3-5 h checks and scoring: ~55 units. ~3 h to build.
+- [x] **8b. RunPod instead (PREREG amendment, 27 Nov 2026):** no Colab L4 for 10+ h, so all 40 clips on one RunPod
+      A100 80GB, judge in bf16 as Phase 3 (no fp8 smoke test). `p6/p6_runpod.sh` + runbook `p6/p6_runpod.md`
+      (setup, unpack with sha256, prepare = tables rebuilt and diffed + registry, `all` = blocks 1-3 guided arm
+      first -> checks -> score -> read -> pack; `progress`, `[cost]` lines). Session id `<RUNPOD_POD_ID>-<container
+      setup time>-<tag>`; one GPU type enforced (`p6_gpu.txt`). Configs' `compute:` set to A100 figures;
+      `p6_read.py` lists GPU types. ~10.5-12.5 A100 h, ~$21-25. Step 8's notebook is no longer used.
 - [ ] **9. `p6/p6_read.py`** (the registered rule via `p3_read.py`'s `case_means` / `paired` / `wilcoxon_greater` /
       `bootstrap_ci` / `verdict` / `camera_table`, with arms `x1.0`, `ttm_masked_scale`, seeds (0,), N = 20), plus
       the same-session sensitivity analysis (pairs by `pod_id`) and the path-stratum split, +

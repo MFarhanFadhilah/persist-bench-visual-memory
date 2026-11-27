@@ -65,10 +65,10 @@ def test_missing_primary_counts_as_zero_and_missing_clips_are_listed():
     assert m.loc[("u0", "x1.0"), P3.PRIMARY] == 0.0
 
 
-def meta(root, arm, uid, pod):
+def meta(root, arm, uid, pod, gpu="NVIDIA A100-SXM4-80GB"):
     d = Path(root) / rd.EXPERIMENT / arm / f"{uid}_s0"
-    d.mkdir(parents=True)
-    (d / "meta.json").write_text(json.dumps({"record": {"pod_id": pod}}))
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "meta.json").write_text(json.dumps({"record": {"pod_id": pod, "gpu_type": gpu}}))
 
 
 def test_sessions_and_the_same_session_sensitivity_analysis(tmp_path):
@@ -98,7 +98,8 @@ def test_report_has_the_registered_splits_and_camera_labels(tmp_path):
     cs = rd.cases()
     uids = cs.uid.tolist()
     m, missing = P3.case_means(scores(uids, diff=0.2, noise=0.05), uids)
-    ses = pd.DataFrame({"uid": uids, "x1.0": "a", "ttm_masked_scale": "a", "same_session": True})
+    ses = pd.DataFrame({"uid": uids, "x1.0": "a", "ttm_masked_scale": "a", "same_session": True,
+                        "gpu x1.0": "A100", "gpu ttm_masked_scale": "A100"})
     for u in uids:
         for a, iou in (("x1.0", 0.1), ("ttm_masked_scale", 0.4)):
             (tmp_path / f"{P3.check_name(a, u, 0)}.json").write_text(
@@ -108,5 +109,17 @@ def test_report_has_the_registered_splits_and_camera_labels(tmp_path):
     text = rd.report(m, missing, cs, ses, cam)
     for want in ("primary difference by path_stratum", "primary difference by category",
                  "primary difference by factor_side", "Registered sensitivity analysis", "camera-follow labels",
-                 "ttm_masked_scale confirmed"):
+                 "ttm_masked_scale confirmed", "GPU types (one type registered for all clips): A100 x40"):
         assert want in text, want
+
+
+def test_gpu_types_names_any_clip_off_the_main_type(tmp_path):
+    uids = [f"u{i}" for i in range(20)]
+    for u in uids:
+        for a in rd.ARMS:
+            meta(tmp_path, a, u, "pod-A")
+    ses = rd.sessions(tmp_path, uids)
+    assert rd.gpu_types(ses) == "GPU types (one type registered for all clips): NVIDIA A100-SXM4-80GB x40"
+    meta(tmp_path, "x1.0", "u3", "pod-A", gpu="NVIDIA L4")
+    text = rd.gpu_types(rd.sessions(tmp_path, uids))
+    assert "NVIDIA A100-SXM4-80GB x39, NVIDIA L4 x1" in text and "clips not on NVIDIA A100-SXM4-80GB: x1.0/u3" in text
