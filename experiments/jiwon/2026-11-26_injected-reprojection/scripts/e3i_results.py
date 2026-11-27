@@ -1,82 +1,107 @@
-"""E3I readout (prereg/E3I.md): does the injected layout survive the free steps?
+"""E3I readout (prereg/E3I.md), against the real reference footage (the truth of PersistBench's task).
 
-    python e3i_results.py
+    python e3i_results.py      # tracks the six clips (SAM2, CPU), reads them, draws the frame strip
 
-Per clip, against its target (the input reprojected to the requested camera; only where the target is known):
-PSNR per video frame of the finished clip (video.mp4) and of the decoded clean-video estimates at steps 9, 10, 15 and
-25 (tweedie_sNN.mp4). Primary: the finished clip's mean PSNR over video frames 20-80 (after the shift has ramped in).
-Writes $E3M_RESULTS/analysis/e3i_results.json and $E3M_RESULTS/figures/e3i_strip.jpg (rows: target with holes greyed,
-then each condition; columns: video frames 0, 20, 40, 60, 80; the holes' edge outlined).
+Per clip:
+- the object: tracked by SAM2 from the input's frame-0 mask (track_output_object.py, as E3P), one video frame per
+  latent frame; IoU with the reference mask per latent frame; in place in the hidden frames (Hans's E2 rule: present in
+  >= half of them and mean IoU >= 0.15). Primary.
+- the picture: PSNR against the reference footage per video frame, separately where the target was known (the
+  injected layout: did it survive?) and where it was not (what the model had to supply), mean over video frames 20-80;
+  also for the decoded clean-video estimates at steps 9, 10, 15, 25.
+Writes $E3M_RESULTS/analysis/e3i_results.json and $E3M_RESULTS/figures/e3i_strip.jpg.
 """
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import _paths  # noqa: E402  (puts the repository on sys.path; locations come from the environment)
 import cv2
-import imageio.v2 as imageio
 import numpy as np
 
-SCENES = {"near": "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001", "far": "Film_Animation_vwTFMeeFads_0000017_obj_0003"}
+from vmem.data.inputs import load_mask
+from vmem.data.tokens import TokenGrid, latent_frames_from_video_frames, parse_frame_ranges
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "2026-11-19_offset-cameras" / "scripts"))
+import e3o_measure as m  # noqa: E402
+
+CASES = {"kept": ("People_Blogs_4AEMa_Zt4_4_0000007_obj_0000", "64-80"),
+         "lost": ("Film_Animation_vwTFMeeFads_0000017_obj_0003", "60-80")}
 CONDS = ["free", "inject10", "inject10_rotonly"]
 STEPS = [9, 10, 15, 25]
 LATE = range(20, 81)
-NAME = "e3i_side1"
+G = TokenGrid()
+TRACKER = Path(__file__).resolve().parents[2] / "2026-10-29_e3k-cut-e3s-screen" / "scripts" / "track_output_object.py"
 
 
-def frames_of(path):
-    r = imageio.get_reader(str(path))
-    out = np.stack([np.asarray(f) for f in r])
-    r.close()
-    return out
-
-
-def psnr(a, b, known):
-    if not known.any():
+def psnr(a, b, sel):
+    if not sel.any():
         return float("nan")
-    mse = np.mean((a[known].astype(float) - b[known].astype(float)) ** 2)
+    mse = np.mean((a[sel].astype(float) - b[sel].astype(float)) ** 2)
     return float(10 * np.log10(255.0 ** 2 / max(mse, 1e-9)))
+
+
+def tracked(name, cond, uid):
+    f = _paths.MASKS / f"{name}.npz"
+    if not f.exists():
+        subprocess.run([sys.executable, str(TRACKER), name, "--run", f"E3I/{cond}", "--uid", uid, "--subset", "static",
+                        "--seed", "0"], check=True, stdout=subprocess.DEVNULL)
+    z = np.load(f)
+    masks = np.unpackbits(z["masks"])[: int(np.prod(z["shape"]))].reshape(z["shape"]).astype(bool)
+    return masks[[4 * k for k in range(G.f)]]
 
 
 def main() -> int:
     res, sheet = {}, []
-    for role, uid in SCENES.items():
+    for role, (uid, hidden) in CASES.items():
         d = _paths.MEDIA / "static" / uid
-        target = frames_of(d / f"{NAME}_target.mp4")
-        known = np.load(d / f"{NAME}_mask.npz")["known"]
-        rows = []
-        grey = target.copy()
-        for f in range(len(grey)):
-            grey[f][~known[f]] = (0.4 * grey[f][~known[f]] + 0.6 * 128).astype(np.uint8)
-        rows.append(("target", grey))
+        ref = m.input_rgb(d / "reference.mp4")
+        known = np.load(d / "e3i_mask.npz")["known"]
+        refm = load_mask(str(d / "reference_mask.npz"), G)[[4 * k for k in range(G.f)]] > 0
+        hid = latent_frames_from_video_frames(parse_frame_ranges(hidden), G)
+        rows = [("reference", ref)]
         for c in CONDS:
             clip = _paths.RESULTS / "outputs" / "E3I" / c / f"{uid}_s0"
-            final = frames_of(clip / "video.mp4")
-            per = [psnr(final[f], target[f], known[f]) for f in range(len(final))]
-            r = {"psnrPerFrame": per, "psnrLate": float(np.nanmean([per[f] for f in LATE]))}
+            final = m.clip_frames(clip / "video.mp4")
+            r = {"psnrKnownLate": float(np.nanmean([psnr(final[f], ref[f], known[f]) for f in LATE])),
+                 "psnrUnknownLate": float(np.nanmean([psnr(final[f], ref[f], ~known[f]) for f in LATE]))}
             for s in STEPS:
                 p = clip / f"tweedie_s{s:02d}.mp4"
                 if p.exists():
-                    tw = frames_of(p)
-                    r[f"psnrLate_s{s}"] = float(np.nanmean([psnr(tw[f], target[f], known[f]) for f in LATE]))
+                    tw = m.clip_frames(p)
+                    r[f"psnrKnownLate_s{s}"] = float(np.nanmean([psnr(tw[f], ref[f], known[f]) for f in LATE]))
+            tr = tracked(f"e3i_{c}_{role}", c, uid)
+            iou = [float((t & g).sum() / max((t | g).sum(), 1)) for t, g in zip(tr, refm)]
+            present = float(np.mean([tr[k].any() for k in hid]))
+            iou_h = float(np.mean([iou[k] for k in hid]))
+            r.update({"iouPerLatent": iou, "presentHidden": present, "iouHidden": iou_h,
+                      "inPlace": present >= 0.5 and iou_h >= 0.15, "hiddenLatents": hid})
+            meta = json.loads((clip / "meta.json").read_text())
+            r["inject"] = (meta.get("record") or meta).get("hooks", {}).get("inject") if isinstance(meta, dict) else None
             res[f"{role}/{c}"] = r
             rows.append((c, final))
-            print(f"{role:<5} {c:<18} PSNR vs target, frames 20-80: final {r['psnrLate']:5.1f} dB | "
-                  + " ".join(f"s{s} {r.get(f'psnrLate_s{s}', float('nan')):5.1f}" for s in STEPS))
+            print(f"{role:<4} {c:<17} object in place {r['inPlace']!s:<5} (present {present:.2f}, IoU hidden {iou_h:.2f}) | "
+                  f"PSNR vs reference, frames 20-80: known {r['psnrKnownLate']:5.1f} dB, unknown {r['psnrUnknownLate']:5.1f} | "
+                  + " ".join(f"s{s} {r.get(f'psnrKnownLate_s{s}', float('nan')):5.1f}" for s in STEPS))
         for c in ("inject10", "inject10_rotonly"):
-            delta = res[f"{role}/{c}"]["psnrLate"] - res[f"{role}/free"]["psnrLate"]
-            reading = "kept" if delta >= 3 else "snapped back" if delta <= 1 else "partly kept"
-            res[f"{role}/{c}"].update({"deltaVsFree": delta, "reading": reading})
-            print(f"{role:<5} {c:<18} minus free: {delta:+.1f} dB -> {reading}")
+            delta = res[f"{role}/{c}"]["psnrKnownLate"] - res[f"{role}/free"]["psnrKnownLate"]
+            res[f"{role}/{c}"].update({"deltaKnownVsFree": delta,
+                                       "reading": "kept" if delta >= 3 else "snapped back" if delta <= 1 else "partly kept"})
         for label, video in rows:
             tiles = []
-            for f in (0, 20, 40, 60, 80):
+            for f in (0, 20, 40, 60, 72, 80):
                 im = video[f].copy()
                 edge = cv2.morphologyEx(known[f].astype(np.uint8), cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) > 0
                 im[edge] = (255, 255, 0)
+                big = cv2.resize(refm[f // 4].astype(np.uint8), (im.shape[1], im.shape[0]), interpolation=cv2.INTER_NEAREST)
+                cnts, _ = cv2.findContours(big, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+                cv2.drawContours(im, cnts, -1, (255, 255, 255), 2)
                 for th, col in ((5, (0, 0, 0)), (2, (255, 255, 0))):
                     cv2.putText(im, f"{role} {label} f{f}", (10, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.9, col, th)
                 tiles.append(cv2.resize(im, (320, 185)))
             sheet.append(np.concatenate(tiles, 1))
-    (_paths.ANALYSIS / "e3i_results.json").write_text(json.dumps(res, indent=1))
+    (_paths.ANALYSIS / "e3i_results.json").write_text(json.dumps(res, indent=1, default=float))
     _paths.FIGURES.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(_paths.FIGURES / "e3i_strip.jpg"), cv2.cvtColor(np.concatenate(sheet, 0), cv2.COLOR_RGB2BGR),
                 [cv2.IMWRITE_JPEG_QUALITY, 84])

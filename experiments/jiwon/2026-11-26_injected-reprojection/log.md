@@ -1,6 +1,6 @@
 # E3I - inject the reprojected input into the first denoising steps, then let ReCamMaster run free
 
-- **Owner:** Jiwon · **Started:** 2026-11-26 · **Status:** registered; reviewed; launching
+- **Owner:** Jiwon · **Started:** 2026-11-26 · **Status:** registered (dataset version); reviewed; launching
 - **Question:** with the correct layout held for steps 0-9 (the input reprojected to the requested camera with
   depth), does ReCamMaster keep it after release, fill what the moved camera newly sees, and does it matter whether
   its camera input agrees with the injected layout?
@@ -28,3 +28,14 @@
 - **Amendment 1 (Jiwon, before any clip):** `inject10_inputcam` -> `inject10_rotonly` (`sampling.camera_rotation_only`:
   rotations kept, every translation 0). The input's own camera still carries its whole path, the translation the
   model misreads.
+
+## 26 Nov, redesign before any clip (Jiwon): the dataset's camera pairs
+
+- The requested camera is now the dataset's (the reference view's camera), on PersistBench's kept and lost Dev pair
+  (`dev.csv`, seed 0 as E3M; prompts checked equal to E3M's runs).
+- The two views share their centre every frame (gap 0), so the reprojection is an exact rotation (`K R K^-1`), with
+  no depth. Targets: kept 85 -> 14 % known over the clip, lost 96 -> 14 %. The object is fully known at frame 0 and
+  unknown from about frame 60 (the hidden frames). Eye check: the target matches the reference footage where known.
+- Truth = the reference footage. Primary = the object in place in the hidden frames (Hans's rule); secondary = PSNR
+  vs reference on known pixels, injected minus free.
+- Old E3O-based targets (`e3i_side1_*`) deleted from the media folders.

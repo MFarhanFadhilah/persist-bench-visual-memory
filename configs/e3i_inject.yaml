@@ -1,38 +1,35 @@
 # E3I - inject the reprojected input into the first denoising steps, then let ReCamMaster run free.
 # Pre-registration: prereg/E3I.md. Targets: experiments/jiwon/2026-11-26_injected-reprojection/scripts/e3i_targets.py
-# (each case's input frames warped to the requested camera with stereo depth, one camera-to-camera matrix per frame,
-# vmem.data.reproject; written into the case's media folder).
 #
-# Two E3O scenes (near: the Christmas tree; far: the dam towers), requested camera = the footage's own path + 1 unit
-# right (E3O's side1). Full 50-step clips, seed 0.
-#   free               the requested camera, no injection (the E3O side1 request run to the end)
-#   inject10           the requested camera; for steps 0-9 the latents are held to the target where it is known
+# PersistBench's own task on two Dev cases (the kept building and the lost dam tower, seed 0 as their E3M runs):
+# input = the input view, requested camera = the reference view's camera (data/cases/dev.csv). The two views share the
+# camera centre in every frame, so the input frame reprojects into the requested view by a pure rotation, exactly and
+# without depth, wherever the input sees (vmem.data.reproject; written into each case's media folder).
+#   free               the dataset's requested camera, no injection (the benchmark run)
+#   inject10           the same camera; for steps 0-9 the latents are held to the reprojected input where it is known
 #                      (hooks.inject), then the model runs free
-#   inject10_rotonly   the same injection, but the model is given the requested camera's rotations with no
-#                      translation at all (sampling.camera_rotation_only): every translation, the input's own path
-#                      included, reaches it only through the injected layout (prereg/E3I.md, amendment 1)
+#   inject10_rotonly   the same injection, the requested camera's rotations with no translation at all
+#                      (sampling.camera_rotation_only): the shared path, which ReCamMaster misreads, never reaches it
 inherit: base.yaml
 experiment: E3I
 
 cases:
-  table: data/cases/e3o_offset.csv
+  table: data/cases/dev.csv
   uids:
-    - Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001    # E3O near (the Christmas tree)
-    - Film_Animation_vwTFMeeFads_0000017_obj_0003    # E3O far (the dam towers)
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000      # E3M kept (the white building)
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003    # E3M lost (the dam tower)
 
 seeds: [0]
 
 conditions:
   - name: free
-    override: {sampling: {camera_offset: {x: 1.0, ramp_latent: 5}}}
   - name: inject10
     override:
-      sampling: {camera_offset: {x: 1.0, ramp_latent: 5}}
-      hooks: {inject: {video: e3i_side1_target.mp4, mask: e3i_side1_mask.npz, until_step: 10}}
+      hooks: {inject: {video: e3i_target.mp4, mask: e3i_mask.npz, until_step: 10}}
   - name: inject10_rotonly
     override:
       sampling: {camera_rotation_only: true}
-      hooks: {inject: {video: e3i_side1_target.mp4, mask: e3i_side1_mask.npz, until_step: 10}}
+      hooks: {inject: {video: e3i_target.mp4, mask: e3i_mask.npz, until_step: 10}}
 
 hooks:
   tweedie:                           # the clean-video estimate at release and after: does the injected layout stay?
