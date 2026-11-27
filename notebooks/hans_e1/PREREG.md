@@ -1513,3 +1513,25 @@ seed 0):
   guided arm's first clip of each block runs on its own, and tower.py and its mask sheet are shown before the rest
   (a look, not a gate): 3 model loads per block instead of 2 (~7 min more per block). Pairing, session ids, blocks,
   cases, arms and the read-out are unchanged.
+- **27 Nov 2026, before any Phase 6 clip: RunPod A100 instead of the Colab L4.** No Colab L4 was available for
+  10+ hours, so Phase 6 moves to RunPod (`p6/p6_runpod.sh`, runbook `p6/p6_runpod.md`; `p6/p6_colab.ipynb` is no
+  longer used). Cases, arms, settings, guides, tables, blocks, the within-block order and the read-out are unchanged.
+  - **GPU.** One RunPod A100 80GB for ALL 40 clips: no clip on any other GPU type. `vmem.experiments.run` records
+    the GPU (`torch.cuda.get_device_name`) as `gpu_type` in every clip's manifest record and `meta.json`; the
+    read-out lists any clip whose `gpu_type` differs. The configs' `compute:` block (budget only, not in
+    `config_hash`) now gives A100 figures.
+  - **Sessions.** All three blocks may run in one pod session, block 1, 2, 3 in order; within each block
+    `ttm_masked_scale` first (its first clip alone, then tower.py and its mask sheet as a look), then `x1.0`, as
+    amended on 26 Nov. Session id: `RUNPOD_POD_ID` (set by RunPod), written as `pod_id` by unchanged code. A
+    stopped and restarted RunPod pod keeps its `RUNPOD_POD_ID` while its container (and GPU host) is new, so the
+    script exports `RUNPOD_POD_ID=<RunPod's id>-<UTC time of container setup>-<random 6-hex tag>` to the generation
+    processes only (the tag is kept on the container disk, which a stop erases); the stop command uses RunPod's own
+    id. Two clips share a session iff their `pod_id` is equal, as registered. If the pod stops mid-run, the
+    registered block and session rules and the same-session sensitivity analysis apply unchanged.
+  - **Scoring.** Judge `qwen3vl-8b-local` (tier A), served by vLLM on the same A100 exactly as in Phase 3
+    (`runpod_common.sh` `vllm_up`: bf16, no quantization, `--gpu-memory-utilization 0.35`, `--max-model-len 16384`),
+    NOT fp8. The Colab fp8 smoke test of the judge is therefore not needed and is not run. Phase 6 numbers are still
+    compared only between its own two arms (never with Phase 3, tier B or the paper). The limit "the judge runs in
+    fp8 on an L4" no longer applies.
+  - **Budget.** About $20 of A100 time (~10-12 h at ~$2/h: generation ~40 clips x ~12 min plus 9 model loads, setup,
+    tower.py checks and scoring), replacing the Colab-units line (~55 of 77 units). One seed, as registered.
