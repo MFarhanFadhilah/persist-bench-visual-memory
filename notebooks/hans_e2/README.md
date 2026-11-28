@@ -47,7 +47,6 @@ module below is imported unchanged through `e1.py`.
 | `p4/scripts/object_depth.py` | depth0 and its reliability rule | imported | T2 features |
 | `p4/scripts/analyse.py` | `fit_logit` (ridge fallback), video bootstrap, `pct`, score loading with the duplicate-row check | imported | T3 uses Phase 4's safeguards unchanged |
 | `p4/analysis/distance_limit_cases.csv`, `eligible.csv`, `object_depth.csv` | Phase 4's per-case cameras, cohorts and depths (no scores) | read | T2 bucket and M(15) lookups, T3 cohort |
-| `tower.py` | SAM2 tracking (`tower.track`) | imported | T3's input-view object track where the archive mask is missing (not needed so far) |
 | `camera_units.py`, `warp_guide.py`, `ttm_loader.py` | camera scaling, Time-to-Move guides and loader | referenced by T4 / T5 drafts | the arms of a later confirmation |
 | `prepare_spare.py`, `select_*.py` | case media and earlier selections | referenced | T4's media step |
 
@@ -87,3 +86,8 @@ python notebooks/hans_e2/scripts/g2_sheets.py --mp4                     # send ~
 python notebooks/hans_e2/scripts/g2_read.py stage1 && git add notebooks/hans_e2/g2_stage1.md && git commit
 python notebooks/hans_e2/scripts/g2_read.py stage2 --same-clips-confirmed   # only after Guangzhao confirms
 ```
+| `scripts/rotation_measure.py` | T3 | archive input masks and input cameras | `t3/rotation_cases.csv` |
+| `scripts/e2r_analyse.py` | T3 | Phase 4 tables, `t3/rotation_cases.csv`, `per_case_scores.csv` (tier B) | `t3/e2r_results.{md,json}` (aggregates) |
+| `scripts/draw_e2s.py` | T4 | `input_depth_all.csv`, Phase 4 case table (uid columns), used cases | `e2s/e2s_selection.csv`, `e2s_spares.csv` (not run) |
+| `e2s/` | T4 | - | E2-S configs, prepare, read-out, RunPod script and runbook (drafts; nothing run) |
+| `drafts/` | T4, T6 | - | `E2-S.md`, `E2-C.md`, `E2-H3.md`: registrations waiting for Hans |
