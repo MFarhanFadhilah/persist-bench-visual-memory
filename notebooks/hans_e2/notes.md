@@ -102,3 +102,8 @@ starts wherever the generated frame looks most like the GT object, even when tha
   mask); computed for 945 static cases (0 errors, 48 s); E2-R registered with code `fda6f2d`; run -> rotation not
   established, interaction not established, two-sided depth term raises loss (+1.14 [+0.12, +2.08]), three-way not
   established. Result commit: see the next line.
+- T3 result commit: `64d2e26`.
+- T4 (28 Nov 2026): E2-S prepared, NOT run (no draw, no clip): `drafts/E2-S.md`, `scripts/draw_e2s.py` (count-only run
+  done, no generator), `e2s/` configs, `e2s_prepare.py`, `e2s_read.py`, `e2s_runpod.sh` (copy of p6_runpod.sh),
+  `e2s_runpod.md`; power rerun at alpha 0.025 from Phase 6's differences (exploratory). Smaller alternative
+  `drafts/E2-C.md` (pool counted). WAITING for Hans: pick one, register it, approve the spend (~$54 or ~$20).

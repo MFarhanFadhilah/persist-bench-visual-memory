@@ -1,0 +1,27 @@
+# hans_e2 E2-S (drafts/E2-S.md; NOT registered yet): arm x1.0 -- plain ReCamMaster, requested cameras as given
+# (e2s_cases.csv), FINISHED 50-step clips. Copied from notebooks/hans_e1/p6/p6_x1.yaml at f6e1ace; changed: experiment
+# name, comments, max_usd. Runbook: e2s/e2s_runpod.md. Read-out: e2s/e2s_read.py.
+# The case table and the block's uids are given with --set cases.table=... cases.uids=[...]
+inherit: ../../../configs/base.yaml     # kept in notebooks/hans_e2/ so E2-S touches only notebooks/hans_e2/
+experiment: hans_e2_e2s
+
+model:
+  loader: null
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<e2s_cases.csv>
+  uids: null                         # replaced per block by --set cases.uids=[...] (e2s_slots.csv)
+
+conditions:
+  - name: x1.0
+
+seeds: [0]
+
+# no hooks: every clip runs all 50 steps (finished clips)
+
+compute:                             # as Phase 6: one RunPod A100 80GB for every clip
+  gpu: A100-80GB (RunPod)
+  gpu_usd_per_hour: 2.0              # Phase 6's rate; TODO: verify the price RunPod shows
+  est_minutes_per_clip: 11.2         # Phase 3 smoke test (23 Nov 2026)
+  vae_minutes: 0.0
+  load_minutes: 4.94
+  max_usd: 20.00                     # 40 clips ~ $16 at the figures above

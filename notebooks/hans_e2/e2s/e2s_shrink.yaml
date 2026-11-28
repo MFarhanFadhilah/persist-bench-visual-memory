@@ -1,0 +1,26 @@
+# hans_e2 E2-S (drafts/E2-S.md; NOT registered yet): arm shrink_15_over_Z -- plain ReCamMaster, camera translations x
+# min(1, 15 / Z_input) about the input camera's first pose, rotations unchanged (e2s_cases_scaled.csv), FINISHED
+# 50-step clips. Generated only for cases with Z_input > 15 (factor < 1); for the others it is the x1.0 clip by
+# construction (same inputs, same seed, same session). Copied from notebooks/hans_e1/p5/p5_scale.yaml at f6e1ace;
+# changed: experiment name, no stop_after (finished clips), A100 compute block.
+inherit: ../../../configs/base.yaml
+experiment: hans_e2_e2s
+
+model:
+  loader: null
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<e2s_cases_scaled.csv>
+  uids: null                         # replaced per block by --set cases.uids=[...] (shrink-side cases only)
+
+conditions:
+  - name: shrink_15_over_Z
+
+seeds: [0]
+
+compute:
+  gpu: A100-80GB (RunPod)
+  gpu_usd_per_hour: 2.0              # TODO: verify the price RunPod shows
+  est_minutes_per_clip: 11.2
+  vae_minutes: 0.0
+  load_minutes: 4.94
+  max_usd: 16.00                     # 32 clips ~ $13

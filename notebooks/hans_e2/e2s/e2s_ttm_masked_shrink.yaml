@@ -1,0 +1,27 @@
+# hans_e2 E2-S (drafts/E2-S.md; NOT registered yet): arm ttm_masked_shrink -- Time-to-Move tweak 3 / strong 7 with
+# masked_start, guided by Mac-built warp_guide.py guides drawn at the TRUE requested cameras; camera conditioning x
+# min(1, 15 / Z_input) (e2s_cases_scaled.csv), FINISHED 50-step clips. Copied from
+# notebooks/hans_e1/p6/p6_ttm_masked_scale.yaml at f6e1ace; changed: experiment and condition names, the factor
+# (capped at 1), max_usd. The guide registry is given with --set model.ttm.registry=...
+inherit: ../../../configs/base.yaml
+experiment: hans_e2_e2s
+
+model:
+  loader: notebooks.hans_e1.ttm_loader:load_pipeline     # hans_e1's loader, imported unchanged
+  ttm: {registry: TODO-set-by-runbook, tweak_index: 3, tstrong_index: 7, masked_start: true}
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<e2s_cases_scaled.csv>
+  uids: null
+
+conditions:
+  - name: ttm_masked_shrink
+
+seeds: [0]
+
+compute:
+  gpu: A100-80GB (RunPod)
+  gpu_usd_per_hour: 2.0              # TODO: verify the price RunPod shows
+  est_minutes_per_clip: 12.1         # Phase 3 smoke test, ttm_3_7; masked_start ran at about the same speed in Phase 6
+  vae_minutes: 0.0
+  load_minutes: 4.94
+  max_usd: 20.00                     # 40 clips ~ $17
