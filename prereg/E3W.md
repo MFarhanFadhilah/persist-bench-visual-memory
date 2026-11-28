@@ -141,3 +141,81 @@ come out false in three ways:
 - **Dam tower:** descriptive (1.1 deg; its harm was the depth). **Injected clips:** descriptive.
 - **Code:** `scripts/e3w_turn.py`, reusing `e3w_warp.py`'s triangulation, slide and readout. Writes
   `analysis/e3w_turn.json` and `figures/e3w_turn_strip.jpg`. CPU, minutes.
+
+### Amendment 2 (28 Nov 2026, after amendment 1's result; before any tracked depth is computed): depth from tracked points
+
+- **Why.**
+  - The tower's harm came from its input-only depth: 288 units against 9d's ~695. With 9d's depth there was no harm
+    (0.833).
+  - A mask's centroid is not a fixed 3D point. The tower's parallax is under 2 deg, so a few pixels of centroid drift
+    move its depth a long way, and the registered checks (reprojection 1.0 px, parallax 1.6 deg) did not catch it.
+  - The method named the fix as a later refinement: triangulate points on the object, not its centroid.
+- **The tracked depth, from the input only** (rule 12: input frames, input cameras, input-view masks):
+  1. **Frames:** the model's 832 × 480 input frames in grey (`e3o_measure.input_rgb`), over the official visible
+     run V (white building 0-41, dam tower 0-54). Masks: `source_mask.npz`.
+  2. **Seeds:** at every 8th frame of V (0, 8, 16, ...), Shi-Tomasi corners (`cv2.goodFeaturesToTrack`: at most 400,
+     quality 0.01, at least 5 px apart) inside the input mask eroded by 4 px (a 9 × 9 kernel). The erosion leaves
+     out corners on the outline, which mix in the background. A seed within 3 px of a track still running at that
+     frame is dropped, so a point is not tracked twice.
+  3. **Tracking:** pyramidal Lucas-Kanade from frame to frame (window 21, 3 levels, as `e3o_measure.sfm_points`),
+     checked forward and backward. A track ends at the first frame where:
+     - the forward-backward error is >= 0.5 px;
+     - the point comes within 2 px of the border;
+     - or it leaves the input mask dilated by 4 px.
+     It also ends at the end of V.
+  4. **Inverse depth per track,** in the camera of its first frame a, by least squares on the projection
+     equations, which are linear in the inverse depth rho once multiplied out:
+     - for each frame j of the track, with `p = K R_jᵀ R_a K⁻¹ [u_a, 1]` and `t = K R_jᵀ (C_a − C_j)`:
+       `rho (u_j,x t_z − t_x) = p_x − u_j,x p_z`, and the same in y;
+     - rho may come out <= 0 (at or beyond infinity, within the noise). It is kept, not dropped, because dropping it
+       would bias far objects near.
+     - **Valid track:** >= 12 frames, and the root-mean-square reprojection error at the fitted rho <= 1.0 px.
+  5. **The object's depth for the slide** at latent frame k: the median, over the valid tracks, of the track's
+     point's depth in the slide's source camera (P0, R_k) (for turn + slide, (P0, R_clip,k)).
+     - A track with rho <= 0 counts as infinitely far, so the median depth is the reciprocal of the median inverse
+       depth.
+     - A point behind that camera is left out (none is expected).
+  6. **Valid depth** (per case):
+     - >= 20 valid tracks;
+     - the depth is resolved: the bootstrap 90 % interval of the median inverse depth in the camera (P0, R_req,0)
+       (2000 resamples of the tracks, seed 0) excludes 0.
+     - If the depth is not resolved, the object is taken as infinitely far, and the slide moves nothing. This is the
+       rule for far objects: slide only by what the input measures.
+     - With fewer than 20 tracks the slide also moves nothing, and the reading is labelled as not testing the idea.
+  7. Everything else as before: the slide and the readout of E3W, and the turn + slide of amendment 1.
+- **Check first, on synthetic frames (a gate, before any real frame is read):**
+  - A textured patch at a known depth, on the plane facing the frame-0 camera, over a textured background at
+    infinity, rendered with each case's own input cameras and intrinsics. Depths: 40 and 700 units.
+  - The patch starts where that case's frame-0 input mask is.
+  - The whole method (seeds, tracking, fit, median) must recover the depth to within 10 %. Otherwise the code is
+    fixed before any real frame is read.
+- **Primary (the dam tower: a far object):** IoU in the hidden frames after the slide alone, with the tracked depth.
+  The bars are E3W's no-harm bars:
+  - **far depth fixed:** >= 0.80;
+  - **still harm:** < 0.70;
+  - in between otherwise.
+  - The reading says which case it is: "with a depth", or "by leaving it" (the depth is not resolved, so the slide
+    moves nothing and the IoU is the unslid 0.862).
+- **Secondary, registered (the white building: a near object):**
+  - E3W's primary rule, read again with the tracked depth: works if >= 0.50 and a gain >= +0.15 over 0.325.
+  - **No loss** against the centroid depth (0.4999): the tracked depth costs the building if its IoU is < 0.47.
+- **Reported:**
+  - the tracked depths against the centroid depths (45.4, 287.8) and against 9d's (~39, ~695);
+  - the number of tracks, their lengths, and the spread of their inverse depths;
+  - turn + slide with the tracked depth;
+  - the injected clips.
+- **Oracle, analysis only (rule 12):**
+  - The same tracked depth from the requested view's footage (`reference.mp4`, `reference_mask.npz`,
+    `target_c2w.npy`), over the frames where the reference mask is non-empty. Seeds and rules are the same.
+  - For the tower, also E3O's plane-sweep inverse depth of the same footage (`analysis/e3o/stereo_all_far.npz`): the
+    median of the valid pixels in the reference mask over the hidden frames.
+  - They say whether the method's depth and 9d's centroid depth agree with a point-based depth of the requested
+    view. They never feed the method.
+- **Seen before writing this** (feasibility, no outcome):
+  - the corners inside the eroded input masks at frames 0-48: 178-334 per seed frame for the building, 230-393 for
+    the tower;
+  - the camera travel over V: 6.3 units by frame 40 for the building, 13.2 by frame 48 for the tower;
+  - the focal lengths after the crop (555 and 732 px).
+  - No track and no depth was computed.
+- **Code:** `scripts/e3w_depth.py`, reusing `e3w_warp.py`'s readout and `e3w_turn.py`'s camera. Writes
+  `analysis/e3w_depth.json` and `figures/e3w_depth_strip.jpg`. CPU, minutes.
