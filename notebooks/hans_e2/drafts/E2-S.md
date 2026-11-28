@@ -25,9 +25,19 @@ per video), with filter 6's used videos = every video in hans_e1, Phase 6's sele
 included (`scripts/used_cases.py`: 187 videos), and data/cases' dev / smoke / request_46. **Strata, factor side x
 path:** shrink side (Z_input > 15): 16 long (path > 10) + 16 short, 4 + 4 spares; unchanged side (Z_input <= 15):
 4 long + 4 short, 2 + 2 spares; category-balanced inside each stratum. A stratum short of cases is filled from the
-other path stratum of the same factor side (logged), never across sides. *Pool before filter 7 (count only, 28 Nov
-2026, no generator): shrink-long 81 cases / <= 45 videos, shrink-short 32 / <= 26, unchanged-long 23 / <= 17,
-unchanged-short 50 / <= 43; 102 videos (67 with a shrink-side case).* Replacement rules (a) media, (b) guide's s at
+other path stratum of the same factor side (logged), never across sides. *Pool after filters 1-6 (count only, 28 Nov 2026, no generator; 187 used videos and 14 Test videos excluded;
+PersistBench's hidden frames):*
+
+| stratum | cases | videos with a case here (upper bound) | videos with cases only here (lower bound) |
+|---|---|---|---|
+| shrink, long (Z > 15, path > 10) | 81 | 45 | 27 |
+| shrink, short | 32 | 26 | 17 |
+| unchanged, long (Z <= 15) | 23 | 17 | 5 |
+| unchanged, short | 50 | 43 | 29 |
+
+102 videos in all, 67 with a shrink-side case. Filter 7 keeps one case per video, so a stratum gets between its two
+bounds; shrink-short (16 + 4 needed) may fall short and be filled from shrink-long, as the rule says.
+Replacement rules (a) media, (b) guide's s at
 the edge or > 5% from the draw's, (c) night/crowd from the input video (Hans): as Phase 6, decided before any clip,
 listed in `e2s/e2s_replacements.csv`. Captions drafted by Claude Code from input frames, reviewed by Hans, committed
 before any clip.
@@ -39,6 +49,11 @@ runbook `e2s/e2s_runpod.md`.
 
 **Scoring.** PersistBench's three metrics through `vmem.metrics.pipeline`, judge `qwen3vl-8b-local` (tier A, bf16 on
 the A100 as Phases 3 and 6), one run per arm. Compared only between E2-S's own arms.
+
+**Hidden frames, everywhere in E2-S:** PersistBench's own definition (model frames whose official input label is
+< 0.3; `engine.py:161-171`), in the draw (`draw_e2s.py` replaces the case table's window with it), in the case tables
+and tower.py checks (`e2s_prepare.py check` refuses any other window), and in the scores (the scorer's own). On the
+archive this equals Phase 4's window in all 945 static cases (hans_e1 PREREG, Phase 4 amendment of 28 Nov 2026).
 
 **Primary outcome** (Phase 6's). Hidden-frame motion continuity, no track = 0. **Primary population:** the 32
 shrink-side cases, where the arms change the camera.
@@ -69,3 +84,20 @@ does not carry to near objects (where factor 1 leaves the camera unchanged).
 
 **Budget.** ~112 clips at Phase 6's all-in rate (0.23 A100-hours per clip, $2.00/h): **~27 h, ~$54; cap $60.** Mac
 work free. Stop rules as Phase 6 (watchdog, one GPU type).
+
+## Variant E2-S2: two arms (for comparison; Hans to choose)
+Everything above, minus the `shrink_15_over_Z` arm: **x1.0 vs ttm_masked_shrink** only.
+- **One comparison, so one-sided alpha 0.05** (Phase 6's level; no Bonferroni). Primary population: the shrink side.
+- On the shrink side `ttm_masked_shrink` is exactly Phase 6's `ttm_masked_scale` (factor 15 / Z < 1 there), so E2-S2
+  is a confirmation of Phase 6's arm restricted to the cases where its scale shrinks the camera, decided before the
+  draw from an input-only rule (Z_input > 15). On the unchanged side it is masked-start guidance alone (secondary).
+- **Clips:** 32 + 8 cases x 2 arms = **80**. **Cost:** 80 x 0.23 A100-hours (Phase 6's all-in rate) + ~1 h =
+  **~19.5 h, ~$39; cap $45.**
+- **Power** (same exploratory bootstrap from Phase 6's 11 shrunk-factor differences, alpha 0.05): n = 24: 0.76,
+  28: 0.81, **32: 0.86**, 40: 0.92. Optimistic: the split was found after Phase 6's result.
+- If all 40 cases were drawn from the shrink side instead (no unchanged stratum), power at n = 40 would be 0.92 for the
+  same 80 clips, but shrink-short has only 17-26 videos, so most extra cases would come from shrink-long; and nothing
+  would check the arm where it leaves the camera unchanged.
+- Code: `e2s_read.py --two-arm`; `E2S_TWO_ARM=1 bash e2s_runpod.sh ...` skips the shrink arm.
+- What is given up: whether the scale alone (without guidance) helps. Phase 5's screen had it weak (5/12 vs 4/12 in
+  place, +0.061 iou_hidden), and at n = 32 that comparison was likely underpowered anyway.

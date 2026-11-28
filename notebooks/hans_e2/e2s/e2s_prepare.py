@@ -4,7 +4,9 @@ hans_e1/p6/p6_prepare.py, loaded read-only and pointed at E2-S's files (its func
   - files under notebooks/hans_e2/e2s/ (e2s_selection.csv, e2s_spares.csv, e2s_replacements.csv, e2s_captions.csv
     -> e2s_slots.csv, e2s_cases.csv, e2s_cases_scaled.csv); scaled cameras under <data>/e2s_scaled/<uid>/;
   - 40 cases in 4 generation blocks of 10 slots; slots carry factor_side;
-  - the factor is min(1, 15 / z_input): check() replaces p6's "factor = 15 / z_input" test with that one.
+  - the factor is min(1, 15 / z_input): check() replaces p6's "factor = 15 / z_input" test with that one;
+  - hidden frames are PersistBench's (input label < 0.3, <data>/static/<uid>/visibility_dict.npy): check() requires
+    every table's hidden_frames (what tower.py and the sheets use) to be exactly that set, as one range.
 
     python notebooks/hans_e2/e2s/e2s_prepare.py slots | table --data-root D | scaled --data-root D | check --data-root D
     python notebooks/hans_e2/e2s/e2s_prepare.py registry --data-root D --out <stage>/ttm_registry_e2s.json
@@ -50,6 +52,15 @@ def check(data_root, slot_table, table, scaled) -> list[str]:
     side = np.where(use["z_input"].astype(float) > pp.D_ASSUMED, "shrink", "unchanged")
     if list(use["factor_side"]) != list(side):
         problems.append("slots: factor_side does not follow z_input > 15")
+    from vmem.data.matching import model_indices
+    from vmem.data.visibility import view0
+    for r in table.itertuples():
+        v = view0(Path(data_root) / "static" / r.uid / "visibility_dict.npy")
+        pb = set(np.flatnonzero(v[model_indices(len(v))] < 0.3).tolist())
+        a, _, b = str(r.hidden_frames).partition("-")
+        got = set(range(int(a), int(b or a) + 1)) if r.hidden_frames else set()
+        if got != pb:
+            problems.append(f"{r.uid}: hidden_frames {r.hidden_frames} is not PersistBench's label < 0.3 set")
     return problems
 
 

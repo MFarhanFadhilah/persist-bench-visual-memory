@@ -50,3 +50,11 @@ def test_shrink_clip_for_factor_one_case_is_refused():
     s = pd.concat([s, s[s.uid == "u0"].assign(arm=er.SHRINK)])
     with pytest.raises(ValueError):
         er.with_copied_shrink(s, cs)
+
+
+def test_two_arm_variant_reads_only_ttm_at_alpha_005():
+    cs = _cases()
+    s = _scores(cs, gain_ttm=0.2)
+    s = s[s.arm != er.SHRINK]
+    text = er.report(s, cs, two_arm=True)
+    assert "ttm_masked_shrink confirmed" in text and "shrink_15_over_Z" not in text and "needs < 0.05" in text

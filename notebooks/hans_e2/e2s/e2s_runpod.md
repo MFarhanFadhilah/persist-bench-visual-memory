@@ -44,5 +44,6 @@ minutes).
 | read-out, idle watchdog, a restart | - | Phase 6: ~0.7 h | 1.0 | 2 |
 | **total** | **112** | | **~27** | **~$54** (cap asked: $60) |
 
-Mac work (media, 40 guides, captions, bundle) is free. If $60 is too much: drop the unchanged side (96 clips,
-~$46), or run E2-C instead (40 clips, ~$20).
+Two-arm variant E2-S2 (`export E2S_TWO_ARM=1` before every step; no shrink-only arm): 40 x 2 = **80 clips,
+~19.5 h, ~$39 (cap $45)**. Mac work (media, 40 guides, captions, bundle) is free either way. E2-C instead: 40 clips,
+~$20.

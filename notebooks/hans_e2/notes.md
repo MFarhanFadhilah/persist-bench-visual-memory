@@ -149,3 +149,14 @@ solve it; the pilot's hole fraction answers that before any larger run.
 - T5 (28 Nov 2026): design note above. No code, no spend.
 - T6 (28 Nov 2026): `drafts/E2-H3.md` (block 18 window patch in E3P's style; needs Jiwon's `swap_camera` branch). `5d43ee2`.
 - T7 (28 Nov 2026): `team_update.md` (for Shifeng and Jiwon). `94ca0c9`, trimmed in the next commit.
+
+## 28 Nov 2026 (later): Hans's decisions applied
+- T1a applied as its own commit `0b34ee3` (history not rewritten); scored copy at `data/raw/archive_camera_paths_scored.csv`.
+- `hans_e1/p4/scripts/input_depth_all.py` committed as-is `66b34c4` (Phase 6 draw provenance).
+- T1c consequence: hans_e1 PREREG, Phase 4 amendment `45e4509`: PersistBench's "label < 0.3" and Phase 4's "after the
+  last frame >= 0.3" give the same hidden frames in 0-difference for all 625 A/B cases and all 945 static cases (every
+  archive label sequence is non-increasing). So the T1c note's "agree only when the object leaves once and stays out"
+  is always the case on this archive.
+- E2-G2 amendment `78d742b` (before any label): four categories, permanence and position collapses; g2_read reports both.
+- E2-S: PersistBench hidden frames in the draw (0 of 945 change) and in e2s_prepare's check; per-stratum pool counts;
+  two-arm variant E2-S2 (80 clips, ~$39, power 0.86 at n 32, alpha 0.05). Draw not run.

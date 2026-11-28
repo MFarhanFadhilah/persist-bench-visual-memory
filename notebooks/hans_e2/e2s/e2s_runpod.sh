@@ -30,7 +30,12 @@ COSTLOG=$P6/e2s_cost.csv               # one row per stage: session id, stage, t
 SCORE_ROOT=/root/e2s_score             # container-disk persist_root for scoring (pipeline.py:208 chmods)
 RESULTS_TAR=hans_e2s_results.tar       # built in /root, copied to $P6; runpodctl send it from /root
 EXP=hans_e2_e2s
-ARMS=(ttm_masked_shrink shrink_15_over_Z x1.0)   # the order they run in within a block (as Phase 6: guided first)
+if [ "${E2S_TWO_ARM:-0}" = 1 ]; then  # variant E2-S2 (drafts/E2-S.md): no shrink-only arm
+  ARMS=(ttm_masked_shrink x1.0); READ_FLAGS=(--two-arm)
+else
+  ARMS=(ttm_masked_shrink shrink_15_over_Z x1.0)   # the order they run in within a block (as Phase 6: guided first)
+  READ_FLAGS=()
+fi
 P6REL=notebooks/hans_e2/e2s           # relative to $REPO
 SAM2_SMALL=$MODELS/sam2/sam2.1_hiera_small.pt   # tower.py's tracker, as Phases 2, 3, 5
 EP=$EVAL_VENV/bin/python
@@ -328,7 +333,7 @@ generate() {   # [block ...]: default 1 2 3 4. Per block: ttm first clip, tower 
       tower_one ttm_masked_shrink "$first" show || echo "(tower.py failed: generation goes on; the clip is on the volume)"
       log "block $b, c: ttm_masked_shrink, the rest of the block (finished clips are skipped)"
       gen ttm_masked_shrink --yes "$bu"
-      if [ -n "${bs// /}" ]; then
+      if [ -n "${bs// /}" ] && [ "${E2S_TWO_ARM:-0}" != 1 ]; then
         log "block $b, d: shrink_15_over_Z for the block's shrink-side cases, same session"
         gen shrink_15_over_Z --yes "$bs"
       fi
@@ -404,7 +409,7 @@ score() {   # PersistBench's own pipeline, tier A judge served as Phase 3 (bf16)
 # -------------------------------------------------------------------------------------------- read
 read_out() {   # the registered read-out: the only place a score is printed
   cd "$REPO"
-  "$EP" "$P6REL/e2s_read.py" --metrics "$P6/metrics" --out "$STAGE/e2s_verdict.txt"
+  "$EP" "$P6REL/e2s_read.py" --metrics "$P6/metrics" "${READ_FLAGS[@]}" --out "$STAGE/e2s_verdict.txt"
   to_volume "$STAGE/e2s_verdict.txt" "$P6/e2s_verdict.txt" keep
 }
 
@@ -432,9 +437,9 @@ progress() {   # one screen: clips done per block and arm, the clip being made, 
     done
     echo
   done
-  printf 'checks %s | scored runs %s/3\n' \
+  printf 'checks %s | scored runs %s/%s\n' \
     "$(find "$CHECKS" -maxdepth 1 -name 'e2s_*_s0.json' 2>/dev/null | wc -l | tr -d ' ')" \
-    "$(find "$P6/metrics" -mindepth 2 -maxdepth 2 -name results.json 2>/dev/null | wc -l | tr -d ' ')"
+    "$(find "$P6/metrics" -mindepth 2 -maxdepth 2 -name results.json 2>/dev/null | wc -l | tr -d ' ')" "${#ARMS[@]}"
   [ -f "$STAGE/e2s_all.log" ] && { grep -E '^\[[0-9]+/[0-9]+\]|^== ' "$STAGE/e2s_all.log" | tail -1; }
   cost progress
 }
