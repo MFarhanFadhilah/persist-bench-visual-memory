@@ -1,0 +1,213 @@
+uid,video_id,n_sources,sources,test_video
+Entertainment_-M2ngayOvPM_0000004_obj_0000,-M2ngayOvPM,3,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Entertainment_-M2ngayOvPM_0000005_obj_0003,-M2ngayOvPM,1,hans_e1/p4/log.md,False
+Film_Animation_-z6sQledZC0_0000022_obj_0022,-z6sQledZC0,12,data/cases/dev.csv; hans_e1/PREREG.md; hans_e1/camera_paths.csv; hans_e1/p3_selection.csv; hans_e1/p5/p5_cases.csv; hans_e1/p5/p5_cases_scaled.csv; hans_e1/p5/p5_prepare.py; hans_e1/p5/p5_selection.csv; hans_e1/p6/p6_smoke_cases_scaled.csv; hans_e1/p6/p6_smoke_colab.ipynb; hans_e1/p6/test_p6_draw.py; hans_e1/select_p3.py,False
+,0eNt0Skpdbs,1,video id named without a uid,False
+Film_Animation_0iU6OUn1Wek_0000004_obj_0004,0iU6OUn1Wek,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Travel_Events_29-ugSrO-kg_0000049_obj_0017,29-ugSrO-kg,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Travel_Events_2CSiJw4a0-Y_0000048_obj_0000,2CSiJw4a0-Y,9,data/cases/dev.csv; hans_e1/PREREG.md; hans_e1/camera_paths.csv; hans_e1/p3_selection.csv; hans_e1/p5/p5_cases.csv; hans_e1/p5/p5_cases_scaled.csv; hans_e1/p5/p5_prepare.py; hans_e1/p5/p5_selection.csv; hans_e1/select_p3.py,False
+Film_Animation_2L9syQXwZT4_0000017_obj_0011,2L9syQXwZT4,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+Comedy_2bjmLGvR5BY_0000000_obj_0001,2bjmLGvR5BY,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+Travel_Events_2dJkGP0qwwo_0000086_obj_0001,2dJkGP0qwwo,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_3Ah4URMXhes_0000022_obj_0000,3Ah4URMXhes,7,hans_e1/PREREG.md; hans_e1/p3_captions.csv; hans_e1/p3_selection.csv; hans_e1/p5/p5_cases.csv; hans_e1/p5/p5_cases_scaled.csv; hans_e1/p5/p5_prepare.py; hans_e1/p5/p5_selection.csv,False
+People_Blogs_3Nq_KBA0QdM_0000005_obj_0004,3Nq_KBA0QdM,3,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_3OtPcrFM9AA_0000012_obj_0002,3OtPcrFM9AA,2,hans_e1/p3_captions.csv; hans_e1/p3_selection.csv,False
+People_Blogs_3WPXR3gSdyg_0000009_obj_0016,3WPXR3gSdyg,1,hans_e1/p4/log.md,False
+Travel_Events_3kLU2y2Hmag_0000092_obj_0001,3kLU2y2Hmag,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Travel_Events_3sCsyHRkbcg_0000045_obj_0002,3sCsyHRkbcg,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_47gm7LDEXwM_0000015_obj_0000,47gm7LDEXwM,1,hans_e1/p4/log.md,False
+People_Blogs_4AEMa_Zt4_4_0000007_obj_0000,4AEMa_Zt4_4,18,data/cases/dev.csv; data/cases/request_46.csv; hans_e1/PREREG.md; hans_e1/camera_paths.csv; hans_e1/e2_cap.yaml; hans_e1/e2_colab.ipynb; hans_e1/e2_fixed.yaml; hans_e1/e2_read.py; hans_e1/e2_x1.yaml; hans_e1/p2_read.py; hans_e1/p4/log.md; hans_e1/p4/scripts/check_units.py; hans_e1/s1_colab.ipynb; hans_e1/s1_read.py; hans_e1/screen.yaml; hans_e1/ttm_p2.ipynb; hans_e1/ttm_phase0.ipynb; hans_e1/units.yaml,False
+,4CzCre5OOHA,1,video id named without a uid,False
+Travel_Events_4HBef336ihk_0000001_obj_0001,4HBef336ihk,1,hans_e1/p3_selection.csv,False
+Comedy_5j5pDli-ViY_0000119_obj_0010,5j5pDli-ViY,1,hans_e1/p3_selection.csv,False
+People_Blogs_5wzRP40WG3k_0000013_obj_0006,5wzRP40WG3k,3,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_6NnKZE9rYLU_0000019_obj_0001,6NnKZE9rYLU,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_6QHspJjfR9U_0000022_obj_0010,6QHspJjfR9U,1,hans_e1/p4/log.md,False
+People_Blogs_6lofRcbAZpc_0000011_obj_0002,6lofRcbAZpc,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Travel_Events_6qYUTQMay3Q_0000132_obj_0002,6qYUTQMay3Q,21,data/cases/dev.csv; hans_e1/PREREG.md; hans_e1/camera_paths.csv; hans_e1/e2_cap.yaml; hans_e1/e2_colab.ipynb; hans_e1/e2_fixed.yaml; hans_e1/e2_read.py; hans_e1/e2_x1.yaml; hans_e1/p2_read.py; hans_e1/p4/log.md; hans_e1/p4/scripts/eligible.py; hans_e1/s1_colab.ipynb; hans_e1/s1_read.py; hans_e1/smoke_runpod.sh; hans_e1/step4.yaml; hans_e1/step4_6qyut.ipynb; hans_e1/test_step4.py; hans_e1/ttm_p2.ipynb; hans_e1/ttm_p2_full_t37.yaml; hans_e1/ttm_p2_full_x1.yaml; hans_e1/ttm_phase0.ipynb,False
+Film_Animation_7IC0h59Voeg_0000001_obj_0001,7IC0h59Voeg,2,hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+People_Blogs_8FRv30Ucdvw_0000003_obj_0001,8FRv30Ucdvw,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+People_Blogs_8dbhBxLDhJE_0000020_obj_0006,8dbhBxLDhJE,2,hans_e1/p3_captions.csv; hans_e1/p3_selection.csv,False
+Comedy_8lCTOnkF5jQ_0000003_obj_0000,8lCTOnkF5jQ,2,data/cases/dev.csv; hans_e1/camera_paths.csv,False
+People_Blogs_8qBd-L--IO0_0000013_obj_0001,8qBd-L--IO0,3,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_9FZAwef-JSM_0000004_obj_0009,9FZAwef-JSM,1,data/cases/request_46.csv,False
+People_Blogs_9I3kASoG5ds_0000004_obj_0001,9I3kASoG5ds,1,hans_e1/camera_paths.csv,True
+Comedy_9Op83FsiAM0_0000004_obj_0003,9Op83FsiAM0,1,data/cases/request_46.csv,False
+Film_Animation_9atrwJLKXCs_0000013_obj_0004,9atrwJLKXCs,1,hans_e1/camera_paths.csv,True
+Travel_Events_ALayBSMX0gc_0000029_obj_0000,ALayBSMX0gc,8,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_replacements.csv; hans_e1/p6/p6_slots.csv; hans_e1/p6/p6_spares.csv,False
+People_Blogs_BWbCSe8bHLw_0000014_obj_0037,BWbCSe8bHLw,1,data/cases/request_46.csv,False
+Howto_Style_DCsevPdUZ5s_0000000_obj_0001,DCsevPdUZ5s,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+Film_Animation_DwctHtHz8jM_0000018_obj_0000,DwctHtHz8jM,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+Education_E0M5MzVYk6I_0000015_obj_0007,E0M5MzVYk6I,1,hans_e1/camera_paths.csv,True
+People_Blogs_EHAor8lbnuc_0000007_obj_0022,EHAor8lbnuc,7,hans_e1/PREREG.md; hans_e1/p3_captions.csv; hans_e1/p3_selection.csv; hans_e1/p5/p5_cases.csv; hans_e1/p5/p5_cases_scaled.csv; hans_e1/p5/p5_prepare.py; hans_e1/p5/p5_selection.csv,False
+People_Blogs_EbVLtISoU7k_0000001_obj_0002,EbVLtISoU7k,1,hans_e1/p4/log.md,False
+Comedy_EmmSQH-6v10_0000000_obj_0002,EmmSQH-6v10,1,hans_e1/p3_selection.csv,False
+People_Blogs_EuUmjr5zdhc_0000002_obj_0003,EuUmjr5zdhc,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Entertainment_I9u-rdFmdT0_0000017_obj_0021,I9u-rdFmdT0,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+Science_Technology_JD0fAx_HbUk_0000000_obj_0002,JD0fAx_HbUk,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Comedy_JweIRyoFHQM_0000030_obj_0010,JweIRyoFHQM,1,hans_e1/camera_paths.csv,True
+Film_Animation_K7q_4qeFm0c_0000019_obj_0007,K7q_4qeFm0c,1,data/cases/request_46.csv,False
+Travel_Events_KQsqjy-tBs4_0000074_obj_0010,KQsqjy-tBs4,2,hans_e1/p3_captions.csv; hans_e1/p3_selection.csv,False
+Travel_Events_KQsqjy-tBs4_0000177_obj_0001,KQsqjy-tBs4,1,data/cases/request_46.csv,False
+Film_Animation_LBeIpl-rBf8_0000003_obj_0008,LBeIpl-rBf8,1,data/cases/request_46.csv,False
+Film_Animation_LBeIpl-rBf8_0000021_obj_0011,LBeIpl-rBf8,2,hans_e1/p3_captions.csv; hans_e1/p3_selection.csv,False
+Entertainment_Ll9U_MyJ-fw_0000007_obj_0002,Ll9U_MyJ-fw,3,data/cases/dev.csv; data/cases/request_46.csv; hans_e1/camera_paths.csv,False
+Entertainment_LmQaBp9xyV8_0000024_obj_0019,LmQaBp9xyV8,1,data/cases/request_46.csv,False
+Travel_Events_MTa-PF733mI_0000045_obj_0005,MTa-PF733mI,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Entertainment_MVIeWSiPPsk_0000004_obj_0010,MVIeWSiPPsk,1,data/cases/request_46.csv,False
+Science_Technology_NCV9Zaha1uY_0000035_obj_0016,NCV9Zaha1uY,5,data/cases/dev.csv; hans_e1/PREREG.md; hans_e1/camera_paths.csv; hans_e1/p3_selection.csv; hans_e1/select_p3.py,False
+Travel_Events_NUIUeDoy7SI_0000084_obj_0006,NUIUeDoy7SI,13,hans_e1/PREREG.md; hans_e1/e2_colab.ipynb; hans_e1/e2_fixed.yaml; hans_e1/e2_read.py; hans_e1/e2_x1.yaml; hans_e1/p2_read.py; hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv); hans_e1/p6/used_uids/step5b_screen.txt (uid-only copy of step5_results/step5b_screen.csv); hans_e1/s1_read.py; hans_e1/step5b.yaml; hans_e1/step5b_cases.csv; hans_e1/step5b_nuiue.ipynb; hans_e1/ttm_phase0.ipynb,False
+Howto_Style_ON3HR7aAhPo_0000007_obj_0010,ON3HR7aAhPo,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+Film_Animation_Of4mvIJU-Uw_0000004_obj_0019,Of4mvIJU-Uw,4,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_spares.csv,False
+Entertainment_Q55ClWf3RSk_0000010_obj_0001,Q55ClWf3RSk,4,data/cases/request_46.csv; hans_e1/p3_captions.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+People_Blogs_QUIrwIh3UzQ_0000008_obj_0002,QUIrwIh3UzQ,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_QUIrwIh3UzQ_0000012_obj_0001,QUIrwIh3UzQ,1,hans_e1/p4/log.md,False
+People_Blogs_QUIrwIh3UzQ_0000014_obj_0013,QUIrwIh3UzQ,1,hans_e1/p4/log.md,False
+Travel_Events_QnGuVjagsD8_0000039_obj_0006,QnGuVjagsD8,1,hans_e1/camera_paths.csv,True
+People_Blogs_R3zm8R0BUb0_0000014_obj_0005,R3zm8R0BUb0,1,hans_e1/p3_selection.csv,False
+People_Blogs_RNCziV-EDH4_0000023_obj_0007,RNCziV-EDH4,7,hans_e1/PREREG.md; hans_e1/p3_captions.csv; hans_e1/p3_selection.csv; hans_e1/p5/p5_cases.csv; hans_e1/p5/p5_cases_scaled.csv; hans_e1/p5/p5_prepare.py; hans_e1/p5/p5_selection.csv,False
+People_Blogs_RZcb4xJOtYA_0000001_obj_0018,RZcb4xJOtYA,3,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Travel_Events_R_rM_y5P9KY_0000001_obj_0025,R_rM_y5P9KY,7,data/cases/request_46.csv; hans_e1/PREREG.md; hans_e1/p3_selection.csv; hans_e1/p4/log.md; hans_e1/p4/scripts/g1_track.py; hans_e1/p6/draw_p6.py; hans_e1/p6/test_p6_draw.py,False
+People_Blogs_RpIMvnfNzaI_0000052_obj_0018,RpIMvnfNzaI,1,hans_e1/camera_paths.csv,True
+People_Blogs_S2Kyfh8ik3w_0000024_obj_0001,S2Kyfh8ik3w,4,data/cases/request_46.csv; hans_e1/p3_replacements.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+Entertainment_S3WliVjXVUk_0000034_obj_0001,S3WliVjXVUk,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+People_Blogs_SGSVVgMEg9w_0000028_obj_0006,SGSVVgMEg9w,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_SHZ2KxVYubE_0000049_obj_0001,SHZ2KxVYubE,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+People_Blogs_SOWQaWkOdnc_0000008_obj_0000,SOWQaWkOdnc,3,data/cases/request_46.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+People_Blogs_SW9SZ38W0jI_0000016_obj_0001,SW9SZ38W0jI,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_SZn8oHsbhPc_0000143_obj_0010,SZn8oHsbhPc,1,hans_e1/p4/log.md,False
+Entertainment_SfP7jCNvCXs_0000001_obj_0001,SfP7jCNvCXs,2,data/cases/request_46.csv; hans_e1/p4/log.md,False
+Travel_Events_SpLyi5kIacs_0000093_obj_0001,SpLyi5kIacs,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Travel_Events_SpLyi5kIacs_0000094_obj_0011,SpLyi5kIacs,6,data/cases/request_46.csv; hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p4/log.md; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv); hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+People_Blogs_UMd1xeDE4N4_0000001_obj_0000,UMd1xeDE4N4,1,hans_e1/camera_paths.csv,True
+Travel_Events_UOfs6nmYFwY_0000007_obj_0001,UOfs6nmYFwY,3,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Travel_Events_UZS-E4-XEwQ_0000004_obj_0011,UZS-E4-XEwQ,5,hans_e1/PREREG.md; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_replacements.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+People_Blogs_UfVFV5tWM9g_0000009_obj_0005,UfVFV5tWM9g,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_UfYGO46juPo_0000005_obj_0002,UfYGO46juPo,2,hans_e1/p3_replacements.csv; hans_e1/p3_selection.csv,False
+Entertainment_UjcpPNMb0qo_0000059_obj_0005,UjcpPNMb0qo,5,hans_e1/PREREG.md; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_replacements.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+People_Blogs_VEne8gZAP00_0000016_obj_0004,VEne8gZAP00,1,data/cases/request_46.csv,False
+Education_VJBjPZhsM6M_0000004_obj_0010,VJBjPZhsM6M,3,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Travel_Events_VQ4aY7eoIig_0000001_obj_0007,VQ4aY7eoIig,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+People_Blogs_VVejtHaUjGA_0000000_obj_0000,VVejtHaUjGA,1,hans_e1/camera_paths.csv,True
+Travel_Events_VaKo0tGNr0g_0000010_obj_0008,VaKo0tGNr0g,1,hans_e1/p3_selection.csv,False
+Howto_Style_VcPdoDAJeiQ_0000027_obj_0001,VcPdoDAJeiQ,5,hans_e1/p3_captions.csv; hans_e1/p3_replacements.csv; hans_e1/p3_runpod.md; hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+Travel_Events_VfASQCDoubI_0000002_obj_0008,VfASQCDoubI,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+People_Blogs_VmhpQ_F6k4Y_0000053_obj_0001,VmhpQ_F6k4Y,14,hans_e1/PREREG.md; hans_e1/e2_colab.ipynb; hans_e1/e2_fixed.yaml; hans_e1/e2_read.py; hans_e1/e2_x1.yaml; hans_e1/p2_read.py; hans_e1/p4/log.md; hans_e1/p4/scripts/eligible.py; hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv); hans_e1/s1_read.py; hans_e1/step5.yaml; hans_e1/step5_cases.csv; hans_e1/step5_vmhpq.ipynb; hans_e1/ttm_phase0.ipynb,False
+People_Blogs_VuYAd-Y0XGM_0000002_obj_0003,VuYAd-Y0XGM,5,hans_e1/p3_captions.csv; hans_e1/p3_replacements.csv; hans_e1/p3_runpod.md; hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+Howto_Style_W85VEqJZql4_0000067_obj_0027,W85VEqJZql4,1,hans_e1/camera_paths.csv,True
+People_Blogs_W8vOMVk5Y_s_0000002_obj_0012,W8vOMVk5Y_s,1,data/cases/request_46.csv,False
+People_Blogs_WH96J7hUHSA_0000026_obj_0024,WH96J7hUHSA,1,hans_e1/p3_selection.csv,False
+People_Blogs_WH96J7hUHSA_0000027_obj_0016,WH96J7hUHSA,1,hans_e1/p4/log.md,False
+Film_Animation_WdsXZqv1Rrg_0000009_obj_0002,WdsXZqv1Rrg,11,data/cases/request_46.csv; hans_e1/PREREG.md; hans_e1/p3_captions.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md; hans_e1/p5/p5_cases.csv; hans_e1/p5/p5_cases_scaled.csv; hans_e1/p5/p5_prepare.py; hans_e1/p5/p5_selection.csv; hans_e1/p6/p6_smoke_cases_scaled.csv; hans_e1/p6/p6_smoke_colab.ipynb,False
+People_Blogs_WjDWN6-HaNM_0000007_obj_0011,WjDWN6-HaNM,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_XCwiFaI_WGM_0000000_obj_0000,XCwiFaI_WGM,1,hans_e1/camera_paths.csv,True
+People_Blogs_XDpeNwRxKUs_0000000_obj_0014,XDpeNwRxKUs,3,data/cases/request_46.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+People_Blogs_XNrAkhdrODw_0000006_obj_0002,XNrAkhdrODw,6,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p2_read.py; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv); hans_e1/ttm_p2.ipynb; hans_e1/ttm_phase0.ipynb,False
+People_Blogs_XNrAkhdrODw_0000017_obj_0002,XNrAkhdrODw,1,data/cases/request_46.csv,False
+Science_Technology_XYWjgoOiWVU_0000017_obj_0009,XYWjgoOiWVU,1,hans_e1/p3_selection.csv,False
+Education_X_hlaF8KvH0_0000011_obj_0001,X_hlaF8KvH0,5,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv); hans_e1/ttm_phase0.ipynb; hans_e1/ttm_pilot.ipynb,False
+Howto_Style_YMZwrwxbEsA_0000002_obj_0001,YMZwrwxbEsA,3,data/cases/dev.csv; data/cases/request_46.csv; hans_e1/camera_paths.csv,False
+People_Blogs_YPuX1EBHjIA_0000014_obj_0002,YPuX1EBHjIA,1,hans_e1/camera_paths.csv,True
+People_Blogs_YXByjYP6iac_0000006_obj_0000,YXByjYP6iac,1,hans_e1/p4/log.md,False
+People_Blogs_ZbuM8UcXVDc_0000012_obj_0007,ZbuM8UcXVDc,1,data/cases/request_46.csv,False
+Science_Technology_ZliGc5gke4A_0000002_obj_0000,ZliGc5gke4A,11,data/cases/dev.csv; data/cases/request_46.csv; hans_e1/PREREG.md; hans_e1/camera_paths.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md; hans_e1/p5/p5_cases.csv; hans_e1/p5/p5_cases_scaled.csv; hans_e1/p5/p5_prepare.py; hans_e1/p5/p5_selection.csv; hans_e1/select_p3.py,False
+Travel_Events__avNeiN2Xfc_0000018_obj_0003,_avNeiN2Xfc,1,hans_e1/p3_selection.csv,False
+People_Blogs_ayJnKAot-H0_0000024_obj_0001,ayJnKAot-H0,2,hans_e1/p3_captions.csv; hans_e1/p3_selection.csv,False
+Film_Animation_b2Q8WR4-rMs_0000003_obj_0000,b2Q8WR4-rMs,4,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_spares.csv,False
+People_Blogs_c24mWE3wj1A_0000009_obj_0006,c24mWE3wj1A,1,hans_e1/p3_selection.csv,False
+People_Blogs_cj9lsW8a3RA_0000025_obj_0008,cj9lsW8a3RA,1,hans_e1/p4/log.md,False
+People_Blogs_cj9lsW8a3RA_0000060_obj_0012,cj9lsW8a3RA,5,data/cases/dev.csv; hans_e1/PREREG.md; hans_e1/camera_paths.csv; hans_e1/p3_selection.csv; hans_e1/select_p3.py,False
+People_Blogs_cknO-LgELOM_0000026_obj_0002,cknO-LgELOM,2,hans_e1/p3_captions.csv; hans_e1/p3_selection.csv,False
+Travel_Events_dev0000000a_0000001_obj_0000,dev0000000a,1,hans_e1/test_p3_prepare.py,False
+Travel_Events_dev0000000b_0000001_obj_0000,dev0000000b,1,hans_e1/test_p3_prepare.py,False
+Science_Technology_el2VkHe_wEI_0000005_obj_0014,el2VkHe_wEI,2,data/cases/dev.csv; hans_e1/camera_paths.csv,False
+Science_Technology_el2VkHe_wEI_0000012_obj_0012,el2VkHe_wEI,2,data/cases/request_46.csv; hans_e1/p4/log.md,False
+Science_Technology_el2VkHe_wEI_0000014_obj_0005,el2VkHe_wEI,9,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p2_read.py; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv); hans_e1/smoke_runpod.sh; hans_e1/ttm_p2.ipynb; hans_e1/ttm_p2_full_t37.yaml; hans_e1/ttm_p2_full_x1.yaml; hans_e1/ttm_phase0.ipynb,False
+Howto_Style_f0nI0oRwyjg_0000007_obj_0011,f0nI0oRwyjg,1,hans_e1/p3_selection.csv,False
+Science_Technology_f55viXjJ_FA_0000012_obj_0006,f55viXjJ_FA,4,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_spares.csv,False
+Travel_Events_f5sQBYkk0eU_0000005_obj_0007,f5sQBYkk0eU,1,hans_e1/p3_selection.csv,False
+Travel_Events_fSc7UXWfTs0_0000004_obj_0013,fSc7UXWfTs0,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+Travel_Events_gAaDX3Ae1rc_0000150_obj_0006,gAaDX3Ae1rc,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Travel_Events_gGWW9fgkhH0_0000021_obj_0011,gGWW9fgkhH0,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Travel_Events_gGWW9fgkhH0_0000067_obj_0001,gGWW9fgkhH0,4,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv); hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Travel_Events_gGWW9fgkhH0_0000073_obj_0001,gGWW9fgkhH0,1,data/cases/request_46.csv,False
+Travel_Events_gGWW9fgkhH0_0000081_obj_0012,gGWW9fgkhH0,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Science_Technology_gN8sM23Pur8_0000055_obj_0005,gN8sM23Pur8,3,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Travel_Events_giwUsb5QaEA_0000057_obj_0004,giwUsb5QaEA,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Science_Technology_hAxX5wP4v04_0000015_obj_0001,hAxX5wP4v04,1,hans_e1/p3_selection.csv,False
+People_Blogs_hDjo5ReFUFs_0000019_obj_0013,hDjo5ReFUFs,4,hans_e1/p3_captions.csv; hans_e1/p3_replacements.csv; hans_e1/p3_runpod.md; hans_e1/p3_selection.csv,False
+Pets_Animals_hd6rYiU42vU_0000002_obj_0001,hd6rYiU42vU,1,data/cases/request_46.csv,False
+People_Blogs_hgeJXqf9LA8_0000014_obj_0001,hgeJXqf9LA8,1,hans_e1/p3_selection.csv,False
+Education_iBknM-KWMmE_0000029_obj_0001,iBknM-KWMmE,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+Travel_Events_jC8oeFCciHE_0000035_obj_0001,jC8oeFCciHE,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Education_j_sQ1Ch6arg_0000001_obj_0003,j_sQ1Ch6arg,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_k-vAWEWy228_0000000_obj_0000,k-vAWEWy228,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Comedy_kYy-iwK_oBA_0000002_obj_0022,kYy-iwK_oBA,1,hans_e1/p3_selection.csv,False
+Science_Technology_l4mjxR94AWI_0000000_obj_0012,l4mjxR94AWI,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+Autos_Vehicles_lNWTIBEbqlk_0000072_obj_0003,lNWTIBEbqlk,2,hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+Film_Animation_lmE0wY5aTBI_0000006_obj_0004,lmE0wY5aTBI,2,data/cases/dev.csv; hans_e1/camera_paths.csv,False
+Travel_Events_m9arQlmfR68_0000043_obj_0002,m9arQlmfR68,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Travel_Events_mU4Ve8jWlKc_0000006_obj_0030,mU4Ve8jWlKc,2,data/cases/dev.csv; hans_e1/camera_paths.csv,False
+Travel_Events_mUVZ7rYDvUI_0000011_obj_0005,mUVZ7rYDvUI,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Travel_Events_maIVxjn8Hzs_0000347_obj_0012,maIVxjn8Hzs,2,data/cases/request_46.csv; hans_e1/p4/log.md,False
+Travel_Events_maIVxjn8Hzs_0000397_obj_0005,maIVxjn8Hzs,1,hans_e1/p4/log.md,False
+Travel_Events_maIVxjn8Hzs_0000436_obj_0000,maIVxjn8Hzs,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Film_Animation_mqaZLr_gkZw_0000041_obj_0023,mqaZLr_gkZw,1,hans_e1/camera_paths.csv,True
+Howto_Style_mvl0bvV93bA_0000000_obj_0000,mvl0bvV93bA,4,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_spares.csv,False
+Travel_Events_mwKhOKCFnDA_0000010_obj_0014,mwKhOKCFnDA,7,hans_e1/PREREG.md; hans_e1/p3_captions.csv; hans_e1/p3_selection.csv; hans_e1/p5/p5_cases.csv; hans_e1/p5/p5_cases_scaled.csv; hans_e1/p5/p5_prepare.py; hans_e1/p5/p5_selection.csv,False
+People_Blogs_n06tz7q8Ngw_0000011_obj_0003,n06tz7q8Ngw,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+People_Blogs_n3nd4cuFDAI_0000000_obj_0015,n3nd4cuFDAI,2,data/cases/dev.csv; hans_e1/camera_paths.csv,False
+Education_nAwosdGl_f0_0000000_obj_0004,nAwosdGl_f0,1,hans_e1/p4/log.md,False
+Education_nAwosdGl_f0_0000001_obj_0003,nAwosdGl_f0,1,hans_e1/p4/log.md,False
+Autos_Vehicles_nhGss2k4YoQ_0000007_obj_0004,nhGss2k4YoQ,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+Travel_Events_o4XJwS1FEjY_0000044_obj_0000,o4XJwS1FEjY,4,hans_e1/p3_captions.csv; hans_e1/p3_replacements.csv; hans_e1/p3_runpod.md; hans_e1/p3_selection.csv,False
+Travel_Events_oDbMaqPZBi4_0000033_obj_0001,oDbMaqPZBi4,7,hans_e1/PREREG.md; hans_e1/p3_captions.csv; hans_e1/p3_selection.csv; hans_e1/p5/p5_cases.csv; hans_e1/p5/p5_cases_scaled.csv; hans_e1/p5/p5_prepare.py; hans_e1/p5/p5_selection.csv,False
+Science_Technology_oTYuVJg758o_0000007_obj_0006,oTYuVJg758o,9,data/cases/request_46.csv; hans_e1/PREREG.md; hans_e1/p3_captions.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md; hans_e1/p5/p5_cases.csv; hans_e1/p5/p5_cases_scaled.csv; hans_e1/p5/p5_prepare.py; hans_e1/p5/p5_selection.csv,False
+Travel_Events_oUvbquEFwlI_0000020_obj_0000,oUvbquEFwlI,1,hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Comedy_oq9rBxeYblI_0000006_obj_0001,oq9rBxeYblI,3,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Autos_Vehicles_p5G-NjGSZkI_0000011_obj_0006,p5G-NjGSZkI,1,hans_e1/camera_paths.csv,True
+People_Blogs_p5g7R15lp9M_0000007_obj_0067,p5g7R15lp9M,3,data/cases/request_46.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+People_Blogs_p5g7R15lp9M_0000024_obj_0033,p5g7R15lp9M,3,data/cases/dev.csv; data/cases/request_46.csv; hans_e1/camera_paths.csv,False
+People_Blogs_pAiTZLyU3sw_0000013_obj_0000,pAiTZLyU3sw,3,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_pAqlO9aLcKs_0000009_obj_0010,pAqlO9aLcKs,1,hans_e1/p3_selection.csv,False
+Education_piH6BAsOmvk_0000031_obj_0010,piH6BAsOmvk,1,data/cases/request_46.csv,False
+Travel_Events_qDu78Qv1Hyc_0000014_obj_0002,qDu78Qv1Hyc,1,data/cases/request_46.csv,False
+Autos_Vehicles_qJLbltlhKis_0000003_obj_0015,qJLbltlhKis,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+People_Blogs_qY303rKYWwM_0000007_obj_0005,qY303rKYWwM,3,data/cases/request_46.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+People_Blogs_qdKXHb3qx6Y_0000019_obj_0005,qdKXHb3qx6Y,3,hans_e1/p3_captions_standby.csv; hans_e1/p3_runpod.md; hans_e1/p3_selection.csv,False
+Film_Animation_r2AqTzNJBf4_0000008_obj_0004,r2AqTzNJBf4,1,hans_e1/p3_selection.csv,False
+People_Blogs_r5BZgJZFLU8_0000038_obj_0000,r5BZgJZFLU8,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_r9Cw76zHxLY_0000140_obj_0001,r9Cw76zHxLY,2,data/cases/dev.csv; hans_e1/camera_paths.csv,False
+People_Blogs_r9Cw76zHxLY_0000209_obj_0000,r9Cw76zHxLY,3,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+People_Blogs_r9Cw76zHxLY_0000221_obj_0015,r9Cw76zHxLY,2,data/cases/request_46.csv; hans_e1/p4/log.md,False
+Film_Animation_rRQpSzaQwHU_0000007_obj_0020,rRQpSzaQwHU,2,data/cases/request_46.csv; hans_e1/p4/log.md,False
+Film_Animation_rRQpSzaQwHU_0000010_obj_0019,rRQpSzaQwHU,3,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Autos_Vehicles_s14H0wow6WU_0000020_obj_0028,s14H0wow6WU,2,data/cases/dev.csv; hans_e1/camera_paths.csv,False
+Autos_Vehicles_s14H0wow6WU_0000042_obj_0001,s14H0wow6WU,7,hans_e1/PREREG.md; hans_e1/p3_captions.csv; hans_e1/p3_selection.csv; hans_e1/p5/p5_cases.csv; hans_e1/p5/p5_cases_scaled.csv; hans_e1/p5/p5_prepare.py; hans_e1/p5/p5_selection.csv,False
+People_Blogs_s5q9SPzG8_k_0000047_obj_0003,s5q9SPzG8_k,1,hans_e1/p3_selection.csv,False
+People_Blogs_s5q9SPzG8_k_0000095_obj_0009,s5q9SPzG8_k,2,data/cases/dev.csv; hans_e1/camera_paths.csv,False
+Autos_Vehicles_sBF-6wzdPXc_0000014_obj_0012,sBF-6wzdPXc,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+People_Blogs_sZFH_iOT64c_0000024_obj_0002,sZFH_iOT64c,1,data/cases/request_46.csv,False
+Entertainment_saZ0hvsOAc4_0000066_obj_0008,saZ0hvsOAc4,8,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_replacements.csv; hans_e1/p6/p6_slots.csv; hans_e1/p6/p6_spares.csv,False
+Autos_Vehicles_sjaI08l3M1I_0000000_obj_0005,sjaI08l3M1I,8,hans_e1/e2c_captions.csv; hans_e1/e2c_cases.csv; hans_e1/p4/log.md; hans_e1/p4/scripts/eligible.py; hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv); hans_e1/s1_colab.ipynb; hans_e1/s1_read.py; hans_e1/ttm_phase0.ipynb,False
+Comedy_spare00000a_0000002_obj_0001,spare00000a,1,hans_e1/test_p3_prepare.py,False
+Comedy_spare00000b_0000002_obj_0001,spare00000b,1,hans_e1/test_p3_prepare.py,False
+Autos_Vehicles_t1dCrhFMKno_0000035_obj_0001,t1dCrhFMKno,1,data/cases/request_46.csv,False
+People_Blogs_tDkln9o7FNw_0000000_obj_0002,tDkln9o7FNw,1,hans_e1/p4/log.md,False
+People_Blogs_tDuxZMv52bo_0000016_obj_0011,tDuxZMv52bo,1,data/cases/request_46.csv,False
+People_Blogs_tYlNnvfF7ig_0000016_obj_0018,tYlNnvfF7ig,1,hans_e1/camera_paths.csv,True
+Travel_Events_u651Di24YAI_0000142_obj_0005,u651Di24YAI,3,data/cases/request_46.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+News_Politics_ug_rv8zez1o_0000050_obj_0022,ug_rv8zez1o,1,hans_e1/p3_selection.csv,False
+Science_Technology_uhaPfcudagI_0000017_obj_0009,uhaPfcudagI,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
+Travel_Events_v9EwEzC4aj0_0000001_obj_0024,v9EwEzC4aj0,5,data/cases/request_46.csv; hans_e1/p3_captions.csv; hans_e1/p3_replacements.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+Travel_Events_vcTzUWBjWLI_0000000_obj_0004,vcTzUWBjWLI,1,hans_e1/p3_selection.csv,False
+Film_Animation_vwTFMeeFads_0000017_obj_0003,vwTFMeeFads,23,data/cases/dev.csv; data/cases/request_46.csv; hans_e1/PREREG.md; hans_e1/camera_paths.csv; hans_e1/e2_cap.yaml; hans_e1/e2_colab.ipynb; hans_e1/e2_fixed.yaml; hans_e1/e2_read.py; hans_e1/e2_x1.yaml; hans_e1/p4/log.md; hans_e1/p4/scripts/case_geometry.py; hans_e1/p4/scripts/check_units.py; hans_e1/p4/scripts/g1_track.py; hans_e1/s1_colab.ipynb; hans_e1/s1_read.py; hans_e1/screen.yaml; hans_e1/seeds.yaml; hans_e1/seeds_units.yaml; hans_e1/test_p4_distance_limit.py; hans_e1/ttm_phase0.ipynb; hans_e1/ttm_pilot.ipynb; hans_e1/ttm_pilot_full.yaml; hans_e1/units.yaml,False
+Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001,w4-_aKB8W7s,5,data/cases/request_46.csv; hans_e1/PREREG.md; hans_e1/p4/log.md; hans_e1/p4/scripts/g1_track.py; hans_e1/p6/used_uids/short_path_failures.txt (uid-only copy of short_path_failures.csv),False
+Autos_Vehicles_w4-_aKB8W7s_0000015_obj_0021,w4-_aKB8W7s,2,hans_e1/PREREG.md; hans_e1/p4/log.md,False
+Travel_Events_wTtUmUE0eko_0000010_obj_0002,wTtUmUE0eko,3,data/cases/request_46.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md,False
+Autos_Vehicles_wnnba37ZKqs_0000027_obj_0016,wnnba37ZKqs,1,hans_e1/p6/used_uids/e2c_selection.txt (uid-only copy of e2c_selection.csv),False
+Autos_Vehicles_xXbw5zHG5K4_0000002_obj_0005,xXbw5zHG5K4,1,hans_e1/p4/log.md,False
+Travel_Events_ySWQRS2EZZY_0000032_obj_0000,ySWQRS2EZZY,9,data/cases/request_46.csv; hans_e1/PREREG.md; hans_e1/p3_captions.csv; hans_e1/p3_selection.csv; hans_e1/p4/log.md; hans_e1/p5/p5_cases.csv; hans_e1/p5/p5_cases_scaled.csv; hans_e1/p5/p5_prepare.py; hans_e1/p5/p5_selection.csv,False
+Travel_Events_yd5rmt7dn0s_0000035_obj_0001,yd5rmt7dn0s,10,data/cases/dev.csv; hans_e1/PREREG.md; hans_e1/camera_paths.csv; hans_e1/e2_cap.yaml; hans_e1/e2_colab.ipynb; hans_e1/e2_fixed.yaml; hans_e1/e2_read.py; hans_e1/e2_x1.yaml; hans_e1/p4/log.md; hans_e1/p4/scripts/eligible.py,False
+Travel_Events_yd5rmt7dn0s_0000251_obj_0009,yd5rmt7dn0s,3,data/cases/request_46.csv; hans_e1/p4/log.md; hans_e1/p4/scripts/eligible.py,False
+Science_Technology_yz6cdBAEyfQ_0000002_obj_0003,yz6cdBAEyfQ,7,hans_e1/PREREG.md; hans_e1/p6/p6_captions.csv; hans_e1/p6/p6_captions_draft.csv; hans_e1/p6/p6_cases.csv; hans_e1/p6/p6_cases_scaled.csv; hans_e1/p6/p6_selection.csv; hans_e1/p6/p6_slots.csv,False
