@@ -104,6 +104,11 @@ Everything is in pose units (the numbers ReCamMaster receives), never metres.
 (`depth_check.py`, `depth_check.ipynb`, `select_cases.py`, `start_check.py`, `start_motion.py`) take that path from
 `$E3M_RESULTS`; then commit a score-free `archive_camera_paths.csv`. Not done yet: needs your go-ahead (it edits
 existing hans_e1 files).
+**Done (hans_e2 T1a, with Hans's OK):** `archive_camera_paths.csv` now carries camera columns only; the scored copy is
+`data/raw/archive_camera_paths_scored.csv` (gitignored, next to `per_case_scores.csv`). `depth_check.py`, `depth_check.ipynb`,
+`select_cases.py` and `start_check.py` join the scores in memory from `per_case_scores.csv` (`archive_scores.py`, `--scores`);
+`start_motion.py` already read only camera columns from the table. `start_check.py compare` reproduces
+`start_check_result.txt` exactly.
 
 ## Step 2 — case geometry, vwTFM check (25 Nov 2026)
 `p4/scripts/case_geometry.py --uid Film_Animation_vwTFMeeFads_0000017_obj_0003 --extra-depths 1e4`, official hidden

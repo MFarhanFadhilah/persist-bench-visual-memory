@@ -29,6 +29,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+if str(Path(__file__).resolve().parent) not in sys.path:      # archive_scores.py sits next to this file
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from archive_scores import SCORES, with_scores  # noqa: E402
+
 HERE = Path(__file__).parent
 SUCCESS = 0.5                      # rcm_inv / gen3c_inv >= 0.5, as archive_check_summary.txt
 N_BOOT, SEED = 2000, 0
@@ -125,8 +129,9 @@ def bootstrap_diff(x: np.ndarray, y_rcm: np.ndarray, y_gen: np.ndarray, n_boot: 
     return float(lo), float(hi), skipped
 
 
-def compare(paths_csv: Path, starts_csv: Path, n_boot: int = N_BOOT) -> tuple[str, dict]:
-    t = pd.read_csv(paths_csv).merge(pd.read_csv(starts_csv), on=["subset", "uid"])
+def compare(paths_csv: Path, starts_csv: Path, n_boot: int = N_BOOT, scores_csv: Path | None = SCORES
+            ) -> tuple[str, dict]:
+    t = with_scores(pd.read_csv(paths_csv), scores_csv).merge(pd.read_csv(starts_csv), on=["subset", "uid"])
     n_joined = len(t)
     t = t[(t["path"] > 0) & t["start_overlap"].notna()].reset_index(drop=True)
     x = _design(t)
@@ -182,13 +187,14 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--starts", type=Path, required=True)
     c.add_argument("--out", type=Path)
     c.add_argument("--n-boot", type=int, default=N_BOOT)
+    c.add_argument("--scores", type=Path, default=SCORES, help="per_case_scores.csv (gitignored)")
     a = ap.parse_args(argv)
     if a.cmd == "measure":
         df, missing = measure(a.archive, a.paths, a.out)
         print(f"measured {len(df)} cases -> {a.out}; missing files for {len(missing)}: {missing[:10]}")
         print(df.describe().round(3).to_string())
         return 0
-    text, _ = compare(a.paths, a.starts, a.n_boot)
+    text, _ = compare(a.paths, a.starts, a.n_boot, a.scores)
     print(text)
     if a.out:
         a.out.write_text(text + "\n")

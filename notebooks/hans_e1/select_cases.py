@@ -23,6 +23,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+if str(Path(__file__).resolve().parent) not in sys.path:      # archive_scores.py sits next to this file
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from archive_scores import SCORES, with_scores  # noqa: E402
+
 HERE = Path(__file__).parent
 SEED = 5787
 MIN_OVERLAP = 0.5
@@ -38,10 +42,11 @@ def video_id(uid: str) -> str:
     return SUFFIX.sub("", uid)
 
 
-def pool(paths_csv: Path, starts_csv: Path, subsets: list[str], exclude: set[str]) -> pd.DataFrame:
+def pool(paths_csv: Path, starts_csv: Path, subsets: list[str], exclude: set[str],
+         scores_csv: Path | None = SCORES) -> pd.DataFrame:
     """Candidate cases. An excluded case removes its whole source video, so the set is new scenes, not just new
     objects in old scenes."""
-    t = pd.read_csv(paths_csv).merge(pd.read_csv(starts_csv), on=["subset", "uid"])
+    t = with_scores(pd.read_csv(paths_csv), scores_csv).merge(pd.read_csv(starts_csv), on=["subset", "uid"])
     gone = {video_id(u) for u in exclude}
     t = t[t["subset"].isin(subsets) & (t["start_overlap"] >= MIN_OVERLAP) & ~t["uid"].map(video_id).isin(gone)]
     t = t.copy()
@@ -91,8 +96,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--kept-per-cell", type=int, default=1)
     ap.add_argument("--exclude", nargs="*", default=[], help="uids already used (e.g. the E2 six)")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--scores", type=Path, default=SCORES, help="per_case_scores.csv (gitignored)")
     a = ap.parse_args(argv)
-    t = pool(a.paths, a.starts, a.subsets, set(a.exclude))
+    t = pool(a.paths, a.starts, a.subsets, set(a.exclude), a.scores)
     print(f"pool (start_overlap >= {MIN_OVERLAP}, {'/'.join(a.subsets)}): "
           f"{(t.role == 'failure').sum()} failures, {(t.role == 'kept').sum()} kept")
     print(t.groupby(["path_bin", "direction", "role"], observed=True).size().unstack("role").fillna(0)

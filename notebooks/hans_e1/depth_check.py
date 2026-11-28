@@ -33,6 +33,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+if str(Path(__file__).resolve().parent) not in sys.path:      # archive_scores.py sits next to this file
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from archive_scores import SCORES, with_scores  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 GEN_W, GEN_H = 832, 480       # what ReCamMaster generates and sees
 MIN_OBJECT_PX = 50            # fewer object pixels inside the band than this: no object depth
@@ -192,8 +196,9 @@ MEASURES = {"path / depth_p20 (primary)": "depth_p20", "path / depth_median": "d
             "path / object depth": "depth_object_median"}
 
 
-def compare(paths_csv: Path, depth_csv: Path, n_boot: int = N_BOOT) -> tuple[str, dict]:
-    paths = pd.read_csv(paths_csv, dtype={"subset": str, "uid": str})
+def compare(paths_csv: Path, depth_csv: Path, n_boot: int = N_BOOT, scores_csv: Path | None = SCORES
+            ) -> tuple[str, dict]:
+    paths = with_scores(pd.read_csv(paths_csv, dtype={"subset": str, "uid": str}), scores_csv)
     depth = pd.read_csv(depth_csv, dtype={"subset": str, "uid": str})
     t = paths.merge(depth, on=["subset", "uid"], how="inner")
     lines = [f"hans_e1 depth check: {len(t)} of {len(paths)} archive cases have a depth row "
@@ -250,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--depth", type=Path, required=True)
     c.add_argument("--out", type=Path)
     c.add_argument("--n-boot", type=int, default=N_BOOT)
+    c.add_argument("--scores", type=Path, default=SCORES, help="per_case_scores.csv (gitignored)")
     a = ap.parse_args(argv)
     if a.cmd == "export-masks":
         written, missing, empty = export_masks(a.archive, a.paths, a.out.expanduser())
@@ -262,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
         df = estimate(a.frames, a.intrinsics, a.out, a.masks, a.checkpoint, a.device, a.limit)
         print(f"{len(df)} cases in {a.out}")
         return 0
-    text, _ = compare(a.paths, a.depth, a.n_boot)
+    text, _ = compare(a.paths, a.depth, a.n_boot, a.scores)
     print(text)
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
