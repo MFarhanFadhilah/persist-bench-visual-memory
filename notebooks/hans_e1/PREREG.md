@@ -1055,6 +1055,17 @@ the data and is **post hoc**.
   requested camera = input camera (E3O off0), the generated dam still drifts out of view while the reference keeps it
   in view (P7-like drift, preview, position only).
 
+- **28 Nov 2026, written after every Phase 4 result was seen; a check of the hidden-frame definition, nothing re-run
+  (hans_e2 T1c, `notebooks/hans_e2/notes.md`).** PersistBench's scorer (`extern/PersistBench`, `engine.py:161-171`)
+  calls a model frame hidden when its input-view label is < 0.3, frame by frame, and averages from the first visible
+  frame on. Phase 4 (via `vmem.data.matching.case_features`), `data/cases/README.md` and tower.py's `--hidden` use the
+  frames AFTER the last frame whose label is >= 0.3. The two can differ only if a label rises again after falling or
+  an object starts hidden. Counted on the official labels (`$E3M_RESULTS/p4/visibility`, sampled to 81 model frames):
+  **0 of the 625 part A/B cases differ (0 frames), and 0 of all 945 static cases.** Every label sequence is
+  non-increasing (mode `persist`; values 1, 0.5, 0), so no frame is hidden before a visible one and none is visible
+  again after hiding. Phase 4's hidden windows are exactly the scorer's; no result changes. The definitions would
+  differ for other visibility schedules, so later work uses the scorer's definition (hans_e2).
+
 ### Phase 4 — result (25 Nov 2026) (Hans)
 Run: `p4/scripts/analyse.py`, judge `Qwen/Qwen3.8-27B` (tier B), video-level bootstrap 2,000, seed 0; one score row
 per (subset, uid, model, judge) asserted; every eligible case has a permanence score. Aggregates:
