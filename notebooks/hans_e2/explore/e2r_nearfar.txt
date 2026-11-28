@@ -1,0 +1,4 @@
+E2-R near/far split (EXPLORATORY, after E2-R's result; tier B, video bootstrap 2,000, seed 0)
+n 360 (90 lost, 166 videos); depth0 < 15: 143, > 15: 217; fit plain
+  near (log 15 - log depth0, depth0 < 15): +3.05 [+1.33, +4.69] -> raises loss
+  far (log depth0 - log 15, depth0 > 15): +0.78 [-0.20, +1.64] -> not established
