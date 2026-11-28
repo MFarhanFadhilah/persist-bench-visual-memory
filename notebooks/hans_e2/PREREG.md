@@ -262,3 +262,47 @@ estimates are negative, and the input camera's own turn has a small protective a
 the 11/22 task therefore does not add to the translation-distance limit on this data. Distance does: loss rises as
 the object's depth departs from ~15 in either direction, which supports restating H1 as two-sided. All tier B,
 one judge, one seed per case; observational (rotation correlates with the input and requested turns).
+
+## E2-RT: the requested camera's turn (registered 28 Nov 2026, before any E2-RT outcome value is computed or read) (Hans)
+
+**Question.** E2-R tested the object's motion in the INPUT caused by the input camera turning. The team's
+has_drastic_rotation bucket is about the REQUESTED camera: does a requested camera that turns a lot raise ReCamMaster's
+hidden-object loss, with the camera path and its direction held fixed? Archive data only, no generation.
+
+**Data.** Phase 4's primary A/B cohort (`hans_e1/p4/analysis/eligible.csv`: eligible and not pilot): **625 cases, 256
+videos**, the same exclusions as Phase 4. Outcomes from `per_case_scores.csv` (gitignored), ReCamMaster and GEN3C,
+judge **`Qwen/Qwen3.8-27B` (tier B; never compared with tier A)**, one row per (subset, uid, model, judge) asserted
+(Phase 4's `load_scores`).
+
+**Measure.** `max_target_turn_deg` from Phase 4's `distance_limit_cases.csv` (`case_geometry.geometry`: the largest
+rotation of the requested camera from its own first pose over the 81 model frames). *Its distribution in the cohort
+(cameras only, no outcome):* median 13.9 degrees (10-90%: 4.4-75.3), 26.9% above 30; Spearman with path +0.21, with
+off-centre angle at frame 0 +0.36; median 18.1 forward vs 10.8 backward.
+
+**Primary model.** logit P(lost) = b0 + b1 c(log path) + b2 forward + b3 turn10, lost = `object_permanence_invisible`
+< 0.5, c(log path) = log path minus the cohort's median log path, forward = dir_primary forward, turn10 =
+max_target_turn_deg / 10. Statistic **b3** (per 10 degrees), read as the unit-step difference of the fitted linear
+predictor. **Bootstrap:** video-level, 2,000 resamples, seed 0. **Reading:** "the requested turn raises loss" if the
+2.5th percentile of b3 > 0; "lowers loss" if the 97.5th < 0; otherwise "not established". **Safeguards (Phase 4's):**
+ridge fallback (L2, C = 1.0, standardised) on separation or non-convergence, flagged; fewer than 50 lost or 50 kept
+-> "no claim"; > 10% invalid resamples -> "unstable".
+**Registered secondary.** (a) The same model with has_drastic_rotation (max_target_turn_deg > 30, Phase 4's cut)
+instead of turn10; same rule. (b) Hidden motion continuity (`motion_continuity_invisible`), OLS on the primary
+terms, two ways as Phase 4 (no track = 0; no track excluded); "raises / lowers the score / not established" by the
+same percentile rule. (c) GEN3C, the primary model (negative control; a "not established" there alone is not evidence
+that GEN3C is unaffected).
+**Registered sensitivity (descriptive).** (d) + offcentre0_deg (the turn correlates with it, +0.36); (e) + c(log path)
+x turn10.
+
+**Outcomes already seen, in aggregate, before this registration** (by Hans, and read by Claude Code): everything
+listed in E2-R's registration (Phase 4's results in full, the archive check, the depth check, the start check, E2/E2C,
+Phase 6's exploratory split); **Phase 4 part F's start-turn term, -0.007 [-0.048, +0.029] per degree** (the requested
+camera's turn at frame 0, not its maximum); E2-R's results, including its sensitivity that the INPUT camera's own max
+turn lowered loss (-0.24 [-0.47, -0.09] per 10 degrees); E2-R's exploratory near/far split and cell descriptions;
+Phase 3's exploratory Z_input split. No outcome has been looked at against max_target_turn_deg or has_drastic_rotation.
+
+**Limits.** Observational: the requested turn moves with path, direction and off-centre angle. The maximum turn says
+nothing about when it happens (before or during the hidden window). Tier B, one judge, one seed per case.
+
+**Budget.** CPU only (seconds). Code: `scripts/e2rt_analyse.py` as committed with this entry (2 synthetic tests in
+`tests/test_e2rt.py`); output `t3/e2rt_results.{md,json}` (aggregates only).
