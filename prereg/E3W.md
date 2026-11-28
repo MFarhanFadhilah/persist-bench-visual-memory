@@ -105,3 +105,39 @@ come out false in three ways:
 **Budget:** CPU, minutes; $0. **Stop conditions:** none beyond the depth validity above.
 
 ## Amendments
+
+### Amendment 1 (28 Nov 2026, after the first result; before any turn is computed): turn, then slide
+
+- **Why.**
+  - After the slide, the white building is still ~31 px off in the hidden frames. If only its position were fixed,
+    its IoU would be 0.68 (descriptive check, `e3w_warp.json` masks).
+  - At frame 0, where the slide does nothing, the clip is already ~70 px off: ReCamMaster renders the input's own
+    frame 0 and ignores the requested first turn (E3I 9e; 7.1 deg for the building, 1.1 deg for the tower).
+  - H4 says that offset lasts through the clip.
+- **The hypothesis about the clip's camera.**
+  - The model is given `rel_k = inv(c2w_in,0) @ c2w_req,k` (`vmem.data.cameras.relative_poses`). If it anchors its
+    frame 0 at the input's view and applies the motion since frame 0 (`inv(rel_0) @ rel_k`), the clip's camera at
+    frame k looks along `R_clip,k = R_in,0 · R_req,0ᵀ · R_req,k`, from P0.
+  - Without H4, the clip looks along `R_req,k` (frame 0 alone locked), which is what the slide assumed.
+- **Check A, input only: which camera does the clip follow?**
+  - The clip and the input's frame 0 stand at the same point (P0), so the input's frame 0 can be turned into either
+    candidate camera exactly, with no depth. The scenes are static.
+  - Per latent frame k: PSNR of the clip's frame 4k against the input's frame 0 turned into (a) `R_req,k` and
+    (b) `R_clip,k`, both on the pixels where both turned images are known (`vmem.data.reproject.warp` with inverse
+    depth 0).
+  - Over the hidden latent frames: **H4 holds** if (b) beats (a) by >= 1 dB; **fails** if (a) beats (b) by >= 1 dB;
+    **undecided** in between. The building is read (7.1 deg); the tower is reported (1.1 deg: too small to decide).
+- **Turn + slide.**
+  - The same slide as before, but from the camera `(P0, R_clip,k)` instead of `(P0, R_req,k)`: one
+    `reproject.warp` per frame, with `T = c2c([R_clip,k | P0], c2w_req,k)`.
+  - The object's inverse depth is 1/z, with z its depth in that camera. The depth (W) is unchanged, from the input
+    (the method) and from 9d (the oracle).
+- **Primary (white building):** IoU in the hidden frames after turn + slide, against 0.4999 after the slide alone.
+  - **The turn helps:** gain >= +0.05.
+  - **No help:** gain < +0.02, or a loss.
+  - **Slight:** in between.
+  - Also reported: the remaining centre offset, frame 0's IoU (the turn alone fixes it there, if 9e's frame-0 lock
+    is a turn), and the oracle-depth version.
+- **Dam tower:** descriptive (1.1 deg; its harm was the depth). **Injected clips:** descriptive.
+- **Code:** `scripts/e3w_turn.py`, reusing `e3w_warp.py`'s triangulation, slide and readout. Writes
+  `analysis/e3w_turn.json` and `figures/e3w_turn_strip.jpg`. CPU, minutes.
