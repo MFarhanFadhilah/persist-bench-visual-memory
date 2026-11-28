@@ -229,3 +229,107 @@ All before any clip, 26 Nov 2026:
    - **Budget:** (a) 2 clips, 68 min + 7 min load + 6 decodes (~11 min), ~$1.25, cap $1.60. (b) 4 previews, 36 min
      + 7 min load + 4 decodes, ~$0.70, cap $1.00. Run in one VM session when (b)'s media arrives in time, otherwise in
      two. The VM is shared with Shifeng: start it only while it is stopped.
+8. **The tracker's starting mask (27 Nov 2026, after the 7b clips and their first readout: post hoc).** SAM2 was
+   prompted with the input's frame-0 object mask, on the assumption that the output's frame 0 shows the object where
+   the input does. In 7b's cases the requested view is already turned at frame 0, so that mask misses the object
+   (IoU with the reference frame-0 mask 0.05 and 0.00; the first pair 0.84 and 0.37). Every 7b clip read as "absent"
+   from frame 0, which measures the prompt, not the model.
+   - **Change:** `track_output_object.py --prompt reprojected` turns the input's frame-0 mask into the requested view
+     with the frame-0 camera-to-camera rotation (as the targets; input mask and cameras only). IoU with the reference
+     frame-0 mask: 0.99, 1.00, 0.99, 0.99 (kept, lost, neg4, neg6).
+   - **Reported:** 7b with the turned prompt; the first pair with both (`e3i_results[_full]_rp.json`). Every in-place
+     call on the first pair is the same under both prompts.
+9. **Amendment 8 withdrawn; the missing controls (27 Nov 2026, Jiwon. (a) is post hoc. (b) to (e) are registered
+   before any clip, or any number, of what they add.)**
+   - **(a) Amendment 8 withdrawn (post hoc).**
+     - **The output's frame 0 is the input's frame 0.** In all 14 E3I clips, in every condition, injected or not, the
+       clip's frame 0 matches the input's frame 0 at 22-35 dB and the reference footage's at 10-17 dB. The injected
+       target's frame 0 matches the reference footage at 35-44 dB on its known pixels, so the model overrides the
+       injection there.
+     - **The model does this, not the code.** ReCamMaster's pipeline only concatenates the source latents
+       (`wan_video_recammaster.py`); nothing copies the first frame.
+     - **So the input's frame-0 mask is where the object is in the output's frame 0,** and it was the right tracker
+       start. Amendment 8's premise, that this mask misses the object, was wrong. A low IoU at latent 0 against the
+       reference mask is a real frame-0 error of the model, not of the prompt.
+     - **What the turned start actually did.** It starts SAM2 off the object (IoU 0.00-0.05 with the input-view object
+       at latent 0), which then loses it by latent 1-2. Its "IoU 0.99 at latent 0" was the prompt compared with
+       itself. From the input start SAM2 keeps hold of the object for up to 6 latent frames (neg6 `free`).
+     - **Change:** 7b is read with the input start, as registered (`e3i_results_more.json`). The turned-start numbers
+       (`*_rp.json`) are withdrawn, including as a sensitivity check on the first pair. No call changes: 7b is not in
+       place under either start, and the first pair's registered readings already used the input start.
+     - `track_output_object.py --prompt reprojected` stays, off by default, for outputs that do render the requested
+       frame 0.
+   - **(b) The camera without the injection** (`configs/e3i_control.yaml`, condition `rotonly_full`).
+     - **Why.** E3I never ran the rotation-only camera without injection, so 7a's rescue cannot yet be credited to the
+       injection. The earlier evidence points both ways:
+       - ×0.1794 alone kept the tower in place at seeds 1 and 2 (E3P: 0.41, 0.28);
+       - at seed 0 it did not (Hans's E2 preview: off at latent 11);
+       - translation 0 alone has never run.
+     - **The run:** `inject10_rotonly_full` without `hooks.inject`. Same cases (kept, lost), seed 0, prompt, source
+       video and rotation-only camera; 50 steps; estimates decoded at 10, 25 and 40.
+     - **Readings:** as 7a, against the same truth: input-mask tracker start; PSNR on the E3I targets' known and
+       unknown pixels, frames 20-80.
+     - **Decision, lost tower:**
+       - `rotonly_full` in place: the rescue is the camera's. The injection's own part is read as
+         `inject10_rotonly_full` minus `rotonly_full` on the known pixels: >= 3 dB adds layout beyond the camera,
+         <= 1 dB adds nothing measurable, in between partly. The IoU in the hidden frames is reported beside it.
+       - Not in place: the rescue needs both. Neither the injection with the dataset's camera (`inject10`, step 10)
+         nor this camera alone keeps the tower.
+     - **Kept building (descriptive):**
+       - in place or not;
+       - PSNR on the unknown pixels against the baseline (10.9 dB) and `inject10_rotonly_full` (10.1 dB);
+       - eye check of frames 16-48 for people the reference footage does not show. If `rotonly_full` shows them too,
+         they come with the camera; if not, with the injection.
+     - **Validity:** the record shows `camera_rotation_only`, no inject record, and 50 steps.
+   - **(c) Does the filler reach the held cells?** (`e3i_filler_test.py`, in the same VM session.)
+     - **Why.** The targets' unknown pixels are filled by inpainting only for the VAE, and they are never held. But a
+       latent cell depends on pixels beyond its 8 × 8 block and, through the causal VAE, on earlier frames. `erode: 1`
+       trims only one cell.
+     - **Test:**
+       - Encode each of the four targets with the pipeline's VAE, as `hooks.inject` does, in versions identical on
+         the known pixels: as injected; unknown mid-grey; unknown uniform noise. Encode the injected version twice
+         more, as the floor.
+       - Per known cell: the larger RMS difference (over channels) to the two alternatives, divided by the injected
+         latent's RMS over the held cells. Contaminated: > 0.1.
+       - Read by the cell's distance to the nearest unknown cell. Erode e holds the cells farther than e. A leak sits
+         at the edge, and a whole contaminated ring is only ~1% of the held cells, so the rule is judged ring by ring.
+     - **Decision:**
+       - Erode e is enough if, at every distance > e, <= 1% of the cells are contaminated.
+       - If erode 1 is not enough in some case, those clips held filler in the rings in question (reported per case),
+         and later injections use the smallest enough width.
+     - **Checked first** on a fake encoder that leaks exactly 2 cells: rings 1-2 read contaminated, none beyond, and
+       erode 2 is enough.
+   - **(d) Can rotation-only place each object, geometrically?** (CPU, existing footage.)
+     - **Why.** This tests the explanation "rotation-only works when the object is far compared with the camera's
+       travel". It replaces a bare depth estimate with the quantity that explanation needs.
+     - **Method:**
+       - A perfect rotation-only render looks from the camera's first position, turned as the requested camera is at
+         frame k. It puts the object where its frame-0 direction lands: `K R_k^T d_0`, with `d_0` the world ray
+         through the object's reference-mask centroid at frame 0. The truth is the centroid at frame k.
+       - Move the reference mask at k by that offset and compare it with itself. The result is the IoU a perfect
+         rotation-only render would score; take its mean over the hidden latent frames.
+       - Also reported: the object's parallax (the angle between `d_0` and `d_k`) and the depth it implies (the
+         camera's travel across the ray / tan of that angle).
+     - **Decision:**
+       - The explanation accounts for the data if the predicted IoU is < 0.15 where rotation-only failed (neg4,
+         neg6) and >= 0.15 where the object stayed in place (lost, kept).
+       - A failed case predicted >= 0.15 is not explained by geometry. Then the out-of-range camera, the frame-0 jump
+         or the weak injection did it.
+     - **Caveats:** a mask centroid is not a fixed 3D point (E3T). The reference mask only measures here; it never
+       generates.
+   - **(e) Does ReCamMaster always render the input's frame 0?** (CPU, existing clips.)
+     - **Data:** every clip on this machine whose case media is here, from E3M, E3R, E3K, E3S, E3B, E3D, E3P and E3I.
+       For each: the PSNR of its frame 0 against the input's frame 0 and against the reference footage's, and the
+       angle between the two cameras at frame 0. E3O's clips are uninformative: their camera is their own footage's,
+       so the angle is 0.
+     - **Decision:**
+       - General if, in every clip whose cameras differ by >= 3° at frame 0, frame 0 is >= 5 dB closer to the
+         input's.
+       - Not general if any such clip is >= 5 dB closer to the reference footage's.
+       - Clips under 3° are listed, not counted.
+       - E3I's 14 clips were seen in (a), so the test is the other clips.
+   - **Budget, (b) + (c):**
+     - (b): 2 clips, `--dry-run` 68 min + 7 min load, plus 6 decodes (~11 min).
+     - (c): a second load (~7 min) + 16 encodes (~5 min).
+     - About 1.6 h, ~$1.35; cap $1.80.
+     - The VM is shared with Shifeng: start it only while it is stopped.
