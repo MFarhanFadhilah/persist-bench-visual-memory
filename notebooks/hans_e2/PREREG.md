@@ -118,6 +118,21 @@ labeller.
   valid; agreement uses only items where both labels are filled. Stage 2 on a preliminary set needs the preliminary
   stage-1 file committed first, as for the final read. Labelling starts only if Guangzhao's clips arrive by Sunday
   29 Nov, 12:00; otherwise the report states "permanence cross-check unavailable" (Phase 4's G2 wording).
+- **28 Nov 2026 (third), before any clip was received or any label written.** Two additions to stage 1.
+  - **Registered: depth with path held fixed** (`g2_read.py` section 3b). On items with a reliable Phase 4 depth0,
+    camera failures left out: the lost share (permanence collapse) and the not-in-place share (position collapse) in
+    each cell of path stratum (path <= 10 / > 10, Phase 4's cut) x depth bucket (depth0 < 15 near / >= 15 far; 15 is
+    H1's constant), with n, median path and median depth0 per cell. Path and depth correlate (Spearman +0.62 in E2-R's
+    reliable archive cohort, `explore/e2r_cells.txt`), so an unstratified near-vs-far comparison is confounded by path;
+    it is printed only with that warning. Reason: the team expects far objects to fail more; the registered archive
+    results say near objects fail sooner at equal path (E2-R's near side, exploratory, `explore/e2r_nearfar.txt`).
+    Descriptive (no decision rule; n will be small). Reading: within each path stratum, which bucket has the higher
+    lost share, and whether the two strata agree.
+  - **Descriptive: the OUTPUT object's centre** (`g2_features.py --track-checkpoint`, `g2_read.py` section 5). SAM2
+    (hans_e1 `tower.track`) tracks the object through the generated clip from the INPUT frame-0 mask; per frame, the
+    off-centre angle of the tracked centroid's ray (K = `tower.generated_intrinsic`); its mean over PersistBench's
+    hidden frames, and the share of hidden frames with a track. Reported by category, as Spearman with each collapse
+    (all items and within each path stratum), and against path. Analysis only; H1's "output object centre" material.
 
 ## E2-R: rotation axis (registered 28 Nov 2026, before any E2-R outcome value is computed or read) (Hans)
 

@@ -11,6 +11,15 @@ Per item, from Phase 4's code and tables (hans_e1, loaded read-only through e1.p
 Columns: path, net_forward, dir_primary, max_target_turn_deg, offcentre0_deg, M_15_deg, depth0, depth0_reliable,
 has_long_displacement (path > 10), has_drastic_rotation (max_target_turn_deg > 30), abs_log_depth_minus_log15.
 
+Optional, descriptive (E2-G2 amendment of 28 Nov 2026, third): the OUTPUT object's centre. With --track-checkpoint,
+SAM2 (hans_e1 tower.track, unchanged) tracks the object through the GENERATED clip, prompted on its frame 0 with the
+INPUT frame-0 mask (cover-resized and centre-cropped to the clip, as ReCamMaster crops its input; the generated
+frame 0 copies the input). Per frame: the off-centre angle of the tracked mask's centroid ray from the optical axis
+(K = tower.generated_intrinsic). Columns: out_offcentre0_deg, out_offcentre_hidden_deg (mean over PersistBench's
+hidden frames with a track), out_present_hidden (share of hidden frames with a track of >= 200 px at 832x480,
+scaled by frame area). Analysis only:
+nothing here feeds generation.
+
     python notebooks/hans_e2/scripts/g2_features.py          # reads $E3M_RESULTS/hans_e2/g2/g2_manifest.csv
 """
 from __future__ import annotations
@@ -59,6 +68,44 @@ def computed(item_files: dict, vis: np.ndarray) -> dict:
     return {**{c: geo[c] for c in GEOM_COLS}, "hidden_frames_phase4": feats["hidden_frames"]}
 
 
+def output_centre(item_files: dict, vis: np.ndarray, tracker) -> dict:
+    """The generated object's off-centre angle per frame from a SAM2 track (tracker(frames, prompt) -> masks)."""
+    tower = load("tower.py")
+    from vmem.data.tokens import crop_resize_mask
+    frames = g2.read_video(item_files["generated_video"])[0]
+    if len(frames) != g2.N_MODEL:
+        frames = frames[g2.model_indices(len(frames))]
+    h, w = frames.shape[1:3]
+    m_in = g2.load_masks(item_files["input_masks"])
+    prompt = crop_resize_mask(m_in[:1], h, w)[0]
+    _, K_in = g2.load_poses(item_files["input_camera"])
+    _, K_ref = g2.load_poses(item_files["target_camera"])
+    K = K_in if K_in is not None else K_ref
+    if K is None:
+        raise ValueError("no intrinsics in the case's camera files")
+    src_wh = (m_in.shape[2], m_in.shape[1])
+    k_gen = tower.generated_intrinsic(K, src_wh, (w, h))
+    kinv = np.linalg.inv(k_gen)
+    masks = tracker(list(frames), prompt)
+    min_px = tower.MIN_PIXELS * (h * w) / (tower.GEN_H * tower.GEN_W)   # tower's 200 px at 832x480, by area
+    ang = np.full(len(masks), np.nan)
+    for k, m in enumerate(masks):
+        if m.sum() >= min_px:
+            v, u = np.nonzero(m)
+            r = kinv @ np.array([u.mean(), v.mean(), 1.0])
+            ang[k] = float(np.degrees(np.arccos(r[2] / np.linalg.norm(r))))
+    hid = g2.hidden_model_frames(vis)
+    hid = hid[hid < len(ang)]
+    return {"out_offcentre0_deg": ang[0],
+            "out_offcentre_hidden_deg": float(np.nanmean(ang[hid])) if np.isfinite(ang[hid]).any() else np.nan,
+            "out_present_hidden": float(np.isfinite(ang[hid]).mean()) if len(hid) else np.nan}
+
+
+def sam2_tracker(checkpoint: Path, device: str):
+    tower = load("tower.py")
+    return lambda frames, prompt: tower.track(frames, prompt, str(checkpoint), device)
+
+
 def buckets(row: dict) -> dict:
     path, turn, z = row.get("path"), row.get("max_target_turn_deg"), row.get("depth0")
     ok_z = z is not None and np.isfinite(z) and z > 0 and bool(row.get("depth0_reliable"))
@@ -67,7 +114,7 @@ def buckets(row: dict) -> dict:
             "abs_log_depth_minus_log15": abs(math.log(z) - math.log(D_ASSUMED)) if ok_z else np.nan}
 
 
-def features(manifest: pd.DataFrame, vis_root: Path | None, p4: Path = P4) -> pd.DataFrame:
+def features(manifest: pd.DataFrame, vis_root: Path | None, p4: Path = P4, tracker=None) -> pd.DataFrame:
     g, d = phase4_tables(p4)
     g = g.set_index("uid")
     d = d.set_index("uid")
@@ -90,6 +137,14 @@ def features(manifest: pd.DataFrame, vis_root: Path | None, p4: Path = P4) -> pd
             row.setdefault("depth0_reliable", False)
             row.update(buckets(row))
             row["error"] = ""
+            if tracker is not None:
+                items, _ = g2.items_in(Path(m.case_dir))
+                it = next(i for i in items if i.item_id == m.item_id)
+                vis, _ = g2.visibility_for(it, vis_root)
+                try:
+                    row.update(output_centre(it.files, vis, tracker))
+                except Exception as e:               # the camera features stay; the track is reported missing
+                    row["track_error"] = f"{type(e).__name__}: {e}"
         except Exception as e:                       # report and carry on
             row["error"] = f"{type(e).__name__}: {e}"
         rows.append(row)
@@ -101,9 +156,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--manifest", type=Path, default=None, help="default: $E3M_RESULTS/hans_e2/g2/g2_manifest.csv")
     ap.add_argument("--visibility", type=Path, default=g2.default_vis_root())
     ap.add_argument("--out", type=Path, default=None, help="default: next to the manifest, g2_features.csv")
+    ap.add_argument("--track-checkpoint", type=Path, default=None,
+                    help="SAM2.1 hiera-small checkpoint: also track the output object's centre (descriptive)")
+    ap.add_argument("--device", default="mps")
     a = ap.parse_args(argv)
     man_path = a.manifest or g2.work_dir() / "g2_manifest.csv"
-    t = features(pd.read_csv(man_path, keep_default_na=False), a.visibility)
+    tracker = sam2_tracker(a.track_checkpoint, a.device) if a.track_checkpoint else None
+    t = features(pd.read_csv(man_path, keep_default_na=False), a.visibility, tracker=tracker)
     out = a.out or man_path.with_name("g2_features.csv")
     t.to_csv(out, index=False)
     print(f"{len(t)} items: {int((t.error == '').sum())} with features "

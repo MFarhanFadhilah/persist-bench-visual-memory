@@ -152,3 +152,30 @@ def test_two_fake_cases_partial_labels_give_a_preliminary_read(tmp_path):
     pre = tmp_path / "g2_stage1_preliminary.md"
     text = pre.read_text()
     assert "PRELIMINARY: 1 of 2 assigned items labelled" in text and "correct 1" in text
+
+
+def test_output_centre_feature_and_new_stage1_sections(tmp_path):
+    root, work = tmp_path / "cases", tmp_path / "work"
+    fake.main(["--out", str(root), "--n", "2"])
+    ingest.main(["--root", str(root), "--visibility", str(root), "--out", str(work / "g2_manifest.csv")])
+    man = pd.read_csv(work / "g2_manifest.csv", keep_default_na=False)
+
+    def stub(frames, prompt):                       # the object stays where the prompt put it, then vanishes
+        return [prompt if k < 60 else np.zeros_like(prompt) for k in range(len(frames))]
+
+    f = feats.features(man, root, tracker=stub)
+    assert (f.error == "").all() and "track_error" not in f
+    assert f.out_present_hidden.between(0, 1).all() and f.out_offcentre0_deg.notna().all()
+    hid = g2.hidden_model_frames(np.r_[np.ones(25), np.zeros(N - 25)])
+    assert f.out_present_hidden.iloc[0] == pytest.approx(np.mean(hid < 60))
+    f.to_csv(work / "g2_features.csv", index=False)
+    sheets.main(["--manifest", str(work / "g2_manifest.csv"), "--visibility", str(root)])
+    for p in (work / "share").glob("g2_label_template_*.csv"):
+        t = pd.read_csv(p, dtype=str, keep_default_na=False)
+        t["category"], t["confidence"] = "correct", "2"
+        t.to_csv(p, index=False)
+    out = tmp_path / "g2_stage1.md"
+    assert read.main(["stage1", "--work", str(work), "--out", str(out)]) == 0
+    text = out.read_text()
+    assert "## 3b. Depth with path held fixed" in text and "CONFOUNDED by path" in text
+    assert "## 5. Output object's centre" in text and "correct" in text.split("## 5.")[1]

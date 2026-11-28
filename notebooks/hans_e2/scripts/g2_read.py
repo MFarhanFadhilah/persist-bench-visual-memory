@@ -34,6 +34,7 @@ STAGE1 = g2.HERE / "g2_stage1.md"
 USED = g2.HERE / "used_cases.csv"
 N_BOOT, BOOT_SEED = 2000, 0
 KAPPA_OK = 0.6
+D_ASSUMED = 15.0                                   # depth buckets for 3b: near < 15 <= far (H1's constant)
 MC_IN_PLACE = 0.5                                  # stage 2: motion continuity >= 0.5 counts as in place (amendment)
 # The two registered collapses (E2-G2 amendment, 28 Nov 2026); camera failures are left out of both.
 # Each maps a category to 1 (lost / not in place), 0 (kept / in place) or NaN (camera failure).
@@ -125,7 +126,8 @@ def rho(x, y) -> float:
 def table(key: Path, features: Path, labels: pd.DataFrame) -> pd.DataFrame:
     k = pd.read_csv(key, keep_default_na=False)[["anon_id", "item_id", "uid", "model"]]
     f = pd.read_csv(features, keep_default_na=False).drop(columns=["uid"], errors="ignore")
-    for c in ("path", "M_15_deg", "depth0", "abs_log_depth_minus_log15", "max_target_turn_deg"):
+    for c in ("path", "M_15_deg", "depth0", "abs_log_depth_minus_log15", "max_target_turn_deg",
+              "out_offcentre0_deg", "out_offcentre_hidden_deg", "out_present_hidden"):
         if c in f:
             f[c] = pd.to_numeric(f[c], errors="coerce")
     t = labels.merge(k, on="anon_id").merge(f, on="item_id", how="left")
@@ -190,7 +192,55 @@ def stage1_report(t: pd.DataFrame, status: str = "") -> str:
                  f"{rho(rel.abs_log_depth_minus_log15, rel[col]):+.3f} (reliable depth, n {len(rel)}); "
                  f"G = |rho(path)| - |rho(M15)| = {g_val:+.3f}, case bootstrap 95% [{ci[0]:+.3f}, {ci[1]:+.3f}] "
                  f"(2,000, seed 0).")
+    L += ["", *depth_by_path(t), "", *output_centre(t)]
     return "\n".join(L) + "\n"
+
+
+def depth_by_path(t: pd.DataFrame) -> list[str]:
+    """Registered (E2-G2 amendment, 28 Nov 2026, third): labels by depth WITH PATH HELD FIXED. Path and depth move
+    together in the archive (Spearman +0.62, E2-R's reliable cohort), so an unstratified near-vs-far comparison is
+    confounded by path; the stratified table is the one to read."""
+    L = ["## 3b. Depth with path held fixed (registered; reliable depth only; camera failures excluded)", "",
+         "Path and depth correlate (+0.62 in E2-R's reliable archive cohort), so near vs far without holding path "
+         "fixed is confounded: far objects tend to come with longer paths. "
+         "Depth buckets: depth0 < 15 (near) vs >= 15 (far).",
+         ""]
+    r = t[t.depth0_reliable.fillna(False).astype(bool) & t.depth0.notna() & t.path.notna()].copy()
+    r["path_stratum"] = np.where(r.path > 10, "path > 10", "path <= 10")
+    r["depth_bucket"] = np.where(r.depth0 < D_ASSUMED, "near (< 15)", "far (>= 15)")
+    for cname, (col, _) in COLLAPSES.items():
+        rows = []
+        for (ps, db), g in r[r[col].notna()].groupby(["path_stratum", "depth_bucket"]):
+            rows.append({"path stratum": ps, "depth": db, "n": len(g), f"{col} share": f"{g[col].mean():.2f}",
+                         "median path": f"{g.path.median():.1f}", "median depth0": f"{g.depth0.median():.1f}"})
+        un = r[r[col].notna()].groupby("depth_bucket")[col].agg(["size", "mean"])
+        L += [f"{cname} collapse ({col}):", "", md(pd.DataFrame(rows), index=False) if rows else "(no item)", "",
+              "Unstratified, CONFOUNDED by path (do not read alone): "
+              + "; ".join(f"{k} {v['mean']:.2f} (n {int(v['size'])})" for k, v in un.iterrows()), ""]
+    return L
+
+
+def output_centre(t: pd.DataFrame) -> list[str]:
+    """Descriptive (amendment, third): the generated object's off-centre angle in the hidden frames, by label, and with
+    path."""
+    L = ["## 5. Output object's centre (descriptive; SAM2 track on the generated clip from the input frame-0 mask)", ""]
+    if "out_offcentre_hidden_deg" not in t or t.out_offcentre_hidden_deg.notna().sum() == 0:
+        return L + ["Not computed (g2_features.py was run without --track-checkpoint, or no track in hidden frames)."]
+    L.append("Mean off-centre angle over hidden frames with a track, by category (n): " + "; ".join(
+        f"{c} {g.out_offcentre_hidden_deg.mean():.1f} deg (n {int(g.out_offcentre_hidden_deg.notna().sum())})"
+        for c, g in t.groupby("primary_category")))
+    L.append("Share of hidden frames with a track, by category: " + "; ".join(
+        f"{c} {g.out_present_hidden.mean():.2f}" for c, g in t.groupby("primary_category")))
+    for col, _ in COLLAPSES.values():
+        s = t[t[col].notna()]
+        n_tr = int(s.out_offcentre_hidden_deg.notna().sum())
+        parts = [f"all {rho(s.out_offcentre_hidden_deg, s[col]):+.3f} (n {n_tr})"]
+        for ps, g in s.groupby(np.where(s.path > 10, "path > 10", "path <= 10")):
+            parts.append(f"{ps} {rho(g.out_offcentre_hidden_deg, g[col]):+.3f} (n {len(g)})")
+        L.append(f"- Spearman(out_offcentre_hidden_deg, {col}): " + "; ".join(parts))
+    s = t[t.out_offcentre_hidden_deg.notna()]
+    L.append(f"- Spearman(out_offcentre_hidden_deg, path): {rho(s.path, s.out_offcentre_hidden_deg):+.3f} (n {len(s)})")
+    return L
 
 
 # ------------------------------------------------------------------ stage 2
