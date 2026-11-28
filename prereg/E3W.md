@@ -219,3 +219,61 @@ come out false in three ways:
   - No track and no depth was computed.
 - **Code:** `scripts/e3w_depth.py`, reusing `e3w_warp.py`'s readout and `e3w_turn.py`'s camera. Writes
   `analysis/e3w_depth.json` and `figures/e3w_depth_strip.jpg`. CPU, minutes.
+
+### Amendment 3 (28 Nov 2026, Jiwon, before the clip; the slide on a failing case): the high-rise
+
+- **Why.**
+  - The white building and the dam tower were already kept by the camera-only clip, so E3W has not yet been tested
+    where an object is lost.
+  - Of the failing cases, the split can reach only the high-rise (neg6). It is in front and in frame of the pure
+    turn in every hidden frame, about 88-125 px off its place, so the slide is what it needs.
+  - The tree (neg4) is behind the pure turn: the model's camera would have to move 40-43 units before the tree is in
+    view, and its poses disagree with its footage. It is left out (E3W reassessment, `e3w_reassess.py`).
+- **Clip:** E3I amendment 10a, `rotonly` on the high-rise: the camera-only clip, stopped after step 10 (Jiwon's
+  choice). The object is SAM2's track from the input's frame-0 mask (`output_masks/e3i_rotonly_neg6.npz`, made by
+  `e3i_results.py highrise`).
+- **Depth, from the input only** (rule 12). Amendment 2's tracker fails on this facade: its repeating windows end the
+  tracks on the forward-backward check (0 valid; 3 tracks of >= 12 frames). The method is amendment 2's, at a fixed
+  order of image scales:
+  1. full resolution (amendment 2 as is);
+  2. half resolution: frames and masks shrunk by 2 (`cv2.INTER_AREA`; masks > 0.5), K scaled by 0.5 in x and y;
+  3. quarter resolution, the same way.
+  - Every rule is kept at the working scale: seeds, erosion, dilation, window, levels, forward-backward 0.5 px,
+    >= 12 frames, RMS <= 1.0 px, >= 20 valid tracks, the bootstrap.
+  - **The first scale with a valid depth (>= 20 valid tracks, resolved) is used.** This is decided from the input
+    alone, before the clip is read. If no scale passes, the slide moves nothing, and the reading is "not testing".
+  - Mask-centroid depth (E3W's first method) is not used here. Reassessing showed that its point misses the high-rise
+    in the requested view's hidden frames. That check used the requested view, so it cannot serve as the method's
+    own validity check, and it is declared under "Seen before writing".
+  - **Gate:** amendment 2's synthetic check, with the high-rise's input cameras, at the chosen scale (50 and 200
+    units, within 10 %).
+- **Slide and readout:** E3W's slide from (P0, R_req,k) to the requested camera, at the chosen depth; IoU with the
+  requested view's object mask per latent frame; Hans's in-place rule over the hidden frames (60-80).
+- **Primary reading:**
+  - **The split rescues the high-rise (step 10):** in place after the slide.
+  - **No rescue:** not in place after the slide.
+  - **Nothing to slide:** the clip's tracked mask is empty in more than half of the hidden frames before the slide.
+    The model did not draw it, or the tracker lost it; an eye check of the clip says which, and is reported.
+  - **Not testing:** no valid depth.
+  - Unslid is reported beside it (9d predicts 0.00).
+- **Secondary, registered: how much of the move the clip already makes.** The share carried (`e3w_carried.py`'s
+  measure, at the chosen depth; median over the hidden frames where the object is present):
+  - >= 0.5: the clip carries most of the move itself (as the tower), and the slide over-applies it;
+  - <= 0.2: the clip is a turn, as the split assumes;
+  - between: partly.
+- **Descriptive:**
+  - the same slide on E3I 10b's `inject10_rotonly_full` (50 steps) and on 7b's step-10 `inject10_rotonly`;
+  - turn + slide (amendment 1);
+  - the slide at the requested view's own point depth (analysis only, as amendment 2's oracle).
+- **Caveat (registered):** a step-10 preview reads placement, not hidden-frame presence (the tower: 5 of 6 hidden
+  frames in its preview, 2 of 6 finished). A rescue here says the split places the high-rise at step 10, not that a
+  finished clip keeps it.
+- **Seen before writing this** (`e3w_reassess.py`, the E3W log):
+  - the pure-turn geometry above;
+  - this case's poses agree with its footage (turn 0.37 deg per 5 frames, heading 3.1 deg);
+  - amendment 2's tracker: 234 tracks, 3 of >= 12 frames, 0 valid (those 3: ~181-193 units in their own cameras);
+  - the mask-centroid point (~107 deep in the requested camera; it misses the requested mask in every hidden frame);
+  - the requested view's own centroid point (~170) and 9d's depths (~190-208).
+  - No half- or quarter-scale track has been computed, and no clip of this condition exists.
+- **Code:** `e3w_depth.py` gains the scale (a `scale` argument; its result at scale 1 is unchanged). A new
+  `scripts/e3w_highrise.py` writes `analysis/e3w_highrise.json` and `figures/e3w_highrise_strip.jpg`. CPU, minutes.

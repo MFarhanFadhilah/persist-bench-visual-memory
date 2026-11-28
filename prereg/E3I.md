@@ -333,3 +333,36 @@ All before any clip, 26 Nov 2026:
      - (c): a second load (~7 min) + 16 encodes (~5 min).
      - About 1.6 h, ~$1.35; cap $1.80.
      - The VM is shared with Shifeng: start it only while it is stopped.
+10. **The high-rise: the camera-only control at step 10, and the injection finished (28 Nov 2026, Jiwon, before
+    either clip).**
+    - **Why.**
+      - The high-rise (neg6) is the failing case where a camera that only turns can still see the object. From the
+        first position, turned as requested, it is in front and in frame in every hidden frame (E3W reassessment,
+        `e3w_reassess.py`). The tree (neg4) is behind that camera and is left out.
+      - 7b ran only `free` and `inject10_rotonly`, both stopped at step 10. The camera-only control that 9b added for
+        the kept/lost pair is missing here, and E3I's method was never finished on this case.
+    - **Runs** (seed 0, everything else as 7b and 7a):
+      - **(a) `rotonly`, stopped after step 10** (`configs/e3i_highrise.yaml`): the requested camera's rotations, no
+        translation, no injection. Jiwon chose a step-10 preview for this clip.
+      - **(b) `inject10_rotonly_full`, 50 steps** (`configs/e3i_highrise_full.yaml`): 7b's target and camera, not
+        stopped, as 7a.
+    - **Readings** (`e3i_results.py`, sets `highrise` and `highrise_full`, as 7b: SAM2 from the input's frame-0
+      mask; Hans's in-place rule on the hidden frames; PSNR on known and unknown pixels, frames 20-80):
+      1. **Primary:** in place or not, for (a) and for (b).
+         - 9d predicts neither: a perfect rotation-only render puts the high-rise 88-125 px off its place in the
+           hidden frames (predicted IoU 0.00).
+         - So in place in either clip would mean that the clip already makes part of the camera's move, as the
+           tower's did (E3W amendment 2).
+      2. **The injection at step 10, with the camera held fixed:** the known-pixel PSNR of 7b's `inject10_rotonly`
+         against (a), read with the words of 9b (>= 3 dB: adds layout beyond the camera; <= 1 dB: adds nothing
+         measurable; between: adds partly).
+      3. **Descriptive:** (b) against 7b's step-10 `inject10_rotonly` (what the last 40 steps change); eye check.
+    - **Validity:**
+      - (a): the record shows `camera_rotation_only`, no inject record, and a stop after step 10.
+      - (b): inject applied at steps 0-9, gap 0, 50 steps, target hashes as 7b (c4b07e48c08733eb /
+        0a571089746fd71d).
+    - **Caveat (registered):** step-10 previews read placement, not hidden-frame presence. The tower's preview showed
+      it in 5 of 6 hidden frames, the finished clip in 2 of 6. So (a) present in the hidden frames is read as "drawn
+      at step 10", not as kept.
+    - **Budget:** two runs on vmem-e3m (two model loads, ~7 min each): (a) ~9 min + 1 decode; (b) ~34 min + 3 decodes.
+      About 65 min, ~$0.95; cap $1.30. The VM is shared with Shifeng: start it only while it is stopped.
