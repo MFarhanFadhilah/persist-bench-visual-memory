@@ -94,3 +94,11 @@ starts wherever the generated frame looks most like the GT object, even when tha
   motion continuity then penalises the offset from frame `track_start` on.
 - Aggregation (`aggregation.py:26-55`) checks that each saved scalar equals the mean of its per-frame values over
   the masked frames, None when there are none; vmem's `results.load_run` turns None into NaN.
+- T1a (28 Nov 2026): prepared outside the tree, waiting for Hans (see the T1a section above). No commit.
+- T1b, T1c (28 Nov 2026): notes above. `1a2635b`. (ReCamMaster submodule fetched at its pin `fcf98bc`, read only.)
+- T2 (28 Nov 2026): E2-G2 registered `0333580`; kit (`g2_common/ingest/features/sheets/read.py`, 4 synthetic tests)
+  `036d76b`. Waiting on Guangzhao's folder.
+- T3 (28 Nov 2026): measure checked on vwTFM, 4AEMa, s14H0wow6WU, 2CSiJw4a0-Y (mwKhOKCFnDA has a border frame-0
+  mask); computed for 945 static cases (0 errors, 48 s); E2-R registered with code `fda6f2d`; run -> rotation not
+  established, interaction not established, two-sided depth term raises loss (+1.14 [+0.12, +2.08]), three-way not
+  established. Result commit: see the next line.

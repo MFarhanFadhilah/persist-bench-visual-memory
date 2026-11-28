@@ -187,3 +187,40 @@ the cases without it are lost more often (Phase 4 part C). Tier B, one judge, on
 
 **Budget.** CPU only (seconds); no GPU, no spend. Code: `scripts/e2r_analyse.py` and `scripts/rotation_measure.py`
 as committed with this entry; output `t3/e2r_results.{md,json}` (aggregates only).
+
+### E2-R — result (28 Nov 2026) (Hans)
+Run: `scripts/e2r_analyse.py` at `fda6f2d` (the registered code, unchanged), judge `Qwen/Qwen3.8-27B` (tier B), video
+bootstrap 2,000, seed 0; 581 cases, 244 videos, 155 lost; one score row per (subset, uid, model, judge) asserted.
+Aggregates: `t3/e2r_results.{md,json}`.
+
+**Primary (ReCamMaster): input rotation NOT ESTABLISHED; interaction NOT ESTABLISHED.** Rotation per 10° at the
+median path (11.15): b3 = -0.40 [-1.24, +0.27]; path x rotation b5 = -0.11 [-1.34, +1.50]. Log path +2.93
+[+1.92, +4.19] (as Phase 4). Plain fit, no invalid resamples.
+- **GEN3C control:** b3 = +0.49 [-0.18, +1.11], not established; ReCamMaster - GEN3C = -0.88 [-1.90, +0.03].
+- **Hidden motion continuity:** rotation not established both ways (no track = 0: -0.012 [-0.069, +0.040];
+  no track excluded, n 481: -0.008 [-0.070, +0.047]); interaction not established both ways.
+
+**H1 two-sided (reliable depth, n 360, 90 lost): the two-sided depth term RAISES LOSS.** |log depth0 - log 15|:
++1.14 [+0.12, +2.08] per unit of log distance from 15. The one-sided log depth0 term LOWERS LOSS: -0.57
+[-1.20, -0.01]. AIC 241.6 (two-sided) vs 247.8 (one-sided), descriptive. Read together: objects nearer than ~15 and
+objects much farther than 15 are both lost more often than objects near 15, at the same path, direction,
+off-centre angle and rotation. That fits H1 stated two-sided (ReCamMaster places objects as if at ~15 pose units).
+The lower bound of the two-sided interval is close to 0 (+0.12), so this suggests rather than settles it.
+
+**Three-way (11/22 question): NOT ESTABLISHED in both forms.** The high-path, high-rotation, high-depth cell is not
+the highest: depth0 form HHH 0.44 (n 73) vs HLH (high path, LOW rotation, high depth) 0.56 (n 55); two-sided form
+HHH 0.47 (n 57) vs HLH 0.62 (n 50). HHH minus the rest is positive (+0.24 [+0.10, +0.38]; +0.27 [+0.09, +0.42]),
+but the registered reading needs HHH to be the highest cell. What drives the high cells is path and depth, not
+rotation. GEN3C: no cell stands out (HHH - rest +0.01 [-0.06, +0.08]).
+
+**Sensitivity (registered, descriptive).** Rotation as its max: -0.23 [-0.57, +0.05]. As the input camera's own max
+turn: -0.24 [-0.47, -0.09] per 10°, i.e. cases whose input camera turns more are lost LESS often at the same
+path. Adding the residual changes nothing (residual +0.22 [-0.37, +0.75]). Forward only (358, 117 lost; ridge in
+80% of resamples): rotation -0.46 [-1.13, +0.18]. Backward only: no claim (38 lost).
+
+**Reading.** On the archive, the object's motion across the input view that the input camera's rotation causes
+does not raise ReCamMaster's hidden-object loss, alone or together with the camera path; if anything the point
+estimates are negative, and the input camera's own turn has a small protective association. The rotation axis of
+the 11/22 task therefore does not add to the translation-distance limit on this data. Distance does: loss rises as
+the object's depth departs from ~15 in either direction, which supports restating H1 as two-sided. All tier B,
+one judge, one seed per case; observational (rotation correlates with the input and requested turns).
