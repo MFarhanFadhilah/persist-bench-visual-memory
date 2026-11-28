@@ -154,7 +154,7 @@ solve it; the pilot's hole fraction answers that before any larger run.
 - T1a applied as its own commit `0b34ee3` (history not rewritten); scored copy at `data/raw/archive_camera_paths_scored.csv`.
 - `hans_e1/p4/scripts/input_depth_all.py` committed as-is `66b34c4` (Phase 6 draw provenance).
 - T1c consequence: hans_e1 PREREG, Phase 4 amendment `45e4509`: PersistBench's "label < 0.3" and Phase 4's "after the
-  last frame >= 0.3" give the same hidden frames in 0-difference for all 625 A/B cases and all 945 static cases (every
+  last frame >= 0.3" give identical hidden frames in all 625 A/B cases and all 945 static cases (every
   archive label sequence is non-increasing). So the T1c note's "agree only when the object leaves once and stays out"
   is always the case on this archive.
 - E2-G2 amendment `78d742b` (before any label): four categories, permanence and position collapses; g2_read reports both.

@@ -8,7 +8,9 @@ Where hans_e1 ended (details in `notebooks/hans_e1/PREREG.md`):
 - **Phase 6** (20 fresh cases): not confirmed (+0.074, p = 0.19); visible permanence −0.055.
 - **S1** (start-view fix) is superseded by Time-to-Move.
 
-Near objects fail at shorter travel (≈10 units at Z = 5, ≈24 at Z = 50), so H1 should be two-sided: loss grows as depth moves away from ~15 either way. Today's archive check suggests the same (+1.14 [+0.12, +2.08]); input-camera rotation adds nothing.
+Near objects fail at shorter travel (≈10 units at Z = 5, ≈24 at Z = 50), so H1 should be two-sided: loss grows as depth moves away from ~15 either way. Today's archive check suggests the same (+1.14 [+0.12, +2.08]).
+
+E2-R does not support rotation as a cause: the highest-loss cell is high path, low rotation, high depth.
 
 **Labelling (G2)** checks Guangzhao's full-step clips by eye: camera failure / disappeared / misplaced / correct, mapped to kept / lost. It's blind: anonymous ids, no scores, buckets or model names. The buckets are Phase 4's fixed cuts (path > 10, turn > 30°). 20% of clips get a second labeller for kappa. The VLM judge is compared only after all labels are in.
 
