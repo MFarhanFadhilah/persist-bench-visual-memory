@@ -107,3 +107,43 @@ starts wherever the generated frame looks most like the GT object, even when tha
   done, no generator), `e2s/` configs, `e2s_prepare.py`, `e2s_read.py`, `e2s_runpod.sh` (copy of p6_runpod.sh),
   `e2s_runpod.md`; power rerun at alpha 0.025 from Phase 6's differences (exploratory). Smaller alternative
   `drafts/E2-C.md` (pool counted). WAITING for Hans: pick one, register it, approve the spend (~$54 or ~$20).
+
+## T5 — camera-matrix demo (11/22): design only (28 Nov 2026; not built until Hans picks it)
+**Goal.** Phase 5/6 already "fed a different translation". The missing half: take a clip ReCamMaster made at a low,
+in-distribution translation and bring it back to the camera that was asked for.
+
+**Steps.**
+1. *Generate at an in-distribution scale.* Requested translations x s_gen about the input camera's first pose,
+   rotations unchanged (`camera_units.py --scales-json`), with s_gen = min(1, 2 / path) (ReCamMaster's presets move
+   1-2 units over the clip) or E0C's 0.1794; finished 50-step clips (previews show position only).
+2. *Know the generated camera.* Two sources, used together: (a) the camera we asked for, C_k(s_gen) (the
+   conditioning is known exactly); (b) a check that the clip followed it: `scripts/camera_follow_check.py`
+   (rotation from ORB + essential matrix; trusted only where its error on the case's reference and source is small,
+   and it fails on blur, so finished clips only), plus the translation DIRECTION from the same essential matrices
+   (scale-free). A clip whose estimated path disagrees with C_k(s_gen) by more than the estimator's error on the
+   reference is a camera failure and is not corrected. Full SfM (COLMAP, or a learned estimator such as
+   MASt3R/VGGT) is optional and would be a download: ask first.
+3. *Warp to the true camera.* hans_e1's `warp_guide.py` point-cloud path, applied to the GENERATED clip instead of
+   the input: Depth Pro on the generated frames (`lift`), scale fitted by `fit_depth_scale` against the generated
+   camera C_k(s_gen) (the same fit Phase 0 used on the input's own motion), fused point cloud, `render` at the true
+   requested cameras C_k(1). Holes where the true camera sees what the generated one did not: `fill_holes` (the
+   nearest-neighbour stretch that Phase 2 found leaks), or better a second, Time-to-Move-guided ReCamMaster pass at the
+   true cameras with the warp as the guide (`ttm_loader.py`, masked start), which is Phase 6's arm with a guide from
+   the generated clip instead of the input.
+4. *Rule 12.* Every step uses the input video, the input cameras, the requested cameras and the generated clip; the
+   reference view is read only by the scorer.
+
+**How it is scored.** PersistBench's three metrics (tier A) on, per case: x1.0 (as asked), the low-scale clip
+scored as if at the true camera (shows the misalignment the correction must undo), the warped clip, and (if built) the
+guided second pass. Primary: hidden motion continuity (no track = 0), Phase 6's guardrails. Also the hole fraction
+per frame (share of pixels the warp did not cover) and hidden-frame sharpness (Phase 2's Laplacian), because a warp
+can score well on position while looking broken. tower.py iou_hidden as the cheap cross-check (Phase 6: Spearman +0.85
+with the primary's per-case change).
+
+**What it costs.** Pilot on 6 static forward long-path cases from E2-S's pool: 6 x (x1.0 + low-scale) = 12 finished
+clips (~$6 at Phase 6's all-in rate), Depth Pro and warps on the Mac (free; ~15 s per frame on MPS, so ~20 min per
+clip), scoring of 3-4 runs (~$2-3); with the guided second pass, 6 more clips (~$3). **About $10-12 and one evening of
+Mac time.** Main risk: the warp's holes are exactly the hidden region, so step 3 may move the problem rather than
+solve it; the pilot's hole fraction answers that before any larger run.
+
+- T5 (28 Nov 2026): design note above. No code, no spend.
