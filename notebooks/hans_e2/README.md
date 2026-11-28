@@ -71,3 +71,19 @@ only; committing the script is Hans's call (it is inside hans_e1).
 | script | task | reads | writes |
 |---|---|---|---|
 | `scripts/used_cases.py` | T0 | hans_e1 uid lists (uid columns), hans_e1 text and notebook cell sources, `data/cases/{dev,smoke,request_46,test_candidates}.csv` (uid) | `used_cases.csv`, `used_videos.txt` |
+| `scripts/g2_common.py` | T2 | - | the case-folder adapter (`ROLE_PATTERNS`), label scheme, paths |
+| `scripts/g2_ingest.py` | T2 | Guangzhao's case folders, official visibility | `$E3M_RESULTS/hans_e2/g2/g2_manifest.csv` |
+| `scripts/g2_features.py` | T2 | manifest, Phase 4 tables or the case cameras/masks (no score) | `.../g2/g2_features.csv` (not for labellers) |
+| `scripts/g2_sheets.py` | T2 | manifest, videos, input frame-0 mask | `.../g2/share/` (sheets, templates, assignment, INSTRUCTIONS.md), `.../g2/g2_key.csv` (not shared) |
+| `scripts/g2_read.py` | T2 | filled templates, key, features; stage 2 only: `per_case_scores.csv` | `g2_stage1.md` (committed before stage 2) |
+
+### E2-G2 run order (when Guangzhao's folder arrives)
+```bash
+export E3M_RESULTS=~/e3m_results
+python notebooks/hans_e2/scripts/g2_ingest.py --root <folder>          # fix ROLE_PATTERNS if files are not found
+python notebooks/hans_e2/scripts/g2_features.py
+python notebooks/hans_e2/scripts/g2_sheets.py --mp4                     # send ~/e3m_results/hans_e2/g2/share/ only
+# labellers fill share/g2_label_template_<name>.csv; put them back in share/
+python notebooks/hans_e2/scripts/g2_read.py stage1 && git add notebooks/hans_e2/g2_stage1.md && git commit
+python notebooks/hans_e2/scripts/g2_read.py stage2 --same-clips-confirmed   # only after Guangzhao confirms
+```
