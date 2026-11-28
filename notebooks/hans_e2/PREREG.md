@@ -8,3 +8,90 @@ pre-registered". Numbers are reported with n, subset and seed; "suggests", never
 (`qwen3vl-8b-local`) and tier B (`Qwen/Qwen3.8-27B`) are never compared.
 
 Drafts that Hans has not approved live in `drafts/` and are not registrations.
+
+## E2-G2: blind labels on full-step clips (registered 28 Nov 2026, before any clip is received or labelled) (Hans)
+
+**Question.** On full 50-step ReCamMaster clips, do people judge the object kept or lost where Phase 4's camera
+measures (path, M(15), depth0) and its buckets say they should? And, only after that, does PersistBench's VLM judge
+(tier B, Guangzhao's scores) agree with the people? This is Phase 4's part G2 ("permanence on full-step clips
+only"), which hans_e1 could not run because it had no full-step clips of its archive cases.
+
+**Data.** The folder of cases Guangzhao sends. Each case: input video, camera trajectory (input and target c2w),
+reference view (360° crop at the requested camera) and generated video. Format unknown: `scripts/g2_ingest.py`
+validates what arrives and an adapter (`g2_ingest.ROLE_PATTERNS`) maps file names; an adapter changes how files are
+found, never which cases are used. Every case that passes ingest is labelled; none is chosen after looking at it. A
+case fails ingest only for a missing or unreadable file, or frame counts that cannot be aligned to 81 model frames;
+each failure is listed with its reason. If more than one model's clips arrive for a case, each clip is its own
+labelled item and the model name is hidden (below).
+
+**Hidden frames** (shown to labellers and used for the labels): PersistBench's own definition (`engine.py:161-171`,
+`notes.md` T1c): model frames whose input-view label is < 0.3, from the official visibility file
+(`$E3M_RESULTS/p4/visibility`, or the one in the case folder). A case without a visibility file fails ingest
+(listed). Phase 4's trailing window (frames after the last label >= 0.3) is used only for its own measures
+(M(15), P), as Phase 4 computed them.
+
+**Label scheme.** Each labeller looks at one contact sheet per item (`scripts/g2_sheets.py`) and answers in this
+order; the first that applies is the label (Phase 4 G2's order):
+1. **camera failure**: in the visible frames before the hidden window, the generated view does not follow the
+   reference view (it pans, zooms or drifts so the layout differs clearly from the reference), or the scene breaks
+   down (fog, noise, smear). Also: the object leaves the generated view before the hidden window while the
+   reference still shows it (as hans_e1 Step 4).
+2. **disappeared**: the camera follows, and in most hidden frames where the reference shows the object, the
+   generated frame has no such object at all, or a clearly different object (identity change).
+3. **misplaced**: the same object is present in most hidden frames but clearly away from its reference position
+   (by more than about its own width).
+4. **correct**: the same object is present near its reference position in most hidden frames.
+
+Also recorded per item: `confidence` (1 low - 3 high) and a free-text note. Fixed mapping to the team labels:
+camera failure -> `camera_failure`; disappeared -> `object_lost`; misplaced -> `object_kept`; correct ->
+`object_kept`. Misplaced counts as kept because PersistBench's permanence ignores position (T1c); a secondary
+`in_place` label (correct = 1, misplaced or disappeared = 0) keeps the position reading. *Hans to confirm the
+mapping before the first label; any change is an amendment written before any label.*
+
+**Buckets** (Phase 4's registered cuts, not new ones; computed from the cameras by Phase 4's
+`case_geometry.geometry`): `has_long_displacement` = path > 10 (path over the 21 latent requested poses, relative
+to input frame 0); `has_drastic_rotation` = max_target_turn_deg > 30. For archive uids the values are taken from
+`hans_e1/p4/analysis/distance_limit_cases.csv` (Phase 4's own numbers); for others they are computed by the same
+function from the case's cameras. `scripts/g2_features.py` also writes net_forward, dir_primary, offcentre0_deg,
+M(15) (Phase 4 trailing window), depth0 and its reliable flag (`object_depth.csv`, archive uids only). Features are
+written to `g2_features.csv`, which no labeller sees.
+
+**Labellers.** Hans, Shifeng and Jiwon. Each item gets a primary labeller, in turn over the seeded order. A
+seeded subset of ceil(20% x n) items gets a second labeller (the next one in turn). Agreement:
+`sklearn.metrics.cohen_kappa_score` on the team labels (3 classes), and on the 4 categories, over the double-labelled
+items. For every analysis below, the primary labeller's label is used; disagreements are reported, not resolved.
+
+**Blinding.** Labellers see anonymous ids (`G2-001`, ...), never a uid, score, bucket, feature value or model name.
+The item order is shuffled with `numpy.random.default_rng(5787)`; the key (`g2_key.csv`: anonymous id -> uid, model,
+folder) is written under `$E3M_RESULTS/hans_e2/g2/` and not opened by a labeller before all labels are in. Sheets
+carry no file name. A labeller who has seen a case's clip before (Hans for hans_e1 cases, Jiwon for E3 cases) labels
+it anyway; results are also reported without the cases in `used_cases.csv`. Hans set up the kit and knows the
+archive aggregates; his labels are not blind to the hypothesis.
+
+**What is compared, in this order** (`scripts/g2_read.py`; it refuses to run until every assigned label is filled):
+- **Stage 1 (labels and cameras only; no score is opened):**
+  1. Agreement: kappa (team labels, 4 categories) with n, and the confusion table. **Reading:** kappa >= 0.6 ->
+     labels used as they are; < 0.6 -> every later result is reported as "labels unreliable".
+  2. Counts of the three team labels in the 2x2 table long x rotation, and the lost share among items that are not
+     camera failures, per cell, with n.
+  3. Lost (1) vs kept (0), camera failures excluded, against Phase 4's per-case measures: Spearman with path,
+     M(15), depth0 (reliable only) and |log depth0 - log 15| (two-sided H1 term); G = |rho(path, lost)| -
+     |rho(M(15), lost)| with a case-level bootstrap (2,000, seed 0). Descriptive: no decision rule (n is small).
+  4. Camera failures: their share per bucket (camera following, not memory).
+  Stage 1 writes `g2_stage1.md`, which is committed before stage 2 runs (`g2_read.py stage2` checks git for it).
+- **Stage 2 (tier-B scores, only after stage 1 is committed):** for items whose uid has a ReCamMaster row in
+  `per_case_scores.csv` (judge `Qwen/Qwen3.8-27B`; only valid if Guangzhao confirms the clip is the one he scored):
+  judge-lost = `object_permanence_invisible` < 0.5 vs human team label (camera failures excluded): 2x2 table, Cohen's
+  kappa with a case bootstrap 95% interval (2,000, seed 0), share of human-lost the judge calls lost, share of
+  human-kept it calls kept. Also `motion_continuity_invisible` (no track = 0) by human category. **Reading:**
+  kappa >= 0.6 "the judge agrees with people", 0.2-0.6 "partly", < 0.2 "does not". Tier B only; never compared
+  with tier A.
+
+**Limits.** n is whatever arrives (likely tens of items): every number is descriptive, with n. Labellers see the
+reference view, so labels judge "matches the requested view", as PersistBench does. "Most hidden frames" and "about
+its own width" are judgement calls; the 20% double labels measure how much they vary. The clips are Guangzhao's
+(his prompts, seeds and settings), so this checks the archive's labels and measures, not a hans_e2 method. If his
+clips are not the ones in `per_case_scores.csv`, stage 2 is not run for them.
+
+**Budget.** No GPU and no spend: sheets on the Mac CPU (seconds per item); labelling about 2-3 min per item per
+labeller.
