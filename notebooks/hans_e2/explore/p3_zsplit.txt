@@ -1,0 +1,18 @@
+Phase 3 (tier A, ttm_3_7 - x1.0, case means over seeds 0-1), split by Z_input; n = 24 cases
+
+all Phase 3 cases:
+  Z <= 15    motion_continuity_invisible        n 11  mean +0.090  95% [-0.111, +0.280]  up/down/tied 6/2/3
+  Z <= 15    appearance_preservation_visible    n 11  mean -0.094  95% [-0.175, -0.018]
+  Z <= 15    object_permanence_visible          n 11  mean -0.044  95% [-0.196, +0.113]
+  Z > 15     motion_continuity_invisible        n 13  mean +0.154  95% [-0.008, +0.313]  up/down/tied 7/1/5
+  Z > 15     appearance_preservation_visible    n 13  mean -0.030  95% [-0.071, +0.007]
+  Z > 15     object_permanence_visible          n 13  mean +0.013  95% [-0.084, +0.139]
+
+cases that would pass Phase 6's s / frame-0 filters:
+  Z <= 15    motion_continuity_invisible        n  4  mean +0.320  95% [+0.042, +0.599]  up/down/tied 3/0/1
+  Z <= 15    appearance_preservation_visible    n  4  mean -0.027  95% [-0.154, +0.104]
+  Z <= 15    object_permanence_visible          n  4  mean +0.024  95% [-0.009, +0.058]
+  Z > 15     motion_continuity_invisible        n  7  mean +0.096  95% [-0.133, +0.296]  up/down/tied 3/1/3
+  Z > 15     appearance_preservation_visible    n  7  mean -0.013  95% [-0.068, +0.040]
+  Z > 15     object_permanence_visible          n  7  mean -0.092  95% [-0.156, -0.029]
+
