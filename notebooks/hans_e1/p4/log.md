@@ -676,3 +676,12 @@ not place objects by their true depth. This is exploratory, from three scenes an
   false track RNCziV-EDH4 f16-48; possible regression WdsXZqv1Rrg (tent left of target, carried arm). -z6sQledZC0,
   EHAor8lbnuc, RNCziV-EDH4, oDbMaqPZBi4 fail in every arm: the frame dissolves into noise by f48-80, not tracking.
 - Screen only: step-10 previews show position, not appearance or permanence. Full text: PREREG.md, Phase 5 result.
+
+## Phase 6 confirmation result (27 Nov 2026)
+- RunPod A100 80GB PCIe, 20 static cases x `ttm_masked_scale` / `x1.0` x seed 0 = 40 clips, all in one session
+  (`r2jiwwly9vksp7-20261127T130857Z-aaa314`); checks, scoring (tier A, bf16 judge) and read-out on that pod; no clip regenerated.
+- Primary: mean +0.074, 95% bootstrap [-0.075, +0.226], 12 up / 7 down / 1 tied, one-sided Wilcoxon p = 0.1868 ->
+  **not confirmed**. Guardrails: motion visible +0.126 ok, permanence visible -0.055 FAIL, appearance visible -0.027 ok.
+- Exploratory: shrunk factor (11) +0.185 vs enlarged (9) -0.060; camera failures 10 -> 7, kept 7 -> 11.
+- Cost ~9.9 h, ~$19.9 at $2.00/h. `pack` did not run; slim results tar made by hand, kept in `~/e3m_results/p6/pod`
+  (not committed). Full text: PREREG.md, Phase 6 result.

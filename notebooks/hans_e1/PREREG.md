@@ -1535,3 +1535,36 @@ seed 0):
     fp8 on an L4" no longer applies.
   - **Budget.** About $20 of A100 time (~10-12 h at ~$2/h: generation ~40 clips x ~12 min plus 9 model loads, setup,
     tower.py checks and scoring), replacing the Colab-units line (~55 of 77 units). One seed, as registered.
+
+## Phase 6 — result (27 Nov 2026) (Hans)
+- **Run:** RunPod A100 80GB PCIe, experiment `hans_e1_ttm_p6`, 20 static cases x 2 arms (`ttm_masked_scale`, `x1.0`)
+  x seed 0 = 40 finished 50-step clips, all in one session, `r2jiwwly9vksp7-20261127T130857Z-aaa314` (blocks 1, 2, 3
+  in order, 13:19-21:22 UTC). tower.py checks, scoring (`qwen3vl-8b-local`, bf16, tier A) and the read-out
+  (`p6/p6_read.py`) finished on that pod, and the watchdog then stopped the idle pod. No clip was regenerated. The
+  runbook's `pack` step did not run, so Hans made a slim results tar by hand (JSON results, verdict, checks, sheets,
+  logs). A later pod on the same volume (`8bhw252y2q7vco-20261127T231346Z-590efb`, ~13 min) made no clip: `all`
+  skipped every block and the checks.
+- **Registered read-out** (copied from `p6_verdict.txt`):
+
+  ```
+  primary (motion_continuity_invisible, no track = 0), seed 0, ttm_masked_scale - x1.0: mean +0.074, 95% bootstrap [-0.075, +0.226], n = 20 cases, 12 up / 7 down / 1 tied; one-sided Wilcoxon p = 0.1868 (needs < 0.05) -> not confirmed
+  guardrail motion_continuity_visible: mean difference +0.126 over 20 cases (needs >= -0.05) -> ok
+  guardrail object_permanence_visible: mean difference -0.055 over 20 cases (needs >= -0.05) -> FAIL
+  guardrail appearance_preservation_visible: mean difference -0.027 over 20 cases (needs >= -0.05) -> ok
+
+  Registered Phase 6 verdict: not confirmed.
+
+  every pair's two clips come from one session (20 pairs): this is the primary analysis
+  GPU types (one type registered for all clips): NVIDIA A100 80GB PCIe x40
+  ```
+
+  All scores are tier A: compare only these two arms, never with Phase 3, tier B or the paper.
+- **Cost** (`p6_cost.csv`, at $2.00/h): the generation pod logged 33,207 s (9.22 h, ~$18.45) up to the end of
+  scoring; the read-out and the watchdog's 30 idle minutes after it are not logged (~0.5 h, ~$1 more). The later
+  pod logged 794 s (0.22 h, ~$0.44). Total ~9.9 h, **~$19.9**, within the amendment's "about $20".
+- **Exploratory, decided after the result** (not part of the verdict; descriptive only):
+  - Primary difference by camera-scale factor side: shrunk (factor < 1, 11 cases) **+0.185**; enlarged (> 1, 9 cases)
+    **-0.060**.
+  - Camera-follow labels per clip, `x1.0` -> `ttm_masked_scale`: camera failures 10 -> 7, kept 7 -> 11, lost 3 -> 2.
+  - Masked start's visible appearance preservation: -0.027 here vs Phase 3's -0.060. Different cases and GPU (and
+    Phase 3 had no scale), so this is not a comparison, only a description.
