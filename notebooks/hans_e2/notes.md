@@ -148,4 +148,4 @@ solve it; the pilot's hole fraction answers that before any larger run.
 
 - T5 (28 Nov 2026): design note above. No code, no spend.
 - T6 (28 Nov 2026): `drafts/E2-H3.md` (block 18 window patch in E3P's style; needs Jiwon's `swap_camera` branch). `5d43ee2`.
-- T7 (28 Nov 2026): `team_update.md` (for Shifeng and Jiwon). Commit: see git log.
+- T7 (28 Nov 2026): `team_update.md` (for Shifeng and Jiwon). `94ca0c9`, trimmed in the next commit.
