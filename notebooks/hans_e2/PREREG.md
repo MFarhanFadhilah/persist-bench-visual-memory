@@ -95,3 +95,95 @@ clips are not the ones in `per_case_scores.csv`, stage 2 is not run for them.
 
 **Budget.** No GPU and no spend: sheets on the Mac CPU (seconds per item); labelling about 2-3 min per item per
 labeller.
+
+## E2-R: rotation axis (registered 28 Nov 2026, before any E2-R outcome value is computed or read) (Hans)
+
+**Question.** The 11/22 task asks to validate the translation-distance limit on three axes: requested translation,
+object motion in the input caused by rotation, and the object's distance. Phase 4 covered translation and distance.
+This entry covers the rotation axis on existing archive data (no generation): does the object's motion across the
+INPUT view that the input camera's rotation explains raise ReCamMaster's hidden-object loss, alone or together with
+the camera path? And is loss highest when path, input-rotation motion and depth are all high?
+
+**Data.** Phase 4's primary A/B cohort (`hans_e1/p4/analysis/eligible.csv`: eligible and not pilot, 625 cases,
+256 videos; the same exclusions: possible memory failures, tracking failures, the broken scene, pose jumps, cases
+without usable P/M, the E3T pilot superset), minus the cases without the measure (input frame-0 mask not "ok"):
+**581 cases**, 358 forward. Outcomes from `per_case_scores.csv` (gitignored), ReCamMaster and GEN3C, judge
+**`Qwen/Qwen3.8-27B` (tier B; never compared with tier A)**, one row per (subset, uid, model, judge) asserted
+(Phase 4's `load_scores`).
+
+**Measure** (`scripts/rotation_measure.py`, input-only: input masks and input cameras; no reference view, no
+score). On the 81 model frames, d_k = the ray through the INPUT object-mask centroid in camera k's axes, and
+dhat_k = R_k^T R_0 d_0 (where the frame-0 ray would point in camera k if only the camera rotated). Over the frames
+k >= 1 whose input mask is usable (Phase 4's `mask_state == "ok"`): **in_rot_mean_deg = mean angle(d_0, dhat_k)**,
+the object's motion across the input view caused by the input camera's rotation (the primary measure); the
+observed motion angle(d_0, d_k) and the residual angle(d_k, dhat_k) (translation parallax, object motion, mask
+changes); the input camera's own turn (mean and max over all 81 frames). Table: `t3/rotation_cases.csv` (945 static
+cases, 0 errors; camera and mask columns only).
+
+*Check on known cases, before this registration (input only):*
+
+| case | input turn max | observed max | rotation-explained max | residual max | usable frames |
+|---|---|---|---|---|---|
+| vwTFM (far dam) | 55.3° | 23.0° | 21.4° | 1.65° | 49 |
+| 4AEMa (kept building) | 62.1° | 27.7° | 30.0° | 3.13° | 34 |
+| s14H0wow6WU (Phase 3/5, Z_input 6.9) | 21.5° | 14.3° | 5.1° | 18.8° | 17 |
+| 2CSiJw4a0-Y (Phase 3/5, Z_input 6.4) | 45.0° | 33.4° | 22.2° | 15.3° | 34 |
+
+vwTFM's input turn matches hans_e1's record (input final yaw -54.4°), and its far dam moves almost only by rotation
+(residual < 2°); the near objects carry large residuals (translation parallax), as they should. mwKhOKCFnDA (Phase
+3/5) has no measure: its input frame-0 mask touches the border. Unit tests: pure rotation gives residual < 0.1° and
+rotation-explained = the turn; pure translation gives rotation-explained 0 and residual = atan(shift / depth).
+*Distribution in the cohort (no outcome):* in_rot_mean_deg median 7.8° (10-90%: 2.7-13.7°); input turn max median
+59.9°. Spearman with path -0.03, with input turn max +0.53, with the requested camera's max turn -0.28, with depth0
++0.13; path with depth0 +0.54.
+
+**Primary model (ReCamMaster).** logit P(lost) = b0 + b1 c(log path) + b2 forward + b3 rot10 + b4 offcentre0_deg +
+b5 c(log path) x rot10, where lost = `object_permanence_invisible` < 0.5, c(log path) = log path minus the cohort's
+median log path, rot10 = in_rot_mean_deg / 10, forward = dir_primary forward, offcentre0_deg as Phase 4 part F.
+Statistics: **b3** (rotation per 10°, at the median path) and **b5** (path x rotation), each as the difference of
+the fitted linear predictor for a unit step (so plain and ridge fits are read the same way).
+- **Bootstrap:** video-level, 2,000 resamples, seed 0 (Phase 4's `bootstrap_indices`).
+- **Reading:** "input rotation raises loss" if the 2.5th percentile of b3 > 0; "lowers loss" if the 97.5th < 0;
+  otherwise "not established". The same rule for b5 ("rotation and path compound" if > 0).
+- **Safeguards (Phase 4's):** separation or non-convergence -> ridge (L2) logistic regression, C = 1.0, standardised
+  predictors (Phase 4's `fit_logit`), flagged; fewer than 50 lost or 50 kept in a fit -> "no claim"; > 10% invalid
+  resamples -> "unstable".
+**Registered secondary outcomes.**
+- **GEN3C (negative control):** the same model on GEN3C's lost; expected b3 near 0. Paired difference b3(ReCamMaster)
+  - b3(GEN3C) with the same video resamples. A GEN3C b3 that is "not established" alone is not evidence that
+  GEN3C is unaffected.
+- **Hidden motion continuity** (`motion_continuity_invisible`), both ways as Phase 4: (i) no track = 0, (ii) no
+  track excluded. OLS on the same terms; b3 and b5 with the video bootstrap; reading "lowers the score" / "raises the
+  score" / "not established" by the same percentile rule.
+**H1 restated as two-sided** (reliable depth only, Phase 4's `object_depth.csv`): the primary model plus one depth
+term, fitted twice: (a) one-sided, + log depth0; (b) two-sided, + |log depth0 - log 15|. Reading for each depth term
+by the same percentile rule. H1 two-sided predicts (b)'s coefficient > 0 (loss grows as the object's depth departs
+from the ~15 that ReCamMaster seems to assume, in either direction); AIC of (a) and (b) is reported, descriptive.
+**Three-way (the 11/22 question)**, reliable depth only: split path, in_rot_mean_deg and the depth term at their
+medians within that subset (8 cells), loss rate and n per cell. Fitted twice: depth term = depth0, and =
+|log depth0 - log 15|. **Reading:** "loss highest when all three are high" if the high-high-high cell has the
+highest loss rate of the 8 AND the 2.5th percentile of the video bootstrap of (its loss rate - the rate of all other
+cases) > 0; otherwise "not established". Cells with n < 10 are flagged. GEN3C is reported alongside (depth0 form).
+**Registered sensitivity analyses (descriptive):** rotation as in_rot_max_deg; as the input camera's own turn
+(in_turn_max_deg); the primary model plus the residual (in_resid_mean_deg / 10); forward and backward fitted
+separately.
+
+**Outcomes already seen, in aggregate, before this registration** (by Hans, and read by Claude Code while setting
+this up): Phase 4's results in full (part A FAIL, G = -0.034; the motion-continuity secondary PASS, G = +0.132 /
++0.285; part B forward M50 48.1°; part C forward T50 ~10 at Z = 5 and ~24 at Z = 50; part D's U-shape with lowest
+loss near Z = 46 at the median path, not established; part E; part F: rho(M(D)) curve peaking at D = 15, loss by
+dominant direction, the multivariable fit log path +2.69, forward +1.08, start turn -0.007, **off-centre at frame 0
++0.085 per degree**); the archive Spearman of path with hidden permanence (-0.449; static -0.472); the depth check
+(path / depth not better); the start check (GENERAL) and its exploratory OLS; `archive_check_summary.txt`'s loss
+rates by direction and path quartile; E2/E2C; Phase 6's exploratory split by factor side. No outcome has been looked
+at against any input-rotation measure, the input camera's turn or the residual.
+
+**Limits.** Observational: input-rotation motion correlates with the input camera's turn (+0.53) and against the
+requested camera's turn (-0.28), so it is not a clean manipulation. The input camera's rotation is not the
+requested camera's; the measure describes how the object moves in what ReCamMaster sees. Mask centroids move with
+occlusion and shape changes (part of the residual). The 44 cases without the measure have an input frame-0 mask on
+the border, i.e. large or edge objects (as Phase 4's border rule). Reliable depth covers 360 of the 581 cases, and
+the cases without it are lost more often (Phase 4 part C). Tier B, one judge, one seed per case.
+
+**Budget.** CPU only (seconds); no GPU, no spend. Code: `scripts/e2r_analyse.py` and `scripts/rotation_measure.py`
+as committed with this entry; output `t3/e2r_results.{md,json}` (aggregates only).
