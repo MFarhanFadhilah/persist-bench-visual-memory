@@ -1,0 +1,82 @@
+hans_e1 Phase 6 draw (draw_p6.py) -- input-only; no score read
+
+depth table: input_depth_all.csv (945 rows, sha256 5461c432576bcda2)
+case table: notebooks/hans_e1/p4/analysis/distance_limit_cases.csv (columns subset, uid, video, path, hidden_frames, n_hidden; 945 uids)
+seed: numpy default_rng(6); 20 cases + 6 spares
+
+Filters (before -> removed -> after):
+  1 status ok (no error; s, mask_frac, Depth Pro median present): 945 -> -0 -> 945
+  2 static case with hidden frames and a path (case table: subset static, n_hidden >= 1): 945 -> -0 -> 945
+  3 s in [0.5, 15.0] and scale_at_edge False: 945 -> -190 -> 755
+  4 frame-0 mask usable (area 0.5%-40%, finite Depth Pro median, Z_input > 0): 755 -> -12 -> 743
+  4b frame-0 mask state ok: 743 -> -203 -> 540
+  5 not from a Test video (data/cases/test_candidates.csv; as Phase 3): 540 -> -0 -> 540
+  6 not from a used video (any case of the video in an earlier hans_e1 study or data/cases table): 540 -> -318 -> 222
+  7 one case per source video (seeded pick): 222 -> -94 -> 128
+
+Files read for filter 6 (source videos found / of them among the static cases' videos):
+  notebooks/hans_e1/p3_selection.csv [uid]: 57 / 57
+  notebooks/hans_e1/p3_replacements.csv [uid, replaced_by]: 7 / 7
+  notebooks/hans_e1/p3_captions.csv [uid]: 21 / 21
+  notebooks/hans_e1/p3_captions_standby.csv [uid]: 1 / 1
+  notebooks/hans_e1/p5/p5_selection.csv [uid]: 12 / 12
+  notebooks/hans_e1/p5/p5_cases.csv [uid]: 12 / 12
+  notebooks/hans_e1/p5/p5_cases_scaled.csv [uid]: 12 / 12
+  notebooks/hans_e1/e2c_cases.csv [uid]: 18 / 18
+  notebooks/hans_e1/e2c_captions.csv [uid]: 18 / 18
+  notebooks/hans_e1/step5_cases.csv [uid]: 1 / 1
+  notebooks/hans_e1/step5b_cases.csv [uid]: 1 / 1
+  notebooks/hans_e1/camera_paths.csv [uid]: 34 / 16
+  notebooks/hans_e1/p6/used_uids/e2c_selection.txt [uid-only copy of e2c_selection.csv]: 36 / 36
+  notebooks/hans_e1/p6/used_uids/short_path_failures.txt [uid-only copy of short_path_failures.csv]: 15 / 15
+  notebooks/hans_e1/p6/used_uids/step5b_screen.txt [uid-only copy of step5_results/step5b_screen.csv]: 1 / 1
+  notebooks/hans_e1/PREREG.md [text]: 23 / 22
+  notebooks/hans_e1/e2_cap.yaml [text]: 4 / 4
+  notebooks/hans_e1/e2_colab.ipynb [text, cell sources]: 6 / 6
+  notebooks/hans_e1/e2_fixed.yaml [text]: 6 / 6
+  notebooks/hans_e1/e2_read.py [text]: 6 / 6
+  notebooks/hans_e1/e2_x1.yaml [text]: 6 / 6
+  notebooks/hans_e1/p2_read.py [text]: 6 / 6
+  notebooks/hans_e1/p3_runpod.md [text]: 5 / 5
+  notebooks/hans_e1/p4/log.md [text]: 47 / 47
+  notebooks/hans_e1/p4/scripts/case_geometry.py [text]: 1 / 1
+  notebooks/hans_e1/p4/scripts/check_units.py [text]: 2 / 2
+  notebooks/hans_e1/p4/scripts/eligible.py [text]: 4 / 4
+  notebooks/hans_e1/p4/scripts/g1_track.py [text]: 3 / 3
+  notebooks/hans_e1/p5/p5_prepare.py [text]: 12 / 12
+  notebooks/hans_e1/s1_colab.ipynb [text, cell sources]: 4 / 4
+  notebooks/hans_e1/s1_read.py [text]: 6 / 6
+  notebooks/hans_e1/screen.yaml [text]: 2 / 2
+  notebooks/hans_e1/seeds.yaml [text]: 1 / 1
+  notebooks/hans_e1/seeds_units.yaml [text]: 1 / 1
+  notebooks/hans_e1/select_p3.py [text]: 5 / 5
+  notebooks/hans_e1/smoke_runpod.sh [text]: 2 / 2
+  notebooks/hans_e1/step4.yaml [text]: 1 / 1
+  notebooks/hans_e1/step4_6qyut.ipynb [text, cell sources]: 1 / 1
+  notebooks/hans_e1/step5.yaml [text]: 1 / 1
+  notebooks/hans_e1/step5_vmhpq.ipynb [text, cell sources]: 1 / 1
+  notebooks/hans_e1/step5b.yaml [text]: 1 / 1
+  notebooks/hans_e1/step5b_nuiue.ipynb [text, cell sources]: 1 / 1
+  notebooks/hans_e1/test_p3_prepare.py [text]: 4 / 0
+  notebooks/hans_e1/test_p4_distance_limit.py [text]: 1 / 1
+  notebooks/hans_e1/test_p4_eligible.py [text]: 6 / 0
+  notebooks/hans_e1/test_step4.py [text]: 1 / 1
+  notebooks/hans_e1/ttm_p2.ipynb [text, cell sources]: 4 / 4
+  notebooks/hans_e1/ttm_p2_full_t37.yaml [text]: 2 / 2
+  notebooks/hans_e1/ttm_p2_full_x1.yaml [text]: 2 / 2
+  notebooks/hans_e1/ttm_phase0.ipynb [text, cell sources]: 9 / 9
+  notebooks/hans_e1/ttm_pilot.ipynb [text, cell sources]: 2 / 2
+  notebooks/hans_e1/ttm_pilot_full.yaml [text]: 1 / 1
+  notebooks/hans_e1/units.yaml [text]: 2 / 2
+  data/cases/dev.csv [uid]: 20 / 16
+  data/cases/smoke.csv [uid]: 0 / 0
+  data/cases/request_46.csv [uid]: 45 / 33
+  used videos in all: 167 | Test videos (filter 5): 14
+
+Not read: notebooks/hans_e1/archive_camera_paths.csv, notebooks/hans_e1/start_offsets.csv, notebooks/hans_e1/p4/analysis/eligible.csv, notebooks/hans_e1/p4/analysis/object_depth.csv, notebooks/hans_e1/e2c_selection.csv, notebooks/hans_e1/short_path_failures.csv, notebooks/hans_e1/step5_results/step5b_screen.csv (population tables or score files)
+
+Selection by category: Autos_Vehicles 3, Comedy 1, Education 1, Entertainment 2, Film_Animation 2, Howto_Style 2, People_Blogs 3, Science_Technology 3, Travel_Events 3
+Spares by category: Entertainment 1, Film_Animation 2, Howto_Style 1, Science_Technology 1, Travel_Events 1
+Selection by path stratum: long 10, short 10
+Spares by path stratum: long 3, short 3
+factor 15/Z_input, selection: 0.191-4.137 (10 above 1)

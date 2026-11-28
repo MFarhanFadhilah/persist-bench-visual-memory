@@ -1,0 +1,27 @@
+# hans_e1 Time-to-Move Phase 2 (registered: PREREG.md "Time-to-Move Phase 2"): x1.0 = plain ReCamMaster, cameras as given
+# Notebook: notebooks/hans_e1/ttm_p2.ipynb. Read-out: p2_read.py. Guides: warp_guide.py (data/ttm/<uid>/).
+# The case table is given with --set cases.table=...
+inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so Phase 2 touches only notebooks/
+experiment: hans_e1_ttm_p2
+
+model:
+  loader: null
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<the Phase 2 table>
+  uids: null
+
+conditions:
+  - name: x1.0
+
+seeds: [0]
+
+hooks:
+  tweedie:
+    stop_after: 10                   # step-10 previews (the pilot showed they agree with finished clips)
+
+compute:
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units
+  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4
+  vae_minutes: 1.9
+  max_usd: 4.00

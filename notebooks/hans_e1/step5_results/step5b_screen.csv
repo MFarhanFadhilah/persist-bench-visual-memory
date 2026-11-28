@@ -1,0 +1,4 @@
+uid,scale,seed,camera_verdict,generated_final_yaw,target_final_yaw,input_final_yaw,dist_to_target,dist_to_input,reference_err_final,reference_err_max,source_err_final,source_err_max,iou_visible,area_visible_mean,area_hidden_mean,hidden_area_ratio,present_hidden,first_frame_lost,first_latent_off_position,eye_call
+Travel_Events_NUIUeDoy7SI_0000084_obj_0006,1.0,0,TARGET,44.0,38.0,-19.19,6.0,63.19,9.49,10.02,14.59,14.72,0.047,9724.562,0.0,0.0,0.0,32.0,2,camera failure
+Travel_Events_NUIUeDoy7SI_0000084_obj_0006,1.0,1,TARGET,23.11,38.0,-19.19,14.89,42.3,9.49,10.02,14.59,14.72,0.078,16711.75,6545.4,0.392,1.0,,4,kept
+Travel_Events_NUIUeDoy7SI_0000084_obj_0006,1.0,2,TARGET,23.59,38.0,-19.19,14.41,42.78,9.49,10.02,14.59,14.72,0.063,17604.25,14611.6,0.83,1.0,,4,kept

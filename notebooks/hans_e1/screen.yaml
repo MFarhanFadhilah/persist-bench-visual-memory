@@ -1,0 +1,49 @@
+# hans_e1 quick screen - which training-free settings are worth a full run? Pre-registration: notebooks/hans_e1/PREREG.md.
+# Notebook: notebooks/hans_e1_colab.ipynb, Step 3. Run with --set cases.table=<the lost-only scaled table>
+# (PREREG.md, second amendment of 2026-11-15): the lost clip's camera translations are scaled by 0.1794 (that
+# removes its early, units-driven drift; the tower is still dragged along with the input's turn from latent 8),
+# the kept clip keeps its own camera (its scale was already right).
+#
+# Every clip stops after step 10 of 50 and saves the model's estimate of the finished clip at that step as its
+# video.mp4 (hooks.tweedie.stop_after); check B showed the step-10 tower position matches the finished clip's.
+# The baseline here should equal the camera-units run's lost clip and the existing kept clip's tweedie_s10.mp4.
+#
+# Conditions use existing modes and input-view information only (AGENTS.md rule 12). Both clips under every
+# condition: the kept clip is the do-no-harm check. The seed spread is seeds_units.yaml (lost, seeds 1-2) plus the
+# camera-units run's seed 0.
+inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
+experiment: hans_e1_screen
+
+cases:
+  table: data/cases/dev.csv          # prompts are empty here: pass --set cases.table=<captioned table>
+  uids:
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000    # kept
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # lost
+
+seeds: [0]
+
+hooks:
+  tweedie:
+    stop_after: 10                   # 11 steps of work instead of 50
+
+conditions:
+  - name: baseline                   # should equal the baseline clip's tweedie_s10.mp4 (determinism check)
+  - name: src_x2_b0_8                # read the input twice as strongly in the early blocks
+    override:
+      hooks: {ablation: {mode: scale_source_attention, scale: 2.0, blocks: {start: 0, end: 9},
+                         steps: early_third, branches: [cond, uncond]}}
+  - name: src_x05_b0_8               # the opposite dose in the early blocks: shows which direction helps
+    override:
+      hooks: {ablation: {mode: scale_source_attention, scale: 0.5, blocks: {start: 0, end: 9},
+                         steps: early_third, branches: [cond, uncond]}}
+  - name: src_x2_b15_25              # ... in the middle blocks, where the object lookup was found (control)
+    override:
+      hooks: {ablation: {mode: scale_source_attention, scale: 2.0, blocks: {start: 15, end: 26},
+                         steps: early_third, branches: [cond, uncond]}}
+
+compute:                             # L4 timings measured on the baseline clips
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units (its Resources panel shows the rate)
+  est_minutes_per_clip: 34.0         # a full 50-step clip; the planner scales it to 11 steps
+  vae_minutes: 1.9
+  max_usd: 2.50

@@ -1,0 +1,27 @@
+# hans_e1 Time-to-Move pilot (Phase 1, exploratory: settings are tuned here, not judged): x1.0.
+# Notebook: notebooks/hans_e1/ttm_pilot.ipynb. Guides: warp_guide.py (data/ttm/<uid>/); loader: ttm_loader.py.
+# The guide registry and the case table are given with --set model.ttm.registry=... cases.table=...
+inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
+experiment: hans_e1_ttm_pilot
+
+model:
+  loader: null
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<the pilot table>
+  uids: null
+
+conditions:
+  - name: x1.0
+
+seeds: [0]
+
+hooks:
+  tweedie:
+    stop_after: 10
+
+compute:
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units
+  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4
+  vae_minutes: 1.9
+  max_usd: 2.00

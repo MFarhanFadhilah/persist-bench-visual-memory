@@ -1,0 +1,28 @@
+# hans_e1 Phase 6 (registered: PREREG.md "Phase 6: depth-matched camera scale + masked-start guidance, confirmation
+# on PersistBench"): arm x1.0 -- plain ReCamMaster, requested cameras as given (p6_cases.csv), FINISHED 50-step clips.
+# Runbook: p6/p6_runpod.md (p6_runpod.sh; RunPod A100, 3 blocks by slot, both arms of a block in one session). Read-out:
+# p6/p6_read.py. Tables: p6/p6_prepare.py. As p5/p5_x1.yaml, without stop_after.
+# The case table and the block's uids are given with --set cases.table=... cases.uids=[...]
+inherit: ../../../configs/base.yaml     # kept in notebooks/hans_e1/ so Phase 6 touches only notebooks/
+experiment: hans_e1_ttm_p6
+
+model:
+  loader: null
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<p6_cases.csv>
+  uids: null                         # replaced per block by --set cases.uids=[...] (p6_slots.csv)
+
+conditions:
+  - name: x1.0
+
+seeds: [0]
+
+# no hooks: every clip runs all 50 steps (finished clips)
+
+compute:                             # PREREG amendment 27 Nov 2026: RunPod A100 80GB for all 40 clips
+  gpu: A100-80GB (RunPod)
+  gpu_usd_per_hour: 2.0              # as Phase 3; TODO: verify the price RunPod shows
+  est_minutes_per_clip: 11.2         # smoke test, 23 Nov 2026: manifest minutes per finished x1.0 clip
+  vae_minutes: 0.0                   # as Phase 3: the smoke figure is taken to include the VAE
+  load_minutes: 4.94                 # smoke test, 23 Nov 2026
+  max_usd: 12.00                     # one arm, 20 clips ~ $8 at the figures above; a block (<= 7 clips) ~ $3
