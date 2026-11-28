@@ -1566,5 +1566,6 @@ seed 0):
   - Primary difference by camera-scale factor side: shrunk (factor < 1, 11 cases) **+0.185**; enlarged (> 1, 9 cases)
     **-0.060**.
   - Camera-follow labels per clip, `x1.0` -> `ttm_masked_scale`: camera failures 10 -> 7, kept 7 -> 11, lost 3 -> 2.
-  - Masked start's visible appearance preservation: -0.027 here vs Phase 3's -0.060. Different cases and GPU (and
-    Phase 3 had no scale), so this is not a comparison, only a description.
+  - Visible appearance preservation: -0.027 here vs Phase 3's -0.060. Phase 6's arm differs from Phase 3's
+    `ttm_3_7` in both masked start and the 15/Z scale (and in cases and GPU), so the change from -0.060 to -0.027
+    cannot be attributed to masked start alone; descriptive only.
