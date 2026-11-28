@@ -1,5 +1,7 @@
 # DRAFT, NOT REGISTERED: E2-S: shrink-only depth scale (prepared 28 Nov 2026 by Claude Code for Hans)
 
+**Status (28 Nov 2026, decided by Hans): E2-S and E2-S2 are NOT RUN: no compute budget before the report (due Monday 30 Nov). No draw, no clip, no GPU. Kept as a ready design for later work.**
+
 *Becomes a registration only when Hans copies it into `PREREG.md` and commits it, before the draw.*
 
 **Question.** Phase 6's exploratory split suggested that the 15 / Z_input camera scale helps when it SHRINKS the

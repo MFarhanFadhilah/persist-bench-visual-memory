@@ -11,49 +11,15 @@ sys.path.insert(0, str(SCRIPTS))
 
 
 import g2_common as g2  # noqa: E402
+import g2_fake_cases as fake  # noqa: E402
 import g2_features as feats  # noqa: E402
 import g2_ingest as ingest  # noqa: E402
 import g2_read as read  # noqa: E402
 import g2_sheets as sheets  # noqa: E402
 
-H, W, N = 48, 64, 40
-K = np.array([[50.0, 0, W / 2], [0, 50.0, H / 2], [0, 0, 1]])
-UIDS = ["Travel_Events_aBcDeFgHiJk_0000001_obj_0001", "People_Blogs_zYxWvUtSrQp_0000002_obj_0003",
-        "Comedy_q1w2e3r4t5y_0000003_obj_0000"]
-
-
-def _video(path: Path, n: int, shade: int) -> None:
-    import imageio.v2 as imageio
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with imageio.get_writer(str(path), fps=10, macro_block_size=16) as w:
-        for k in range(n):
-            f = np.full((H, W, 3), shade, np.uint8)
-            f[10:20, (k % 40):(k % 40) + 8] = 250
-            w.append_data(f)
-
-
-def _case(root: Path, uid: str, forward: float, models=("",)) -> Path:
-    d = root / uid
-    poses_in = np.tile(np.eye(4), (N, 1, 1))
-    poses_ref = poses_in.copy()
-    poses_ref[:, 2, 3] = np.linspace(0, forward, N)
-    poses_ref[:, 0, 3] = np.linspace(0, 1.0, N)
-    for view, poses in (("input", poses_in), ("reference", poses_ref)):
-        _video(d / view / "video.mp4", N, 60 if view == "input" else 90)
-        (d / view).mkdir(parents=True, exist_ok=True)
-        np.save(d / view / "camera_params.npy", {"cam_poses": poses, "cam_intrinsic": K}, allow_pickle=True)
-        m = np.zeros((N, H, W), bool)
-        m[:, 18:28, 26:36] = True
-        np.savez(d / view / "masks.npz", m=m)
-    vis = np.ones(N, np.float32)
-    vis[25:] = 0.0
-    np.save(d / "visibility_dict.npy", {"view_0_visibility": vis}, allow_pickle=True)
-    if models == ("",):
-        _video(d / "generated.mp4", 81, 120)
-    else:
-        for mname in models:
-            _video(d / "generated" / f"{mname}.mp4", 81, 120)
-    return d
+N = fake.N
+UIDS = fake.FAKE_UIDS
+_video, _case = fake.video, fake.case
 
 
 @pytest.fixture()
@@ -165,3 +131,24 @@ def test_sheets_are_blind_and_read_refuses_until_filled(kit, tmp_path, monkeypat
     monkeypatch.setattr(read, "stage1_committed", lambda path=None: (True, "abc1234"))
     assert read.main(args) == 2                                                  # clips not confirmed
     assert read.main(args + ["--same-clips-confirmed"]) == 0
+
+
+def test_two_fake_cases_partial_labels_give_a_preliminary_read(tmp_path):
+    root, work = tmp_path / "cases", tmp_path / "work"
+    assert fake.main(["--out", str(root), "--n", "2"]) == 0
+    assert ingest.main(["--root", str(root), "--visibility", str(root), "--out", str(work / "g2_manifest.csv")]) == 0
+    assert feats.main(["--manifest", str(work / "g2_manifest.csv"), "--visibility", str(root)]) == 0
+    assert sheets.main(["--manifest", str(work / "g2_manifest.csv"), "--visibility", str(root)]) == 0
+    share = work / "share"
+    assign = pd.read_csv(share / "g2_assignment.csv", dtype=str, keep_default_na=False)
+    first = assign.iloc[0]
+    p = share / f"g2_label_template_{first.primary}.csv"          # one labeller fills one item only
+    t = pd.read_csv(p, dtype=str, keep_default_na=False)
+    t.loc[(t.anon_id == first.anon_id) & (t.role == "primary"), ["category", "confidence"]] = ["correct", "3"]
+    t.to_csv(p, index=False)
+    out = tmp_path / "g2_stage1.md"
+    assert read.main(["stage1", "--work", str(work), "--out", str(out)]) == 0
+    assert not out.exists()
+    pre = tmp_path / "g2_stage1_preliminary.md"
+    text = pre.read_text()
+    assert "PRELIMINARY: 1 of 2 assigned items labelled" in text and "correct 1" in text

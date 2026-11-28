@@ -160,3 +160,9 @@ solve it; the pilot's hole fraction answers that before any larger run.
 - E2-G2 amendment `78d742b` (before any label): four categories, permanence and position collapses; g2_read reports both.
 - E2-S: PersistBench hidden frames in the draw (0 of 945 change) and in e2s_prepare's check; per-stratum pool counts;
   two-arm variant E2-S2 (80 clips, ~$39, power 0.86 at n 32, alpha 0.05). Draw not run.
+- 28 Nov 2026 (report deadline Monday 30 Nov): `summary.md` written (numbers checked against sources by string match);
+  exploratory Phase 3 Z_input split (`explore/p3_zsplit.txt`); figures 1 and 4 made (`figures/`). E2-S2, E2-C and H3
+  marked NOT RUN (no compute budget); no GPU use.
+- 28 Nov 2026: G2 dry run end to end on 2 fake cases (`scripts/g2_fake_cases.py`; ingest, features, sheets with mp4,
+  partial labels -> `g2_stage1_preliminary.md`, complete labels -> `g2_stage1.md`); E2-G2 amendment for preliminary
+  reads; team update for the Monday deadline.

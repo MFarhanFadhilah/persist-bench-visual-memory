@@ -77,6 +77,9 @@ only; committing the script is Hans's call (it is inside hans_e1).
 | `scripts/g2_read.py` | T2 | filled templates, key, features; stage 2 only: `per_case_scores.csv` | `g2_stage1.md` (committed before stage 2) |
 
 ### E2-G2 run order (when Guangzhao's folder arrives)
+Dry run first if in doubt: `python notebooks/hans_e2/scripts/g2_fake_cases.py --out /tmp/g2_fake --n 2`, then the
+same steps with `--root /tmp/g2_fake --visibility /tmp/g2_fake` and a scratch `--out`. A partial label set gives
+`g2_stage1_preliminary.md` (marked PRELIMINARY, with n); the final `g2_stage1.md` needs every assigned label.
 ```bash
 export E3M_RESULTS=~/e3m_results
 python notebooks/hans_e2/scripts/g2_ingest.py --root <folder>          # fix ROLE_PATTERNS if files are not found
@@ -91,3 +94,7 @@ python notebooks/hans_e2/scripts/g2_read.py stage2 --same-clips-confirmed   # on
 | `scripts/draw_e2s.py` | T4 | `input_depth_all.csv`, Phase 4 case table (uid columns), used cases | `e2s/e2s_selection.csv`, `e2s_spares.csv` (not run) |
 | `e2s/` | T4 | - | E2-S configs, prepare, read-out, RunPod script and runbook (drafts; nothing run) |
 | `drafts/` | T4, T6 | - | `E2-S.md`, `E2-C.md`, `E2-H3.md`: registrations waiting for Hans |
+| `summary.md` | report | PREREG.md files, result files | the report's core (numbers sourced in hidden comments) |
+| `figures/make_figures.py` | report | `archive_check_summary.txt`, `t3/e2r_results.json` | `figures/fig1_path_quartiles.png`, `fig4_e2r_cells.png` |
+| `explore/p3_zsplit.py` | report | Phase 3 tier-A results, `input_depth_all.csv` | `explore/p3_zsplit.txt` (exploratory) |
+| `scripts/g2_fake_cases.py` | T2 | - | fake case folders for a dry run |

@@ -111,6 +111,13 @@ labeller.
   now), case bootstrap 95% interval (2,000, seed 0), with the same 0.6 / 0.2 reading. Hidden frames everywhere are
   PersistBench's (input label < 0.3), as registered; on the archive's labels this equals Phase 4's window in all 945
   static cases (hans_e1 PREREG, Phase 4 amendment of 28 Nov 2026).
+- **28 Nov 2026 (second), before any clip was received or any label written; report due Monday 30 Nov.** A
+  partial label set may be read. `g2_read.py` then labels every output **PRELIMINARY**, with n labelled of n assigned
+  and n with both labels, and writes `g2_stage1_preliminary.md` (the final read keeps the name `g2_stage1.md` and
+  still needs every assigned label). An item enters a preliminary read only if its primary label is filled and
+  valid; agreement uses only items where both labels are filled. Stage 2 on a preliminary set needs the preliminary
+  stage-1 file committed first, as for the final read. Labelling starts only if Guangzhao's clips arrive by Sunday
+  29 Nov, 12:00; otherwise the report states "permanence cross-check unavailable" (Phase 4's G2 wording).
 
 ## E2-R: rotation axis (registered 28 Nov 2026, before any E2-R outcome value is computed or read) (Hans)
 

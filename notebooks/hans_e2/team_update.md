@@ -12,6 +12,6 @@ Near objects fail at shorter travel (≈10 units at Z = 5, ≈24 at Z = 50), so 
 
 E2-R does not support rotation as a cause: the highest-loss cell is high path, low rotation, high depth.
 
-**Labelling (G2)** checks Guangzhao's full-step clips by eye: camera failure / disappeared / misplaced / correct, mapped to kept / lost. It's blind: anonymous ids, no scores, buckets or model names. The buckets are Phase 4's fixed cuts (path > 10, turn > 30°). 20% of clips get a second labeller for kappa. The VLM judge is compared only after all labels are in.
+**Labelling (G2)** checks Guangzhao's full-step clips by eye: camera failure / disappeared / misplaced / correct. Labels are read two ways: kept vs lost for permanence, in place vs not for position. It's blind: anonymous ids, no scores, buckets or model names. The buckets are Phase 4's fixed cuts (path > 10, turn > 30°), and 20% of clips get a second labeller for kappa. **We label only if his videos arrive by Sunday noon**; the kit is tested and ready. Otherwise the report says "permanence cross-check unavailable".
 
-**Decision needed:** the next confirmation is E2-S (shrink-only 15/Z, 40 cases, ~$54) or E2-C (×0.1794 for long forward moves, ~$20). Shifeng: can we word H2 (blocks 9–14) and my block-18 H3 draft together?
+**Report due Monday.** The core is `notebooks/hans_e2/summary.md`. No new GPU runs before then: E2-S2, E2-C and the block-18 H3 test are written up as planned, not run. Shifeng: can we still word H2 (blocks 9–14) and H3 together for the report?

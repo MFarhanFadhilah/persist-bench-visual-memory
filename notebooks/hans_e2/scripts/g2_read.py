@@ -1,8 +1,10 @@
 """E2-G2 (PREREG.md), step 4: read the labels, exactly as registered. Two stages, in order.
 
-  stage1   labels + Phase 4 camera measures only (no score). Refuses to run until every assigned label (category
-           and confidence) is filled in. Writes notebooks/hans_e2/g2_stage1.md (aggregates, with n), which must be
-           committed before stage 2.
+  stage1   labels + Phase 4 camera measures only (no score). With every assigned label filled (category and
+           confidence) it writes notebooks/hans_e2/g2_stage1.md. With a PARTIAL label set (amendment of 28 Nov 2026)
+           it reads the items whose primary label is filled and valid, marks everything PRELIMINARY with n labelled of
+           n assigned, lists what is missing, and writes g2_stage1_preliminary.md instead. Either file must be
+           committed before stage 2 runs on the same label set.
   stage2   Guangzhao's tier-B scores (per_case_scores.csv, judge Qwen/Qwen3.8-27B) against the human labels. Refuses
            to run unless g2_stage1.md is committed and unchanged, and --same-clips-confirmed is given (Guangzhao
            confirmed his clips are the ones he scored). Prints aggregates only; no per-case score is written.
@@ -45,7 +47,10 @@ def collapse3(cats: pd.Series, name: str) -> pd.Series:
     """3-class labels for agreement: camera_failure, or the collapse's two classes."""
     m = COLLAPSES[name][1]
     return cats.map(lambda c: "camera_failure" if c == "camera_failure" else f"{name}_{int(m[c])}")
+
+
 JUDGE = "Qwen/Qwen3.8-27B"
+STAGE1_PRELIM = g2.HERE / "g2_stage1_preliminary.md"
 
 
 def md(df: pd.DataFrame, index: bool = True) -> str:
@@ -59,7 +64,8 @@ def md(df: pd.DataFrame, index: bool = True) -> str:
 
 # ------------------------------------------------------------------ labels
 def read_labels(folder: Path, assign: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
-    """(one row per anon_id with primary and second labels, problems). Every assigned label must be filled."""
+    """(one row per anon_id with its valid primary and second labels, problems). A label that is missing or invalid
+    is left empty and listed in problems; the caller decides whether the read is final or preliminary."""
     frames = [pd.read_csv(p, dtype=str, keep_default_na=False) for p in sorted(folder.glob("g2_label_template_*.csv"))]
     lab = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(
         columns=["anon_id", "labeller", "role", "category", "confidence", "note"])
@@ -76,11 +82,18 @@ def read_labels(folder: Path, assign: pd.DataFrame) -> tuple[pd.DataFrame, list[
             if r is None:
                 problems.append(f"{a.anon_id}: no {role} row from {who}")
                 continue
+            bad = []
+            if not r.category and not r.confidence.strip():
+                problems.append(f"{a.anon_id}: {who}'s {role} label not filled yet")
+                row[f"{role}_labeller"], row[f"{role}_category"] = who, ""
+                continue
             if r.category not in g2.CATEGORIES:
-                problems.append(f"{a.anon_id}: {who}'s category {r.category!r} is not one of {g2.CATEGORIES}")
+                bad.append(f"{a.anon_id}: {who}'s category {r.category!r} is not one of {g2.CATEGORIES}")
             if r.confidence.strip() not in ("1", "2", "3"):
-                problems.append(f"{a.anon_id}: {who}'s confidence {r.confidence!r} is not 1, 2 or 3")
-            row[f"{role}_labeller"], row[f"{role}_category"] = who, r.category
+                bad.append(f"{a.anon_id}: {who}'s confidence {r.confidence!r} is not 1, 2 or 3")
+            problems += bad
+            row[f"{role}_labeller"] = who
+            row[f"{role}_category"] = "" if bad else r.category
         rows.append(row)
     return pd.DataFrame(rows), problems
 
@@ -126,21 +139,21 @@ def table(key: Path, features: Path, labels: pd.DataFrame) -> pd.DataFrame:
     return t
 
 
-def stage1_report(t: pd.DataFrame) -> str:
-    L = ["# E2-G2 stage 1 (labels and Phase 4 camera measures; no score opened)", "",
+def stage1_report(t: pd.DataFrame, status: str = "") -> str:
+    L = ["# E2-G2 stage 1 (labels and Phase 4 camera measures; no score opened)", "", *([status, ""] if status else []),
          f"Items: {len(t)} (cases {t.uid.nunique()}); labellers' primary counts: "
          + ", ".join(f"{k} {v}" for k, v in t.primary_labeller.value_counts().sort_index().items()),
          "Category counts: " + ", ".join(f"{c} {int((t.primary_category == c).sum())}" for c in g2.CATEGORIES),
          "Collapses (registered, camera failures left out of both): permanence lost = disappeared, kept = correct + "
          "misplaced; position not in place = misplaced + disappeared, in place = correct.", ""]
-    d = t[t["second_category"].fillna("") != ""] if "second_category" in t else t.iloc[0:0]
+    d = t[t["second_category"].fillna("").astype(str) != ""] if "second_category" in t else t.iloc[0:0]
     L += ["## 1. Agreement (double-labelled items)", "", f"n = {len(d)}; 4 categories: kappa "
           f"{kappa(d.primary_category, d.second_category):+.3f}."]
     for name in COLLAPSES:
         k = kappa(collapse3(d.primary_category, name), collapse3(d.second_category, name))
-        ok = np.isfinite(k) and k >= KAPPA_OK
-        L.append(f"- {name} collapse (with camera failure as a third class): kappa {k:+.3f} -> "
-                 + ("labels used as they are (>= 0.6)." if ok else "**labels unreliable** (< 0.6 or not computable)"))
+        read = ("not computable (too few double-labelled items)" if not np.isfinite(k)
+                else "labels used as they are (>= 0.6)." if k >= KAPPA_OK else "**labels unreliable** (< 0.6)")
+        L.append(f"- {name} collapse (with camera failure as a third class): kappa {k:+.3f} -> {read}")
     L.append("")
     if len(d):
         conf = pd.crosstab(d.primary_category, d.second_category).reindex(index=g2.CATEGORIES, columns=g2.CATEGORIES,
@@ -247,24 +260,34 @@ def main(argv: list[str] | None = None) -> int:
     labels_dir = a.labels or work / "share"
     assign = pd.read_csv(labels_dir / "g2_assignment.csv", dtype=str, keep_default_na=False)
     labels, problems = read_labels(labels_dir, assign)
-    if problems:
-        print(f"REFUSING: {len(problems)} assigned labels are missing or invalid:\n  - " + "\n  - ".join(problems))
+    labelled = labels[labels.primary_category.fillna("") != ""].copy()
+    if labelled.empty:
+        print(f"REFUSING: no valid primary label yet ({len(assign)} items assigned)")
         return 2
-    t = table(work / "g2_key.csv", work / "g2_features.csv", labels)
+    final = not problems
+    out = a.out if final else (a.out.with_name(STAGE1_PRELIM.name) if a.out != STAGE1 else STAGE1_PRELIM)
+    n_both = int((labelled.get("second_category", pd.Series(dtype=str)).fillna("") != "").sum())
+    status = "" if final else (
+        f"**PRELIMINARY: {len(labelled)} of {len(assign)} assigned items labelled ({n_both} with both labels); "
+        f"{len(problems)} assigned labels missing or invalid. Not the registered final read.**")
+    if not final:
+        print(status.replace("**", ""))
+        print("  missing or invalid:\n  - " + "\n  - ".join(problems[:20]) + ("\n  ..." if len(problems) > 20 else ""))
+    t = table(work / "g2_key.csv", work / "g2_features.csv", labelled)
     if a.stage == "stage1":
-        text = stage1_report(t)
-        a.out.write_text(text)
-        print(text + f"\nwrote {a.out}: commit it before stage 2")
+        text = stage1_report(t, status)
+        out.write_text(text)
+        print(text + f"\nwrote {out}: commit it before stage 2")
         return 0
-    ok, why = stage1_committed(a.out)
+    ok, why = stage1_committed(out)
     if not ok:
         print(f"REFUSING stage 2: {why}; run stage1 and commit its report first")
         return 2
     if not a.same_clips_confirmed:
         print("REFUSING stage 2: pass --same-clips-confirmed once Guangzhao confirms these are the scored clips")
         return 2
-    print(f"stage 1 report committed at {why}")
-    print(stage2_report(t, a.scores))
+    print(f"stage 1 report ({out.name}) committed at {why}")
+    print((status + "\n\n" if status else "") + stage2_report(t, a.scores))
     return 0
 
 

@@ -1,5 +1,7 @@
 # DRAFT, NOT REGISTERED: E2-C: the conditional camera rule (prepared 28 Nov 2026 by Claude Code for Hans)
 
+**Status (28 Nov 2026): not run (no compute budget before the report).**
+
 *The smaller alternative to E2-S. Becomes a registration only when Hans copies it into `PREREG.md` and commits it.*
 
 **Question.** E2C (hans_e1, 17 Nov) found, after the result, that x0.1794 put long forward moves in place (0/8 -> 6/8
