@@ -19,14 +19,14 @@ asked for. Everything new lives in this folder, so the study changes nothing els
 
 | ask (who) | covered by (files, commits) | status |
 |---|---|---|
-| Guangzhao's full-step clips + hand labels kept / lost / camera failure (Shifeng's pairs; Phase 4 G2) | E2-G2 in `PREREG.md` (`0333580`, amendments `78d742b`, `e01ff30`); kit `scripts/g2_*.py` (`036d76b`, partial labels + dry run `e01ff30`) | **waiting** on Guangzhao's clips (label only if they arrive by Sunday 29 Nov, 12:00); kit done and tested |
+| Guangzhao's full-step clips + hand labels kept / lost / camera failure (Shifeng's pairs; Phase 4 G2) | E2-G2 in `PREREG.md` (`0333580`, amendments `78d742b`, `e01ff30`, `4bcff7a`: depth with path held fixed, output object centre); kit `scripts/g2_*.py` (`036d76b`, partial labels + dry run `e01ff30`) | **waiting** on Guangzhao's clips (label only if they arrive by Sunday 29 Nov, 12:00); kit done and tested |
 | Buckets has_long_displacement / has_drastic_rotation on labelled clips (Shifeng) | `g2_features.py`, `g2_read.py` stage 1 table (Phase 4's cuts: path > 10, turn > 30) | **waiting** (needs the labels) |
-| Shifeng's rotation question: does rotation drive the loss? | E2-R (`fda6f2d`, result `64d2e26`; `t3/`, `figures/fig4_e2r_cells.png`, summary finding 4): object motion in the INPUT caused by the input camera's rotation | **done** for input rotation (not established). **NOT covered:** the REQUESTED camera's own turn (has_drastic_rotation), apart from Phase 4's start-turn term (~0); on clips it waits for G2's bucket table |
+| Shifeng's rotation question: does rotation drive the loss? | E2-R (`fda6f2d`, result `64d2e26`; `t3/`, `figures/fig4_e2r_cells.png`): object motion in the INPUT caused by the input camera's rotation. E2-RT (`332ebc1`, result in the next commit; `t3/e2rt_results.md`): the REQUESTED camera's max turn and has_drastic_rotation. Summary finding 4 | **done** on the archive: input rotation not established; requested turn raises loss, for GEN3C too. On clips: waits for G2's bucket table |
 | H1 (Hans, Jiwon): a fixed implied depth (~15) | hans_e1 Phase 4 (registered `a780aa7`, result `31f4421`, amendment `45e4509`); E2-R depth terms (`64d2e26`); near/far split `explore/e2r_nearfar.txt` (`3d62f6f`); summary finding 2 | **done** (permanence FAIL, position PASS; near side fails sooner, far side not established) |
 | H2 (Shifeng): the camera reading sits in blocks 9-14 | Jiwon's E3P (`prereg/E3P.md` on `origin/model/e3m-attention-maps`), not hans_e2 | **not covered by hans_e2** (Shifeng's and Jiwon's); referenced in `drafts/E2-H3.md` |
 | H3: is block 18 important? | `drafts/E2-H3.md` (`5d43ee2`) | **drafted**, not run (no GPU before the report); wording with Shifeng open |
 | 11/22 three axes on existing data (translation, input rotation, distance) | translation and distance: Phase 4; rotation: E2-R; summary findings 1, 2, 4 | **done** on the archive |
-| 11/22 three axes on our own input videos and trajectories | `drafts/E2-O2.md` (this commit) | **drafted**, not run (design, ~7.7 L4-hours) |
+| 11/22 three axes on our own input videos and trajectories | `drafts/E2-O2.md` (`56d19cf`) | **drafted**, not run (design, ~7.7 L4-hours) |
 | 11/22 demo: low / in-distribution translation, then correct to the true camera | `notes.md` T5 (`5d43ee2`) | **drafted** (design only), not built |
 | Next fix to confirm (shrink-only 15/Z) | `drafts/E2-S.md` incl. E2-S2, `e2s/`, `scripts/draw_e2s.py` (`60a7c19`, `c9dfd21`) | **drafted**, not run: no compute budget |
 | Report core | `summary.md` (`589741e`, `3d62f6f`), `team_update.md` | **done** (export by Hans) |
@@ -114,3 +114,4 @@ python notebooks/hans_e2/scripts/g2_read.py stage2 --same-clips-confirmed   # on
 | `figures/make_figures.py` | report | `archive_check_summary.txt`, `t3/e2r_results.json` | `figures/fig1_path_quartiles.png`, `fig4_e2r_cells.png` |
 | `explore/p3_zsplit.py` | report | Phase 3 tier-A results, `input_depth_all.csv` | `explore/p3_zsplit.txt` (exploratory) |
 | `scripts/g2_fake_cases.py` | T2 | - | fake case folders for a dry run |
+| `scripts/e2rt_analyse.py` | E2-RT | Phase 4 tables, `per_case_scores.csv` (tier B) | `t3/e2rt_results.{md,json}` (aggregates) |

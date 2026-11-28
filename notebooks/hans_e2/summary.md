@@ -124,13 +124,13 @@ confirmed gain.
 `.../p6_ttm_masked_scale_People_Blogs_8FRv30Ucdvw_0000003_obj_0001_s0.png`. tower.py labels this pair camera failure
 -> kept. One illustrative case, chosen by label, not by score.
 
-## 4. The rotation axis is not supported
+## 4. Rotation: the input camera's turn is not supported; a strongly turning requested camera raises loss for both models
 
 The 11/22 task asked whether the object's motion caused by rotation adds to the distance limit. E2-R measured the
 rotation-induced motion of the object across the INPUT view (the input camera turning), from the input only (input
-masks and cameras), then fitted Phase 4's model. The REQUESTED camera's own turn (the bucket has_drastic_rotation,
-> 30 degrees) was only covered by Phase 4's start-turn term (about 0: -0.007 [-0.048, +0.029] per degree) and is
-otherwise untested.
+masks and cameras), then fitted Phase 4's model. The REQUESTED camera's own turn was tested separately in E2-RT
+(below); Phase 4's start-turn term (the requested turn at frame 0 only) was about 0: -0.007 [-0.048, +0.029] per
+degree.
 <!-- source: hans_e1/PREREG.md Phase 4 part F: "start turn -0.007 [-0.048, +0.029]"; Phase 4 "Buckets": "has_drastic_rotation: max_target_turn_deg > 30" (descriptive, no outcome test); hans_e2/PREREG.md E2-R registration "Measure" -->
 - **Registered primary** (tier B, 581 cases, 244 videos, 155 lost): rotation per 10 degrees at the median path -0.40
   [-1.24, +0.27], not established; path x rotation -0.11 [-1.34, +1.50], not established. GEN3C (negative control)
@@ -145,7 +145,14 @@ otherwise untested.
   <!-- source: hans_e2/PREREG.md E2-R registration ("split path, in_rot_mean_deg and the depth term at their medians within that subset"); hans_e2/explore/e2r_cells.txt: "path 11.00, in_rot_mean_deg 7.50, depth0 20.79", "Spearman(path, depth0) +0.62", HLH path_median 24.58, HHH 16.22, share_depth0_below_15 0.00 in every H-depth cell -->
   <!-- source: hans_e2/PREREG.md "E2-R — result (28 Nov 2026)": "b3 = -0.40 [-1.24, +0.27]", "b5 = -0.11 [-1.34, +1.50]", "GEN3C control: b3 = +0.49 [-0.18, +1.11]", "depth0 form HHH 0.44 (n 73) vs HLH ... 0.56 (n 55)"; also t3/e2r_results.md -->
 
-Reading: on the archive, the input camera's turning does not explain losses beyond path and depth.
+- **E2-RT, registered** (tier B, 625 cases, 256 videos, 165 lost; registered at `332ebc1`): the requested camera's
+  maximum turn raises loss at the same path and direction, +0.192 [+0.102, +0.282] per 10 degrees (has_drastic_rotation,
+  > 30 degrees: +0.920 [+0.334, +1.511]), and lowers hidden motion continuity; but GEN3C's loss rises with it too
+  (+0.144 [+0.074, +0.209]), so the effect is not specific to ReCamMaster.
+  <!-- source: hans_e2/PREREG.md "E2-RT — result (28 Nov 2026)": "625 cases, 256 videos, 165 lost", "turn10 +0.192 [+0.102, +0.282]", "(a) has_drastic_rotation (> 30 degrees): +0.920 [+0.334, +1.511]", "(c) GEN3C: the turn raises its loss too, +0.144 [+0.074, +0.209]"; registration commit 332ebc1 -->
+
+Reading: on the archive, the input camera's turning does not explain losses beyond path and depth. A requested
+camera that turns a lot does go with more loss, but for both models alike, unlike path.
 
 **Figure:** `notebooks/hans_e2/figures/fig4_e2r_cells.png` (made from `t3/e2r_results.json`).
 

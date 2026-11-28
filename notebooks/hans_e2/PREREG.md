@@ -306,3 +306,26 @@ nothing about when it happens (before or during the hidden window). Tier B, one 
 
 **Budget.** CPU only (seconds). Code: `scripts/e2rt_analyse.py` as committed with this entry (2 synthetic tests in
 `tests/test_e2rt.py`); output `t3/e2rt_results.{md,json}` (aggregates only).
+
+### E2-RT — result (28 Nov 2026) (Hans)
+Run: `scripts/e2rt_analyse.py` at `332ebc1` (the registered code, unchanged), judge `Qwen/Qwen3.8-27B` (tier B), video
+bootstrap 2,000, seed 0; 625 cases, 256 videos, 165 lost. Aggregates: `t3/e2rt_results.{md,json}`.
+
+**Primary (ReCamMaster): the requested turn RAISES LOSS.** turn10 +0.192 [+0.102, +0.282] log-odds per 10 degrees,
+with log path +2.780 [+2.172, +3.593] and forward +0.674 [+0.180, +1.229] held fixed. Plain fit, no invalid resamples.
+**Registered secondary.**
+- (a) has_drastic_rotation (> 30 degrees): +0.920 [+0.334, +1.511], raises loss.
+- (b) Hidden motion continuity: the turn lowers the score both ways: -0.013 [-0.019, -0.007] per 10 degrees with no
+  track = 0 (n 625), -0.017 [-0.024, -0.011] with no track excluded (n 522).
+- (c) **GEN3C: the turn raises its loss too**, +0.144 [+0.074, +0.209] (77 lost), while path does not (-0.015
+  [-0.310, +0.288]).
+**Sensitivity (descriptive).** (d) With offcentre0_deg: turn10 +0.181 [+0.085, +0.277]. (e) With the path x turn
+interaction: turn10 +0.206 [+0.114, +0.289] at the median path, interaction -0.175 [-0.278, -0.004]: the turn matters
+more on short paths than on long ones.
+
+**Reading.** A requested camera that turns a lot is associated with more hidden-object loss and worse hidden position,
+at the same path and direction. GEN3C shows a similar turn effect, so this looks like a general difficulty of strongly
+turning cameras (for example, more of the hidden frames looking away from where the object was) rather than something
+specific to ReCamMaster; path, by contrast, matters for ReCamMaster only. This is separate from E2-R (the INPUT
+camera's rotation, not established) and from Phase 4's start turn (the requested camera's turn at frame 0, about 0).
+Tier B, one judge, one seed per case; observational.
