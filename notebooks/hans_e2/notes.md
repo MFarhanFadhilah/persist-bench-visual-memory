@@ -167,3 +167,4 @@ solve it; the pilot's hole fraction answers that before any larger run.
   partial labels -> `g2_stage1_preliminary.md`, complete labels -> `g2_stage1.md`); E2-G2 amendment for preliminary
   reads; team update for the Monday deadline.
 - 28 Nov 2026: summary.md revised (Part E, G1 not computable, MC rhos, near/far wording + exploratory split `explore/e2r_nearfar.txt`, Steps 4/5/5b, frame-0 copy caveat, Phase 3 caveats, requested-turn gap, limits, E2-S2 count, E3O credit unverified in repo); 76 numbers checked against sources.
+- 28 Nov 2026: README task map; `drafts/E2-O2.md` (own-input three-axes design, 52 previews, ~7.7 L4-hours, not run); summary finding 4 states the three-way cuts (`explore/e2r_cells.txt`).

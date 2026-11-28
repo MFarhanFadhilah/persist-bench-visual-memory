@@ -135,8 +135,14 @@ otherwise untested.
 - **Registered primary** (tier B, 581 cases, 244 videos, 155 lost): rotation per 10 degrees at the median path -0.40
   [-1.24, +0.27], not established; path x rotation -0.11 [-1.34, +1.50], not established. GEN3C (negative control)
   +0.49 [-0.18, +1.11]. Hidden motion continuity: not established either way.
-- **Three-way (11/22)**: not established. The highest-loss cell is high path, LOW rotation, high depth: 0.56 (n 55)
-  against 0.44 (n 73) when all three are high.
+- **Three-way (11/22)**: not established. Each variable is cut at its median within the 360 reliable-depth cases
+  (registered): path 11.00, rotation-induced motion 7.50 degrees, depth0 20.79 pose units, so "high depth" means
+  depth0 > 20.79 and no object in a high-depth cell is nearer than 15. The highest-loss cell is high path, LOW
+  rotation, high depth: 0.56 (n 55) against 0.44 (n 73) when all three are high. This does not contradict "near
+  objects fail sooner": that claim is about loss at the same path, whereas this cell holds the longest paths of all
+  eight (median 24.58, against 16.22 for high-high-high), because path and depth move together in the archive
+  (Spearman +0.62).
+  <!-- source: hans_e2/PREREG.md E2-R registration ("split path, in_rot_mean_deg and the depth term at their medians within that subset"); hans_e2/explore/e2r_cells.txt: "path 11.00, in_rot_mean_deg 7.50, depth0 20.79", "Spearman(path, depth0) +0.62", HLH path_median 24.58, HHH 16.22, share_depth0_below_15 0.00 in every H-depth cell -->
   <!-- source: hans_e2/PREREG.md "E2-R — result (28 Nov 2026)": "b3 = -0.40 [-1.24, +0.27]", "b5 = -0.11 [-1.34, +1.50]", "GEN3C control: b3 = +0.49 [-0.18, +1.11]", "depth0 form HHH 0.44 (n 73) vs HLH ... 0.56 (n 55)"; also t3/e2r_results.md -->
 
 Reading: on the archive, the input camera's turning does not explain losses beyond path and depth.

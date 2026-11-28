@@ -1,0 +1,12 @@
+E2-R three-way cells (reliable depth, n 360); cuts = medians within this subset: path 11.00, in_rot_mean_deg 7.50, depth0 20.79
+Spearman(path, depth0) +0.62
+       n  path_median  depth0_median  share_depth0_below_15
+cell                                                       
+HHH   73        16.22          49.83                   0.00
+HHL   23        13.14          13.37                   0.57
+HLH   55        24.58          47.19                   0.00
+HLL   29        13.64           9.43                   0.72
+LHH   31         9.03          26.99                   0.00
+LHL   53         5.33          11.12                   0.81
+LLH   21         7.46          30.67                   0.00
+LLL   75         7.71           8.07                   0.88
