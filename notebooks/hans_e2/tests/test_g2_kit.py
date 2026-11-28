@@ -148,7 +148,9 @@ def test_sheets_are_blind_and_read_refuses_until_filled(kit, tmp_path, monkeypat
     _fill(share, cats)
     assert read.main(["stage1", "--work", str(work), "--out", str(out)]) == 0
     text = out.read_text()
-    assert "## 1. Agreement" in text and "## 2. Team labels by bucket" in text and "n = 3 (1 lost)" in text
+    assert "## 1. Agreement" in text and "## 2. Labels by bucket" in text
+    assert "- permanence (lost): n = 3 (1 = 1)" in text           # disappeared only
+    assert "- position (not_in_place): n = 3 (2 = 1)" in text     # disappeared + misplaced
 
     scores = []
     for u in UIDS:

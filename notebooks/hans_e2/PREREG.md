@@ -96,6 +96,22 @@ clips are not the ones in `per_case_scores.csv`, stage 2 is not run for them.
 **Budget.** No GPU and no spend: sheets on the Mac CPU (seconds per item); labelling about 2-3 min per item per
 labeller.
 
+### E2-G2 — Amendments (Hans)
+- **28 Nov 2026, before any clip was received or any label written.** Labels keep all four categories (camera
+  failure, disappeared, misplaced, correct). Two collapses are registered, each with camera failures left out:
+  - **permanence collapse:** kept = correct + misplaced, lost = disappeared (the team label above; PersistBench's
+    permanence ignores position);
+  - **position collapse:** in place = correct, not in place = misplaced + disappeared (what motion continuity and
+    tower.py score).
+  Stage 1 reports agreement (kappa over the double-labelled items), the 2x2 bucket table and the comparisons with
+  Phase 4's measures for BOTH collapses, plus kappa on the 4 categories. The kappa >= 0.6 reading applies to each
+  collapse separately. Stage 2: the judge's permanence (`object_permanence_invisible` < 0.5 = lost) is compared with
+  the permanence collapse (unchanged); hidden motion continuity (no track = 0) is compared with the position
+  collapse: mean per class with n, and Cohen's kappa between in place and motion continuity >= 0.5 (a cut fixed
+  now), case bootstrap 95% interval (2,000, seed 0), with the same 0.6 / 0.2 reading. Hidden frames everywhere are
+  PersistBench's (input label < 0.3), as registered; on the archive's labels this equals Phase 4's window in all 945
+  static cases (hans_e1 PREREG, Phase 4 amendment of 28 Nov 2026).
+
 ## E2-R: rotation axis (registered 28 Nov 2026, before any E2-R outcome value is computed or read) (Hans)
 
 **Question.** The 11/22 task asks to validate the translation-distance limit on three axes: requested translation,

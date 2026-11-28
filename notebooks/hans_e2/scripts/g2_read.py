@@ -32,6 +32,19 @@ STAGE1 = g2.HERE / "g2_stage1.md"
 USED = g2.HERE / "used_cases.csv"
 N_BOOT, BOOT_SEED = 2000, 0
 KAPPA_OK = 0.6
+MC_IN_PLACE = 0.5                                  # stage 2: motion continuity >= 0.5 counts as in place (amendment)
+# The two registered collapses (E2-G2 amendment, 28 Nov 2026); camera failures are left out of both.
+# Each maps a category to 1 (lost / not in place), 0 (kept / in place) or NaN (camera failure).
+COLLAPSES = {
+    "permanence": ("lost", {"disappeared": 1.0, "misplaced": 0.0, "correct": 0.0}),
+    "position": ("not_in_place", {"disappeared": 1.0, "misplaced": 1.0, "correct": 0.0}),
+}
+
+
+def collapse3(cats: pd.Series, name: str) -> pd.Series:
+    """3-class labels for agreement: camera_failure, or the collapse's two classes."""
+    m = COLLAPSES[name][1]
+    return cats.map(lambda c: "camera_failure" if c == "camera_failure" else f"{name}_{int(m[c])}")
 JUDGE = "Qwen/Qwen3.8-27B"
 
 
@@ -104,7 +117,8 @@ def table(key: Path, features: Path, labels: pd.DataFrame) -> pd.DataFrame:
             f[c] = pd.to_numeric(f[c], errors="coerce")
     t = labels.merge(k, on="anon_id").merge(f, on="item_id", how="left")
     t["team"] = t.primary_category.map(g2.TEAM)
-    t["lost"] = t.team.map({"object_lost": 1.0, "object_kept": 0.0})
+    for col, m in COLLAPSES.values():
+        t[col] = t.primary_category.map(m)
     used = set(pd.read_csv(USED, usecols=["uid"], keep_default_na=False).uid) if USED.is_file() else set()
     t["used_in_hans_e1"] = t.uid.isin(used - {""})
     for c in ("has_long_displacement", "has_drastic_rotation", "depth0_reliable"):
@@ -115,56 +129,54 @@ def table(key: Path, features: Path, labels: pd.DataFrame) -> pd.DataFrame:
 def stage1_report(t: pd.DataFrame) -> str:
     L = ["# E2-G2 stage 1 (labels and Phase 4 camera measures; no score opened)", "",
          f"Items: {len(t)} (cases {t.uid.nunique()}); labellers' primary counts: "
-         + ", ".join(f"{k} {v}" for k, v in t.primary_labeller.value_counts().sort_index().items()), ""]
-    d = t[t.get("second_category", pd.Series(index=t.index, dtype=str)).fillna("") != ""] \
-        if "second_category" in t else t.iloc[0:0]
-    k_team = kappa(d.primary_category.map(g2.TEAM), d.second_category.map(g2.TEAM))
-    k_cat = kappa(d.primary_category, d.second_category)
-    usable = np.isfinite(k_team) and k_team >= KAPPA_OK
-    L += ["## 1. Agreement (double-labelled items)", "",
-          f"n = {len(d)}; Cohen's kappa, team labels {k_team:+.3f}; 4 categories {k_cat:+.3f}. Reading (registered): "
-          + ("labels used as they are (kappa >= 0.6)." if usable else "**labels unreliable** (kappa < 0.6 or not "
-                                                                      "computable): every result below is read so."),
-          ""]
+         + ", ".join(f"{k} {v}" for k, v in t.primary_labeller.value_counts().sort_index().items()),
+         "Category counts: " + ", ".join(f"{c} {int((t.primary_category == c).sum())}" for c in g2.CATEGORIES),
+         "Collapses (registered, camera failures left out of both): permanence lost = disappeared, kept = correct + "
+         "misplaced; position not in place = misplaced + disappeared, in place = correct.", ""]
+    d = t[t["second_category"].fillna("") != ""] if "second_category" in t else t.iloc[0:0]
+    L += ["## 1. Agreement (double-labelled items)", "", f"n = {len(d)}; 4 categories: kappa "
+          f"{kappa(d.primary_category, d.second_category):+.3f}."]
+    for name in COLLAPSES:
+        k = kappa(collapse3(d.primary_category, name), collapse3(d.second_category, name))
+        ok = np.isfinite(k) and k >= KAPPA_OK
+        L.append(f"- {name} collapse (with camera failure as a third class): kappa {k:+.3f} -> "
+                 + ("labels used as they are (>= 0.6)." if ok else "**labels unreliable** (< 0.6 or not computable)"))
+    L.append("")
     if len(d):
         conf = pd.crosstab(d.primary_category, d.second_category).reindex(index=g2.CATEGORIES, columns=g2.CATEGORIES,
                                                                           fill_value=0)
         L += ["Primary (rows) x second (columns):", "", md(conf), ""]
-    L += ["## 2. Team labels by bucket (long = path > 10, rotation = max_target_turn_deg > 30)", ""]
+    L += ["## 2. Labels by bucket (long = path > 10, rotation = max_target_turn_deg > 30)", ""]
     for name, sub in (("all items", t), ("without hans_e1 cases", t[~t.used_in_hans_e1])):
         rows = []
         for (lg, rot), g in sub.groupby(["has_long_displacement", "has_drastic_rotation"], dropna=False):
-            n_kl = int(g.lost.notna().sum())
-            rows.append({"long": lg, "rotation": rot, "n": len(g),
-                         "camera_failure": int((g.team == "camera_failure").sum()),
-                         "object_lost": int((g.team == "object_lost").sum()),
-                         "object_kept": int((g.team == "object_kept").sum()),
-                         "lost share (no camera failures)": f"{g.lost.mean():.2f} (n {n_kl})" if n_kl else "-",
-                         "camera-failure share": f"{(g.team == 'camera_failure').mean():.2f}"})
+            row = {"long": lg, "rotation": rot, "n": len(g),
+                   **{c: int((g.primary_category == c).sum()) for c in g2.CATEGORIES},
+                   "camera-failure share": f"{(g.primary_category == 'camera_failure').mean():.2f}"}
+            for cname, (col, _) in COLLAPSES.items():
+                n = int(g[col].notna().sum())
+                row[f"{cname}: {'lost' if cname == 'permanence' else 'not in place'} share"] = \
+                    f"{g[col].mean():.2f} (n {n})" if n else "-"
+            rows.append(row)
         L += [f"{name}:", "", md(pd.DataFrame(rows), index=False), ""]
-    s = t[t.lost.notna()]
-    rel = s[s.depth0_reliable.fillna(False).astype(bool)]
-    rp, rm = rho(s.path, s.lost), rho(s.M_15_deg, s.lost)
-    g_val = abs(rp) - abs(rm) if np.isfinite(rp) and np.isfinite(rm) else float("nan")
-    x = s[["path", "M_15_deg", "lost"]].to_numpy(float)
+    L += ["## 3. Against Phase 4's measures (camera failures excluded; descriptive, no rule)", ""]
+    for cname, (col, _) in COLLAPSES.items():
+        s = t[t[col].notna()]
+        rel = s[s.depth0_reliable.fillna(False).astype(bool)]
+        rp, rm = rho(s.path, s[col]), rho(s.M_15_deg, s[col])
+        g_val = abs(rp) - abs(rm) if np.isfinite(rp) and np.isfinite(rm) else float("nan")
+        x = s[["path", "M_15_deg", col]].to_numpy(float)
 
-    def g_of(i):
-        a, b = rho(x[i, 0], x[i, 2]), rho(x[i, 1], x[i, 2])
-        return abs(a) - abs(b) if np.isfinite(a) and np.isfinite(b) else float("nan")
+        def g_of(i, x=x):
+            a, b = rho(x[i, 0], x[i, 2]), rho(x[i, 1], x[i, 2])
+            return abs(a) - abs(b) if np.isfinite(a) and np.isfinite(b) else float("nan")
 
-    ci = boot_ci(g_of, len(s)) if len(s) >= 3 else [np.nan, np.nan]
-    L += ["## 3. Lost vs kept (camera failures excluded) against Phase 4's measures (descriptive, no rule)", "",
-          f"n = {len(s)} ({int(s.lost.sum())} lost); Spearman with lost: path {rp:+.3f}, M(15) {rm:+.3f}; "
-          f"depth0 {rho(rel.depth0, rel.lost):+.3f} and |log depth0 - log 15| "
-          f"{rho(rel.abs_log_depth_minus_log15, rel.lost):+.3f} (reliable depth, n {len(rel)}). "
-          f"G = |rho(path)| - |rho(M15)| = {g_val:+.3f}, case bootstrap 95% [{ci[0]:+.3f}, {ci[1]:+.3f}] "
-          f"(2,000, seed 0).", ""]
-    if "in_place" not in t:
-        t["in_place"] = t.primary_category.map(g2.IN_PLACE)
-    L += ["## 4. Secondary", "",
-          f"in_place (correct vs misplaced or disappeared, camera failures excluded): "
-          f"{t.in_place.mean():.2f} (n {int(t.in_place.notna().sum())}).",
-          "Category counts: " + ", ".join(f"{c} {int((t.primary_category == c).sum())}" for c in g2.CATEGORIES), ""]
+        ci = boot_ci(g_of, len(s)) if len(s) >= 3 else [np.nan, np.nan]
+        L.append(f"- {cname} ({col}): n = {len(s)} ({int(s[col].sum())} = 1); Spearman with {col}: path {rp:+.3f}, "
+                 f"M(15) {rm:+.3f}; depth0 {rho(rel.depth0, rel[col]):+.3f} and |log depth0 - log 15| "
+                 f"{rho(rel.abs_log_depth_minus_log15, rel[col]):+.3f} (reliable depth, n {len(rel)}); "
+                 f"G = |rho(path)| - |rho(M15)| = {g_val:+.3f}, case bootstrap 95% [{ci[0]:+.3f}, {ci[1]:+.3f}] "
+                 f"(2,000, seed 0).")
     return "\n".join(L) + "\n"
 
 
@@ -205,6 +217,18 @@ def stage2_report(t: pd.DataFrame, scores_csv: Path) -> str:
     y = rcm.merge(sc.drop(columns="subset"), on="uid", how="inner")
     y["mc0"] = y.rcm_mc_inv.fillna(0.0)
     L += [f"- {c}: {g.mc0.mean():.3f} ({len(g)})" for c, g in y.groupby("primary_category")]
+    z = y[y.not_in_place.notna()]
+    hp = (1 - z.not_in_place).to_numpy(int)                  # human in place
+    sp = (z.mc0 >= MC_IN_PLACE).to_numpy(int)                # scorer in place: motion continuity >= 0.5
+    k2 = kappa(hp, sp)
+    ci2 = boot_ci(lambda i: kappa(hp[i], sp[i]), len(z)) if len(z) >= 3 else [np.nan, np.nan]
+    read2 = ("not computable" if not np.isfinite(k2) else "the scorer agrees with people" if k2 >= 0.6
+             else "partly" if k2 >= 0.2 else "does not agree")
+    L += ["", f"Position collapse vs hidden motion continuity (no track = 0), camera failures excluded: n = {len(z)}; "
+              f"mean {z.mc0[hp == 1].mean() if (hp == 1).any() else math.nan:.3f} in place (n {int(hp.sum())}) vs "
+              f"{z.mc0[hp == 0].mean() if (hp == 0).any() else math.nan:.3f} not (n {int((hp == 0).sum())}); "
+              f"kappa (in place vs motion continuity >= {MC_IN_PLACE}) {k2:+.3f}, case bootstrap 95% "
+              f"[{ci2[0]:+.3f}, {ci2[1]:+.3f}] -> {read2}."]
     return "\n".join(L) + "\n"
 
 
