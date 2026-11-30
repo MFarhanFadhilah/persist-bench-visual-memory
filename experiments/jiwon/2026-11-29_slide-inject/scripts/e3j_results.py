@@ -14,7 +14,7 @@ Per case and condition (slide10_rotonly, slide10_then_x1, slide10_then_x018):
   clip's own footprint;
 - reading 3: PSNR against the requested footage on E3I's known pixels, video frames 20-80, minus the camera-only
   clip's; the same at the decoded step 10; PSNR on the unknown pixels (descriptive);
-- reading 5 (amendment 2, descriptive): the following ratio per block at steps 10 and 25, for the requested view's
+- reading 5 (amendments 2-3, descriptive): the following ratio per block at step 10, for the requested view's
   object region and its background in the hidden frames (as E3M: report_figures.py / verify_pass2.py), beside E3M's
   baseline at the same steps where it has maps (the building and the tower).
 Writes $E3M_RESULTS/analysis/e3j_results.json and figures/e3j_strip_<case>.jpg. A case or clip that is not there yet
@@ -112,7 +112,7 @@ def following(c, kind, step):
     return out
 
 
-def following_summary(path, steps=(10, 25)):
+def following_summary(path, steps=(10,)):
     """The following ratio of one logged clip: per step and region, every block, block 18 and the median of 15-25."""
     if not (Path(path) / "logs.npz").exists():
         return None

@@ -217,3 +217,10 @@ video frame per latent frame (as E3I and E3P).
   what finished is already uploaded. The second round reloads the model (about 7 min).
 - **Budget:** the dry run plans 264 min of GPU time with the logging (factor 1.2 over E3J's clips, an estimate), plus
   two model loads: about 4.6 h, about $3.90; cap $4.50. 6.2 GiB of logs on a 200 GB disk.
+
+### Amendment 3 (29 Nov 2026, Jiwon, before any clip): the attention at step 10 only
+
+- **Change:** `attention_groups.maps` is logged at step 10 only, not at steps 10 and 25. Step 10 is the step every
+  earlier following ratio was compared at (E3M's report figures and findings), and the first step after the release.
+- Reading 5 is reported at step 10 only, beside E3M's baseline at step 10.
+- **Budget:** 243 min of GPU time plus two model loads (about 4.3 h, about $3.60); cap $4.20. 3.2 GiB of logs.

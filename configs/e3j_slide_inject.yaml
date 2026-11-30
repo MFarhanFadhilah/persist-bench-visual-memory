@@ -43,12 +43,12 @@ conditions:
                          steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], branches: [cond, uncond]}}
 
 hooks:
-  attention_groups:                  # amendment 2: the following ratio (as E3M), observing only (rule 12 allows the
+  attention_groups:                  # amendments 2-3: the following ratio (as E3M), observing only (rule 12 allows the
     branch: cond                     # reference mask for logging groups); head-averaged maps of every generated-side
-    near_radius: 2                   # region over both videos, at the first free step after the release and the last
-    max_queries_per_group: 256
+    near_radius: 2                   # region over both videos, at step 10 only: the step every earlier following
+    max_queries_per_group: 256       # ratio was compared at, and the first free step after the release
     seed: 0
-    maps: {steps: [10, 25], blocks: all}
+    maps: {steps: [10], blocks: all}
   tweedie:
     steps: [9, 10, 25]               # 9: the last estimate under the turn-only camera (the validity check: identical
     decode: [10]                     # in the two swap conditions); 10 decoded; 25 is the video itself
@@ -59,5 +59,5 @@ compute:                             # the L4 as measured in E3I (34 min per ful
   gpu_usd_per_hour: 0.85
   est_minutes_per_clip: 34.0
   vae_minutes: 1.9
-  attention_groups_factor: 1.2       # maps at 2 of 26 steps, no masses, states or per-head maps (E3M's full set: 2.5)
-  max_usd: 4.50
+  attention_groups_factor: 1.1       # maps at 1 of 26 steps, no masses, states or per-head maps (E3M's full set: 2.5)
+  max_usd: 4.20

@@ -1,20 +1,21 @@
 # E3J — the model turns, we translate, inside the sampler (29 Nov 2026)
 
-- **Owner:** Jiwon · **Started:** 2026-11-29 · **Status:** registered (amendment 1: stop after step 25; amendment 2: attention maps at steps 10 and 25); targets built; launching
+- **Owner:** Jiwon · **Started:** 2026-11-29 · **Status:** registered (amendment 1: stop after step 25; amendments 2-3: attention maps at step 10); targets built; launching
 - **Question.** ReCamMaster's rotation-only camera removes the camera's translation and never applies it. If we
   apply it ourselves, by sliding the rotation-only clip's object to where the requested camera stands and holding it
   in the latents for steps 0-9, does the object end up in its place, and does the camera after the release matter?
-- **Pre-registration:** `prereg/E3J.md` + amendments 1 (every clip stops after step 25; one session) and 2 (attention maps at steps 10
-  and 25, for the following ratio).
+- **Pre-registration:** `prereg/E3J.md` + amendments 1 (every clip stops after step 25; one session) 2 and 3 (attention maps at step 10
+  only, for the following ratio).
 - **Run (planned).** Experiment `E3J`, `configs/e3j_slide_inject.yaml`, seed 0, CFG 5, every clip stopped after step
   25 (26 of 50 steps; the video is the step-25 estimate), on vmem-e3m (L4), one session.
   - Cases: the white building (`People_Blogs_4AEMa_Zt4_4_0000007_obj_0000`), the dam tower
     (`Film_Animation_vwTFMeeFads_0000017_obj_0003`), the high-rise (`Travel_Events_yd5rmt7dn0s_0000035_obj_0001`)
     and the tree (`Science_Technology_NCV9Zaha1uY_0000035_obj_0016`).
   - Conditions: `slide10_rotonly`, `slide10_then_x1`, `slide10_then_x018`. 12 clips in two rounds of 6, each followed by an
-    upload; about 4.6 h with the attention logging.
+    upload; about 4.3 h with the attention logging.
   - First try, 29 Nov 03:25-04:27 UTC: no L4 capacity in us-central1-a; stopped before the VM started, to add the
-    attention logging (amendment 2).
+    attention logging (amendment 2). Second try, 04:33-04:48 UTC: no capacity; stopped to log step 10 only
+    (amendment 3).
   - Launch: `~/e3m_results/launch/e3j/start_and_launch_e3j.sh` (starts the VM only if it is stopped, copies the code
     bundle and the targets, checks their hashes on the VM, runs, uploads, powers off).
 - **Checks before the launch.**
@@ -23,7 +24,7 @@
     0.88-0.99).
   - `tests/test_inject.py::test_inject_with_the_camera_swapped_for_the_same_steps` (CPU): the injection and a
     step-windowed camera swap work together and both come off. `make lint test` passes.
-  - Dry run: 12 clips, 264 min, $3.74 (plus two model loads), 6.2 GiB of logs.
+  - Dry run: 12 clips, 243 min, $3.45 (plus two model loads), 3.2 GiB of logs.
   - The readout's following ratio reproduces E3M's published numbers from E3M's logs (white building, step 10: block
     18 10.0, median of blocks 15-25 6.52, background 0.44).
   - `tests/test_hooks.py`: group logs at the step a run stops after are complete.
