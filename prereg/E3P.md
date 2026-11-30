@@ -125,3 +125,16 @@ and 2, the same settings and code (vmem/ unchanged since d61aebb); the pair's en
   its own. The claim is made for a seed only when that seed's two calls agree with it; two seeds that disagree are
   reported as such.
 - **Budget.** 8 previews x ~8.7 min plus a model load, ~1.3 h, ~$1.0; cap $1.50.
+
+### Result of amendment 2 (read 19 Nov 2026; `analysis/e3p_results.json`)
+
+Clips 02:27-03:39 UTC, commit c593663. Seed 1: `win_b09-14` in place (iou_hidden 0.41, iou_visible 0.76, size 0.95;
+`units` 0.41 / 0.75 / 0.96), `win_b09-11`, `win_b12-14` and `ex_b09-14` not -> registered reading "blocks 9-14 are enough
+and needed". Seed 2: none of the four in place (`win_b09-14` first off at latent 6, as the baseline) -> registered
+reading "the window works only together with blocks 0-8" (strictly: needed, not enough on its own; which other blocks
+it needs at seed 2 was not tested). The two seeds disagree on sufficiency and agree on necessity: with blocks 9-14 at
+x1.0, x0.1794 in every other block keeps the tower in place at neither seed. Neither half is enough on its own at
+either seed. Eye check (amendment 1): the seven not-in-place clips are coherent scenes with the tower sliding off; none
+excluded. Not in the calls but seen by eye: `win_b09-14_s1` (in place) and `win_b12-14_s1` show green and purple colour
+blotches at the tower in the last hidden frames (video frames 64-80), so mixing the two cameras degrades the late
+frames even where the placement holds.

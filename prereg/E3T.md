@@ -46,3 +46,15 @@ afterwards go under *Amendments*.
   shared page; only aggregate correlations are reported.
 
 ## Amendments
+
+### Result (19 Nov 2026; `analysis/e3t_parallax.json`, local)
+
+n = 22 static cases, none excluded. Spearman with `rcm_inv` (95% bootstrap interval): path -0.36 [-0.71, +0.08]; true
+parallax -0.29 [-0.67, +0.13]; misplacement at D = 5 (primary) -0.13 [-0.65, +0.19]. Primary gain -0.235 [-0.42,
++0.28]: **(a) fails; by the registered rule, not supported at pilot scale.** (b) holds (true parallax weaker than path).
+(c) holds (`gen3c_inv`: -0.10 to +0.22 for every predictor). (d) the strongest depth is 15, at the edge of 2-15.
+Reported, not deciding: misplacement at D = 10 / 15 / 20 / 30 gives -0.57 / -0.65 / -0.56 / -0.60, every one stronger
+than path; exploratory gains over path +0.20 to +0.29 with intervals that include 0 ([-0.05, +0.71] at D = 15);
+leaving any one case out keeps D = 15 between -0.64 and -0.79 (path: -0.28 to -0.47). `rcm_vis` is predicted by
+nothing (all near 0). Reading: the mismatch form survives, with an assumed depth of roughly 10-30 rather than 5; a
+confirmatory test on the full archive needs D fixed in advance (15) and Hans's archive access.
