@@ -104,6 +104,59 @@ come out false in three ways:
 
 **Budget:** CPU, minutes; $0. **Stop conditions:** none beyond the depth validity above.
 
+## Result (28 Nov 2026; vmem 7186c44 + `e3w_warp.py`; `$E3M_RESULTS/analysis/e3w_warp.json`, `figures/e3w_strip.jpg`)
+
+**Checks first.**
+- On synthetic scenes (a sphere at a known point, input cameras moving along a path), the triangulation recovers the
+  point to within 0.002 units (near) and 0.12 units (700 away). Sliding a perfect turn from P0 takes the IoU from
+  0.00-0.82 to 0.95-0.98.
+- The unslid hidden-frame IoUs reproduce E3I 9b (0.325, 0.862).
+
+**The input-only depth:**
+
+| Case | Frames used | Object distance from P0 | Reprojection | Parallax | E3I 9d's depth |
+|---|---|---|---|---|---|
+| white building | 30 | 45.4 units | 1.7 px | 2.2 deg | ~39 |
+| dam tower | 50 | 287.8 units | 1.0 px | 1.6 deg | ~695 |
+
+Both pass the registered validity checks.
+
+**IoU in the hidden frames:**
+
+| Case | Clip | Before | After the slide | Gain | Oracle depth (9d) |
+|---|---|---|---|---|---|
+| white building | rotonly_full (primary) | 0.325 | **0.4999** | +0.175 | 0.554 |
+| white building | inject10_rotonly_full | 0.329 | 0.506 | +0.177 | – |
+| dam tower | rotonly_full (no harm) | 0.862 | **0.686** | −0.176 | 0.833 |
+| dam tower | inject10_rotonly_full | 0.818 | 0.532 | −0.286 | – |
+
+All of these stay in place by Hans's rule.
+
+**Registered readings:**
+
+1. **Primary: partly.** The gain (+0.175) clears +0.15, but the IoU after the slide is 0.4999, 0.0001 under the 0.50
+   bar.
+   - The slide moves the building toward its place in every frame from latent 2 on (latents 9-15: 0.28-0.32 to
+     0.41-0.44; hidden: 0.31-0.34 to 0.49-0.51).
+   - With 9d's depth it reaches 0.55.
+2. **No-harm: harm** (0.686 < 0.70), with a depth that passed the validity checks.
+   - Mid-clip the slide helps the tower (latents 5-14: 0.41-0.72 to 0.54-0.88). In the hidden frames it over-slides
+     (latents 16-20: 0.83-0.92 to 0.59-0.74; eye: the slid tower sits right of the real one).
+   - The input-only depth, 288 units, is 2.4 times nearer than 9d's 695. With 9d's depth there is no harm (0.833).
+   - So the harm is the input-only depth. Its validity checks (reprojection 1.0 px, parallax 1.6 deg) did not catch
+     the error. At under 2 deg of parallax, a few pixels of centroid drift move a mask-centroid triangulation a long
+     way.
+
+**Not registered, seen in the figure:**
+- At frame 0, where the slide does nothing, the clip's building is already ~70 px right of the real one: the frame-0
+  offset of E3I 9e, 7 deg.
+- Part of the remaining gap after the slide looks like the same offset persisting (H4, untested).
+- Even with 9d's depth, the tower loses a little at the end (0.92 to 0.81 at latent 20). Either 9d's depth is also
+  too near, or the clip already carries some of the translation.
+
+**Caveats:** one seed, two cases; mask-centroid depths for both the method and the oracle; the slide moves the
+tracked mask, not the frame.
+
 ## Amendments
 
 ### Amendment 1 (28 Nov 2026, after the first result; before any turn is computed): turn, then slide
@@ -277,3 +330,141 @@ come out false in three ways:
   - No half- or quarter-scale track has been computed, and no clip of this condition exists.
 - **Code:** `e3w_depth.py` gains the scale (a `scale` argument; its result at scale 1 is unchanged). A new
   `scripts/e3w_highrise.py` writes `analysis/e3w_highrise.json` and `figures/e3w_highrise_strip.jpg`. CPU, minutes.
+
+## Result, amendment 1 (28 Nov 2026; vmem d7b3b74 + `e3w_turn.py`; `$E3M_RESULTS/analysis/e3w_turn.json`, `figures/e3w_turn_strip.jpg`)
+
+**Checks first** (synthetic):
+- An object rendered from the H4 camera: turn + slide recovers it (IoU 0.95-0.98; 0.38 only where the truth is a
+  67-pixel sliver at the frame's edge). The slide alone gives 0.00.
+- Check A separates a clip that follows H4 from one that follows the requested camera by ~36 dB, each way.
+- The slide alone reproduces the registered 0.4999.
+
+**Registered readings:**
+
+1. **Check A, white building: H4 fails.** Over the hidden frames, the clip matches the input's frame 0 turned into
+   the requested camera 1.8 dB better than turned into the H4 camera.
+2. **Primary: no help.** IoU in the hidden frames: 0.515 after turn + slide, against 0.4999 after the slide alone
+   (+0.015). With 9d's depth: 0.511. The centre is still 27 px off.
+3. **Dam tower, reported:** Check A undecided (+1.0 dB; the 1.1 deg gap is too small to separate). Turn + slide 0.804
+   (slide alone 0.686, before 0.862); with 9d's depth 0.886.
+
+**Described, not registered: the frame-0 offset fades.**
+- Check A for the building, by latent frame: +21.7 dB at frame 0, then +7.9, +5.1, +3.6, +2.7, +2.1, +1.5, +1.0, +0.7,
+  +0.3, crossing 0 at latent 9-10 (~frame 40), then -1.0 to -1.9 through the hidden frames.
+- So ReCamMaster starts at the input's view and eases onto the requested camera over ~40 frames.
+- The building's IoU follows this. Turn + slide against the slide alone:
+  - latents 0-9: 0.99-0.74 against 0.37-0.48;
+  - hidden frames: equal (~0.5).
+- In PersistBench's hidden frames, which come late, the offset has already gone. Early-frame scores carry it.
+
+**What is left for the building in the hidden frames** (from E3W's split): neither depth (+0.05 at best) nor the
+frame-0 offset (gone by then). The clip's building sits ~27 px off and is ~1.3 times the real one's area: the model's
+own drawing, or the tracker's mask. Geometry cannot fix that part.
+
+## Result, amendment 2 (28 Nov 2026; vmem d21bfc7 + `e3w_depth.py`; `$E3M_RESULTS/analysis/e3w_depth.json`, `e3w_depth_tracks.npz`, `figures/e3w_depth_strip.jpg`, `e3w_depth_tracks.jpg`)
+
+**Gate first (synthetic, before any real frame was read): pass.** With each case's own input cameras, the whole
+method recovers a patch at 40 units as 40.0 (both cases), and at 700 units as 717.6 (building cameras, +2.5 %) and
+699.3 (tower cameras). The script reproduces the registered unslid and centroid-slide IoUs (0.325, 0.4999; 0.862,
+0.686).
+
+**The tracked depths:**
+
+| Case | Tracks (>= 12 frames / valid) | Tracked depth, frame-0 camera (90 %) | Hidden frames | Centroid (E3W) | Requested-view tracks (oracle) | 9d |
+|---|---|---|---|---|---|---|
+| white building | 789 (619 / 136) | 41.6 (39.3-44.1) | 41.3 | 45.2 | 41.4 (151 valid) | 39.3 |
+| dam tower | 789 (572 / 51) | 294 (287-351) | 293 | 288 | not enough: 19 valid (< 20); those say 251-290 | 695 |
+
+- Both depths are resolved (the interval excludes 0; no track beyond infinity).
+- E3O's plane sweep of the tower's requested-view footage, read over the reference mask in the hidden frames, gives
+  132 units. Its baseline is ±12 frames, and the mask mixes surfaces, so it is not used.
+- Most real tracks miss the 1 px fit (median RMS of the long tracks: building 1.2 px, tower 2.8 px; requested view
+  1.5 and 5.3 px). On the synthetic frames most pass, so the real residuals are pose and tracking noise.
+  - The median over all long tracks, filter or not, gives the same depths (~38, ~293). The filter does not drive the
+    depth.
+- On the tower, the valid tracks sit mostly on its right edge (`e3w_depth_tracks.jpg`). Its face has little texture.
+
+**IoU in the hidden frames:**
+
+| Case | Clip | Unslid | Slide, centroid depth | Slide, tracked depth | Turn + slide, tracked depth |
+|---|---|---|---|---|---|
+| white building | rotonly_full | 0.325 | 0.4999 | **0.513** | 0.511 |
+| white building | inject10_rotonly_full | 0.329 | 0.506 | 0.519 | 0.508 |
+| dam tower | rotonly_full (primary) | 0.862 | 0.686 | **0.693** | 0.807 |
+| dam tower | inject10_rotonly_full | 0.818 | 0.532 | 0.536 | 0.634 |
+
+**Registered readings:**
+
+1. **Primary, the dam tower: still harm, with a depth** (0.693 < 0.70). "Harm" is the slide's: the camera-only
+   clip itself keeps the tower in place (0.862), and sliding it makes it worse.
+   - The tracked depth (294) agrees with the centroid depth (288), and the requested view's own tracks (251-290,
+     one track short of the registered 20) agree with both.
+   - So the centroid was not the problem: by points, from either view, the tower is ~290 units away. 9d's 695, a
+     two-ray centroid triangulation, is the outlier.
+2. **White building: the slide works by E3W's rule** (0.513 >= 0.50; gain +0.188 over 0.325). **No loss** against
+   the centroid depth (0.513 >= 0.47).
+   - Its tracked depth (41.6) agrees with 9d (39.3) and with the requested view's tracks (41.4).
+
+**Described, not registered: why the right depth still harms the tower** (`e3w_carried.py` →
+`analysis/e3w_carried.json`).
+- Per latent frame:
+  - "pure turn" = the requested view's object moved back to the pure-turn camera (P0, R_req,k) at the tracked depth;
+  - "share carried" = how much of the slide (pure turn → real place) the clip has already made, along the slide.
+- **Tower, hidden frames:** the slide needed is 25-29 px.
+  - The clip's tower is 10-15 px from the real one and 22-34 px from the pure turn.
+  - Median share carried: +0.98. The clip has already made the slide, so the slide applies it twice.
+  - Before the hidden frames (latents 2-12) the clip is 20-56 px from both, and the share is negative: other errors
+    dominate there.
+- **White building, hidden frames:** the slide needed is 31-34 px.
+  - The clip's building is ~64 px from the real one and ~36 px from the pure turn.
+  - Median share carried: −0.85: it is off in the other direction.
+  - It is drawn ~2 times the real one's area (1.9-2.1; the camera moves backward, so a pure turn would draw it
+    larger, but not that much larger).
+- **So "vgr is a pure turn from P0" holds for neither object in the hidden frames.** The tower's clip already
+  follows the translation. The building's clip is placed and sized by the model's own drawing. That is the second
+  of the hypothesis's three ways to fail; depth is not the bottleneck in either case.
+
+**Caveats:**
+- One seed, two cases.
+- The bootstrap interval resamples tracks, so it leaves out pose errors that all tracks share.
+- The share carried is computed from mask centroids, against a pure turn built from the reference mask (analysis
+  only).
+
+## Result, amendment 3 (29 Nov 2026; `e3w_highrise.py`, `e3w_depth.py` with the scale; `$E3M_RESULTS/analysis/e3w_highrise.json`, `figures/e3w_highrise_strip.jpg`, `e3w_highrise_tracks.jpg`)
+
+**Depth from the input, by scale** (decided before the clip was read):
+
+| Scale | Tracks | >= 12 frames | Valid (>= 20 needed) |
+|---|---|---|---|
+| full | 234 | 3 | 0 |
+| half | 86 | 4 | 1 |
+| quarter | 22 | 9 | 2 |
+
+- Full scale reproduces the numbers declared in the amendment (234 / 3 / 0): the scale argument leaves amendment 2's
+  result unchanged.
+- No scale reaches 20 valid tracks. **Primary reading: not testing.** The slide moves nothing, and no gate was run
+  at a chosen scale (none was chosen).
+- Unslid (here also "after the slide"): IoU in the hidden frames 0.475, in place (E3I amendment 10a's own reading;
+  9d predicted 0.00). The object is present in every hidden frame, so "nothing to slide" does not apply.
+- Secondary (share carried): not computed, as it needs the depth.
+
+**Described, not registered:**
+- The synthetic gate at every scale, with this case's cameras and mask:
+  - full: 50.0 and 199.9 (pass); half: 50.2 and 201.3 (pass);
+  - quarter: no depth (11 and 17 valid tracks; fail).
+  - So at full and half resolution the method recovers depth from texture, and this facade defeats it. Quarter
+    resolution is too coarse for this object even on synthetic frames.
+- The requested view's own footage (oracle, analysis only) also fails: 7 / 11 / 5 valid tracks at full / half /
+  quarter. The repeating windows defeat the tracker in both views.
+- The same no-op on E3I 10b's `inject10_rotonly_full`: 0.219, in place by the rule (E3I's eye check doubts it). On
+  7b's step-10 `inject10_rotonly` the object is absent in every hidden frame: nothing to slide.
+- Amendment 1's turn, without a slide (no depth): 0.000 on the camera-only clip, 0.123 on 10b's. The clip is not the
+  H4 turn either.
+
+**So.**
+- E3W could not be tested on the failing case it can reach: no input-only depth exists at any registered scale.
+- Separately, E3I amendment 10a's camera-only clip already puts the high-rise in place at step 10. As with the dam
+  tower, the model already makes part of the move, so this case leaves no placement failure at step 10 for the slide
+  to fix.
+- E3W so far: the white building works (+0.19); the dam tower is harmed because its clip already carries the move;
+  the high-rise is not testing. There is no case yet where an object is lost and the split rescues it.
