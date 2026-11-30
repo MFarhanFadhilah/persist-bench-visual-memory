@@ -1,4 +1,4 @@
-"""E3J readout (prereg/E3J.md). Written before any E3J clip existed.
+"""E3J readout (prereg/E3J.md, amendment 1: every clip stops after step 25). Written before any E3J clip existed.
 
     E3M_RESULTS=~/e3m_results E3M_MEDIA=~/e3m_media SAM2_CHECKPOINT=... python e3j_results.py [kept neg6 lost neg4]
 
@@ -7,11 +7,13 @@ Per case and condition (slide10_rotonly, slide10_then_x1, slide10_then_x018):
   (rotation-only, or swap_camera x0.001 in every block for steps 0-9 with the run's own scale), and the step-9
   estimates: the two switch clips must be identical there;
 - reading 1: SAM2 from the input's frame-0 mask (track_output_object.py, one video frame per latent frame); IoU with
-  the requested view's object per latent frame; the mean over the hidden latents; Hans's in-place rule;
-- reading 2: in the hidden latents, the tracked object's IoU with the pasted footprint and with the rotation-only
+  the requested view's object per latent frame; the mean over the hidden latents; Hans's in-place rule. Read against
+  the camera-only clip at the same step, tracked the same way: its step-25 estimate for the building and the tower
+  (E3I's rotonly_full, tweedie_s25.mp4), its step-10 preview for the high-rise (the only one; E3I's rotonly);
+- reading 2: in the hidden latents, the tracked object's IoU with the pasted footprint and with that camera-only
   clip's own footprint;
 - reading 3: PSNR against the requested footage on E3I's known pixels, video frames 20-80, minus the camera-only
-  clip's; the same at the decoded steps 10, 25, 40; PSNR on the unknown pixels (descriptive).
+  clip's; the same at the decoded step 10; PSNR on the unknown pixels (descriptive).
 Writes $E3M_RESULTS/analysis/e3j_results.json and figures/e3j_strip_<case>.jpg. A case or clip that is not there yet
 is skipped.
 """
@@ -32,17 +34,18 @@ import e3o_measure as m  # noqa: E402
 
 CONDS = ("slide10_rotonly", "slide10_then_x1", "slide10_then_x018")
 SWITCH = {"slide10_then_x1": 1.0, "slide10_then_x018": 0.1794}          # the run's own camera scale after step 9
-# per case: the camera-only clip it is read against (reading 3) and the registered track of that clip (reading 2)
+# per case: the camera-only clip read against (run, video file: the same step as E3J's step-25 video where it exists)
 CASES = {
     "kept": dict(uid="People_Blogs_4AEMa_Zt4_4_0000007_obj_0000", name="white building",
-                 camera_only=("e3i_results_control.json", "kept/rotonly_full"), pass1_track="e3i_rotonly_full_kept"),
+                 camera_only=("E3I/rotonly_full", "tweedie_s25.mp4", 25)),
     "lost": dict(uid="Film_Animation_vwTFMeeFads_0000017_obj_0003", name="dam tower",
-                 camera_only=("e3i_results_control.json", "lost/rotonly_full"), pass1_track="e3i_rotonly_full_lost"),
+                 camera_only=("E3I/rotonly_full", "tweedie_s25.mp4", 25)),
     "neg6": dict(uid="Travel_Events_yd5rmt7dn0s_0000035_obj_0001", name="high-rise",
-                 camera_only=("e3i_results_highrise.json", "neg6/rotonly"), pass1_track="e3i_rotonly_neg6"),
-    "neg4": dict(uid="Science_Technology_NCV9Zaha1uY_0000035_obj_0016", name="tree", camera_only=None, pass1_track=None),
+                 camera_only=("E3I/rotonly", "video.mp4", 10)),               # only a step-10 preview exists
+    "neg4": dict(uid="Science_Technology_NCV9Zaha1uY_0000035_obj_0016", name="tree", camera_only=None),
 }
-STEPS = (10, 25, 40)
+STEPS = (10,)
+STOP_AFTER = 25
 LATE = range(20, 81)
 G = TokenGrid()
 TRACKER = Path(__file__).resolve().parents[2] / "2026-10-29_e3k-cut-e3s-screen" / "scripts" / "track_output_object.py"
@@ -62,11 +65,11 @@ def unpack(path, key="masks"):
     return np.unpackbits(z[key])[: int(np.prod(z["shape"]))].reshape(z["shape"]).astype(bool)
 
 
-def tracked(name, run, uid):
+def tracked(name, run, uid, video="video.mp4"):
     f = _paths.MASKS / f"{name}.npz"
     if not f.exists():
         subprocess.run([sys.executable, str(TRACKER), name, "--run", run, "--uid", uid, "--subset", "static",
-                        "--seed", "0", "--prompt", "input"], check=True, stdout=subprocess.DEVNULL)
+                        "--seed", "0", "--prompt", "input", "--video", video], check=True, stdout=subprocess.DEVNULL)
     return unpack(f)[[4 * k for k in range(G.f)]]
 
 
@@ -89,7 +92,9 @@ def validity(rec, cond, target):
            "swap": None if not abl else {"mode": abl.get("mode"), "steps": abl.get("steps"), "blocks": abl.get("blocks"),
                                          "branches": abl.get("branches"),
                                          "scale": (abl.get("camera") or {}).get("translation_scale")}}
-    ok = (got["injectSteps"] == list(range(10)) and got["gap"] == 0 and got["sha"] == target and got["stepsTaken"] == 50)
+    got["stopAfter"] = (hooks.get("tweedie") or {}).get("stop_after")
+    ok = (got["injectSteps"] == list(range(10)) and got["gap"] == 0 and got["sha"] == target
+          and got["stepsTaken"] == STOP_AFTER + 1 and got["stopAfter"] == STOP_AFTER)
     if cond == "slide10_rotonly":
         ok = ok and got["rotationOnly"] and got["swap"] is None
     else:
@@ -129,16 +134,20 @@ def main(argv=None) -> int:
         paste_f = _paths.ANALYSIS / f"e3j_paste_{role}.npz"
         slid = unpack(paste_f, "slid") if paste_f.exists() else None
         pasted = unpack(paste_f, "paste") if paste_f.exists() else None
-        pass1 = unpack(_paths.MASKS / f"{c['pass1_track']}.npz") if c["pass1_track"] else None
-        base = None
-        if c["camera_only"]:
-            fj, key = c["camera_only"]
-            base = json.loads((_paths.ANALYSIS / fj).read_text())[key]
+        base = pass1 = None
+        if c["camera_only"]:                                             # tracked and read exactly as the E3J clips
+            run, vid, step = c["camera_only"]
+            pass1 = tracked(f"e3j_cameraonly_s{step}_{role}", run, uid, vid)
+            v0 = m.clip_frames(_paths.RESULTS / "outputs" / run / f"{uid}_s0" / vid)
+            per0 = [iou(a, b) for a, b in zip(pass1, refm[lat])]
+            pres0 = float(np.mean([pass1[k].any() for k in hid]))
+            base = {"clip": f"{run}/{vid}", "step": step, "iouPerLatent": per0,
+                    "iouHidden": float(np.mean([per0[k] for k in hid])), "presentHidden": pres0,
+                    "psnrKnownLate": float(np.nanmean([psnr(v0[f], ref[f], known[f]) for f in LATE]))}
+            base["inPlace"] = bool(pres0 >= 0.5 and base["iouHidden"] >= 0.15)
         ao = t.get("analysisOnly") or {}
         r = {"uid": uid, "name": c["name"], "hiddenLatents": hid, "pasted": t["pasted"], "depthRule": t.get("depthRule"),
-             "ceiling": ao.get("mean"), "cameraOnly": None if base is None else
-             {"clip": c["camera_only"][1], "iouHidden": base["iouHidden"], "inPlace": base["inPlace"],
-              "psnrKnownLate": base["psnrKnownLate"]}, "conditions": {}}
+             "ceiling": ao.get("mean"), "cameraOnly": base, "conditions": {}}
         x9, rows = {}, [("requested view", ref)]
         for cond in have:
             clip = clips[cond]
@@ -171,7 +180,7 @@ def main(argv=None) -> int:
                 q["reading1"] = building_class(iou_h)
             if slid is not None and pass1 is not None:                   # reading 2
                 a = float(np.mean([iou(tr[k], slid[lat[k]]) for k in hid]))
-                b = float(np.mean([iou(tr[k], pass1[lat[k]]) for k in hid]))
+                b = float(np.mean([iou(tr[k], pass1[k]) for k in hid]))      # pass1: one mask per latent
                 q.update({"iouWithPaste": a, "iouWithRotationOnlyFootprint": b,
                           "reading2": "kept where injected" if a >= 0.5 and a > b else "snapped back" if b > a else "elsewhere"})
                 sel = [pasted[f] for f in range(len(pasted))]
@@ -225,7 +234,7 @@ def main(argv=None) -> int:
         fig = _paths.FIGURES / f"e3j_strip_{role}.jpg"
         cv2.imwrite(str(fig), cv2.cvtColor(np.concatenate(sheet, 0), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 84])
         print("wrote", fig)
-    print("wrote", out_f)
+    print("wrote", out_f) if res else print("no E3J clip to read yet")
     return 0
 
 

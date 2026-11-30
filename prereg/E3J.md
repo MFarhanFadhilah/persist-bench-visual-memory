@@ -164,3 +164,26 @@ video frame per latent frame (as E3I and E3P).
 - **Stop condition:** a clip fails twice.
 
 ## Amendments
+
+### Amendment 1 (29 Nov 2026, Jiwon, before any clip): stop after step 25
+
+- **Change:** every clip stops after step 25 (26 of 50 steps, `tweedie.stop_after: 25`). Its video is the step-25
+  clean-video estimate, not a finished clip. Jiwon's choice, for time and cost.
+- **Why step 25 and not 24:** the existing clips the readings compare against saved estimates at step 25 (E3I's
+  `rotonly_full` and `inject10_rotonly_full`, E3M's baseline), so the two line up exactly.
+- **One session:** at 26 steps the 12 clips plan at 223 min plus one model load, under the VM's 6 h run limit, so
+  `configs/e3j_slide_inject.yaml` now holds all four cases and `configs/e3j_slide_inject_b.yaml` is removed.
+- **Estimates:** kept at steps 9, 10 and 25; step 10 decoded (step 25 is the video).
+- **Readings, adjusted to the stop:**
+  - reading 1 compares each clip with the camera-only clip at the same step, tracked the same way: E3I's
+    `rotonly_full` step-25 estimate (`tweedie_s25.mp4`) for the white building and the dam tower, and E3I's
+    `rotonly` step-10 preview for the high-rise (no later estimate of it exists). The registered comparison values
+    (0.325 for the building, 0.862 for the tower) were 50-step values and are replaced by these. The building's
+    classes (works 0.45, partly 0.375, harm below 0.275) and the ceiling (0.516) stay.
+  - reading 2's "rotation-only footprint" is that same camera-only clip's track.
+  - reading 3 compares against that same clip; its "steps 10, 25, 40" become step 10 and the video (step 25).
+  - validity: each clip records 26 steps taken and `stop_after` 25 (instead of 50 steps).
+- **Caveat (registered):** a step-25 estimate shows placement, but hidden-frame presence can still change in the
+  last 25 steps (the dam tower's step-10 preview showed it in 5 of 6 hidden frames, its finished clip in 2 of 6).
+- **Budget:** 12 clips, 223 min plus one model load (about 3.8 h, about $3.20); cap $4.00.
+- **Not seen before this amendment:** the camera-only clips' step-25 tracks (they are made by the readout).
