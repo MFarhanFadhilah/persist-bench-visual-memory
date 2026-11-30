@@ -667,9 +667,14 @@ td.dim { color: var(--faint); }
       <p class="lede">Take ReCamMaster's rotation-only clip (from E3I), which looks from the camera's first position, and move its tracked object to where the requested camera stands, by geometry, at a depth measured from the input alone.</p>
       <div class="facts">
         <span>Clips: E3I's <span class="mono">rotonly_full</span> (white building, dam tower) and <span class="mono">rotonly</span> (high-rise, step 10)</span>
+        <span>Commits <b class="mono">7186c44</b> (first), <b class="mono">d7b3b74</b> (amendment 1), <b class="mono">d21bfc7</b> (amendment 2), <b class="mono">4133fcc</b> (amendment 3)</span>
         <span>Pre-registration <b class="mono">prereg/E3W.md</b> + 3 amendments</span>
       </div>
     </header>
+    <section>
+      <h2>Every registered reading</h2>
+      <div class="scroll"><table id="e3w-readings"></table></div>
+    </section>
     <section>
       <div class="verdicts" id="e3w-verdicts"></div>
       <div class="legend" id="e3w-legend"></div>
@@ -677,10 +682,55 @@ td.dim { color: var(--faint); }
       <div id="e3w-strips" class="scenes"></div>
     </section>
     <section>
+      <h2>Every slide: IoU with the requested view's object in the hidden frames</h2>
+      <p class="note">Each depth the slide was tried with. <b>Mask centroid</b> (the first result): one point triangulated from the input mask's centroids. <b>Tracked</b> (amendment 2): points tracked on the object in the input. <b>Oracle</b> (analysis only): 9d's depth from the requested view's masks (first result), or the requested view's own tracked points (amendment 2). <b>Turn + slide</b> (amendment 1): the clip moved from the H4 turn instead of the requested one, then slid.</p>
+      <div class="scroll"><table id="e3w-all-table"></table></div>
+    </section>
+    <section>
+      <h2>The depths, from every source</h2>
+      <div class="scroll"><table id="e3w-depth-table"></table></div>
+      <p class="note">The input-only tracked depths agree with the requested view's own tracks for the building and, one track short of 20, for the tower. The mask-centroid depth was close for both; 9d's 695 for the tower is the outlier. E3O's plane sweep (132) mixes surfaces inside the mask and is not used.</p>
+    </section>
+    <section>
+      <h2>Which turn does the clip render? (amendment 1, check A)</h2>
+      <p class="note">Per latent frame: how many dB closer the clip is to the input's frame 0 turned by H4 (the requested motion since frame 0, applied from the input's first view) than turned into the requested camera. Above 0, the clip follows H4; below, the requested camera. Registered on the hidden frames: H4 fails for the building (mean below 0); for the tower the 1.1&#xB0; gap between the two turns is too small to decide.</p>
+      <div class="legend" id="e3w-checkA-legend"></div>
+      <div class="chart" id="e3w-checkA-chart"></div>
+      <h3>Turn + slide against the slide alone</h3>
+      <p class="note">The requested footage at video frames 0, 32, 48, 64, 72, 80: its object (white), the clip slid from the requested turn (magenta) and from the H4 turn (green), both at the mask-centroid depth. H4 helps only early, where the frame-0 offset still shows (latents 0-9); in the hidden frames they are equal.</p>
+      <div class="scroll"><img src="e3w/turn.jpg" alt="White building and dam tower: slide alone against turn plus slide" loading="lazy" style="max-width:100%;min-width:720px"></div>
+    </section>
+    <section>
+      <h2>The first result: the mask-centroid depth</h2>
+      <p class="note">The requested footage at video frames 0, 32, 48, 64, 72, 80: its object (white), the clip's tracked object (magenta) and the same slid at the mask-centroid depth (green). The building moves toward its place in every frame from latent 2 on but ends 0.0001 short of the 0.50 bar; the tower is over-slid in the hidden frames (it sits right of the real one).</p>
+      <div class="scroll"><img src="e3w/first.jpg" alt="White building and dam tower: before and after the slide at the mask-centroid depth" loading="lazy" style="max-width:100%;min-width:720px"></div>
+    </section>
+    <section>
+      <h2>How much of the move the clip already makes (amendment 2, described)</h2>
+      <p class="note">Per latent frame, with the tracked depth: the slide a pure turn from the camera's first position would still need, and how much of it the clip has already made along that direction (0: a pure turn; 1: already where the requested camera sees the object). Computed from mask centroids, against a pure turn built from the requested view's mask (analysis only).</p>
+      <div class="scroll"><table id="e3w-carried-table"></table></div>
+    </section>
+    <section>
+      <h2>The failing cases: can a turn reach them? (reassessment)</h2>
+      <p class="note">Before amendment 3, the two failing Dev cases were checked by geometry (no clip read). From the requested view's own point (analysis only): is the object in front of, and in frame of, a pure turn from the camera's first position in the hidden frames, and how far must the camera move toward where it really stands before the object is in view? The tree is behind the pure turn in every hidden frame, and its input poses disagree with its footage, so it is left out; the high-rise is in front and in frame, 88-125 px off its place, which is why amendment 3 tried it.</p>
+      <div class="scroll"><table id="e3w-reassess-table"></table></div>
+      <p class="note">Per hidden frame: the requested footage with its object (white) and the input's points (green), then the pure turn from the first position (the input's frame 0 turned; black where frame 0 never looked) with where a perfect camera-only clip would draw those points (magenta). The tree has no input points; its pure-turn panels are black.</p>
+      <div class="scroll"><img src="e3w/reassess.jpg" alt="Tree and high-rise: requested view against the pure turn in three hidden frames" loading="lazy" style="max-width:100%;min-width:720px"></div>
+    </section>
+    <section>
       <h2>Depth from the input: tracked points</h2>
       <p class="note">Each valid track's point at the middle of the visible run, coloured by depth (log scale, 10 to about 3,000 units). The high-rise has too few valid tracks at every scale.</p>
       <div class="scroll"><img src="e3w/tracks_kept_lost.jpg" alt="White building and dam tower: tracked input points coloured by depth" loading="lazy" style="max-width:100%;min-width:720px"></div>
       <div class="scroll"><table id="e3w-scale-table"></table></div>
+    </section>
+    <section>
+      <h2>What this does and does not say</h2>
+      <ul>
+        <li>Three cases, one seed. The white building and the dam tower are kept cases (their camera-only clips are already in place), and the high-rise's camera-only clip is in place at step 10 too, so E3W has not yet met an object that is lost and that the slide could rescue.</li>
+        <li>Where it was tested, depth was not the bottleneck: with the right depth the slide still harms the tower, because its clip already carries the translation, and the building's remaining gap is the model's own drawing (its centre still about 27 px off after the slide).</li>
+        <li>The slide moves the tracked mask, not the frame; it says where the object would land, not what the picture would look like.</li>
+        <li>Step-10 previews (the high-rise) read placement, not hidden-frame presence. The share carried uses mask centroids and a pure turn built from the requested view's mask (analysis only).</li>
+      </ul>
     </section>
   </div>
 
@@ -1551,6 +1601,82 @@ function attachPath(host, scene, key, video) {
     row.append(sc); host.append(row);
   });
   const hrw = W.rows.find(r => r.role === "neg6");
+  const F = W.first, A1 = W.amend1, A2 = W.amend2, RS = W.reassess;
+  if (F && A1 && A2) {
+    const kind = x => /^(works|no loss|no harm)/.test(x) ? "good" : /harm|no help|fails/.test(x) ? "bad" : /partly|undecided|in between/.test(x) ? "warn" : "none";
+    const c1 = (x, t) => chip(kind(x), x) + (t ? `` : "");
+    const k1 = F.kept.clips.rotonly_full, l1 = F.lost.clips.rotonly_full, kc = A2.kept.clips.rotonly_full, lc = A2.lost.clips.rotonly_full;
+    const R1 = W.amend1Reading, R2 = W.amend2Reading, R0 = W.firstReading;
+    const textTable = (id, head, rows) => {     // left-aligned and wrapping, for rows of words
+      const t = document.getElementById(id), hr = el("tr"), widths = [150, 250, 170, 280];
+      head.forEach(h => hr.append(el("th", {}, h)));
+      const th = el("thead"); th.append(hr); t.append(th); const tb = el("tbody");
+      rows.forEach(r => { const row = el("tr", { class: "data" });
+        r.forEach((c, i) => row.append(el("td", { style: `white-space:normal;vertical-align:top;min-width:${widths[i]}px;${i === 3 ? "font-family:var(--mono);font-size:12.5px;" : ""}` }, c)));
+        tb.append(row); });
+      t.append(tb);
+    };
+    textTable("e3w-readings", ["Amendment", "Question", "Reading", "Numbers"], [
+      ["First (mask-centroid depth)", "White building: does the slide put it in place?", c1(R0.primary),
+        `IoU ${fmt(k1.before, 3)} → ${fmt(k1.after, 4)} (${sgn(k1.gain, 3)}); works at ≥ 0.50 with a gain ≥ 0.15`],
+      ["First", "Dam tower: does the slide leave a kept object alone?", c1(R0.noHarm),
+        `IoU ${fmt(l1.before, 3)} → ${fmt(l1.after, 3)}; harm below 0.70. With 9d's depth: ${fmt(l1.oracle, 3)}`],
+      ["Amendment 1 (turn, then slide)", "White building, check A: does the clip render the H4 turn?", c1(R1.checkA_building),
+        `${sgn(A1.kept.checkAHidden, 1)} dB over the hidden frames (above 0 = H4)`],
+      ["Amendment 1", "White building: does turn + slide beat the slide alone?", c1(R1.primary),
+        `${fmt(A1.kept.clips.rotonly_full.turnSlide, 3)} against ${fmt(A1.kept.clips.rotonly_full.slideOnly, 4)} (${sgn(A1.kept.gain, 3)}); centre still ${fmt(A1.kept.offsetPx, 0)} px off`],
+      ["Amendment 1", "Dam tower, check A (reported only)", chip("none", R1.checkA_tower),
+        `${sgn(A1.lost.checkAHidden, 1)} dB; the two turns differ by only ${fmt(A1.lost.frame0GapDeg, 1)}°`],
+      ["Amendment 2 (tracked depth)", "Dam tower (primary): does a far depth fix the harm?", c1(R2.primary_tower),
+        `slide at ${fmt(A2.lost.tracked.depth0, 0)} units: ${fmt(lc.slide_tracked, 3)} (unslid ${fmt(lc.unslid, 3)}); fixed at ≥ 0.80, harm below 0.70`],
+      ["Amendment 2", "White building: E3W's rule at the tracked depth", c1(R2.building_e3w_rule),
+        `${fmt(kc.slide_tracked, 3)} (gain ${sgn(kc.slide_tracked - kc.unslid, 3)}) at ${fmt(A2.kept.tracked.depth0, 1)} units`],
+      ["Amendment 2", "White building: no loss against the mask-centroid depth", c1(R2.building_no_loss),
+        `${fmt(kc.slide_tracked, 3)} against ${fmt(kc.slide_centroid, 3)}; loss below 0.47`],
+      ...(hrw ? [["Amendment 3 (the high-rise)", "Does the split rescue an object that is lost?", chip("none", W.highrise.reading.primary),
+        `no input-only depth at any scale; the camera-only clip is already in place (${fmt(hrw.unslid.iouHidden, 3)})`]] : [])]);
+    const NAME = { kept: "white building", lost: "dam tower" };
+    const cell = x => x == null ? "–" : fmt(x, 3);
+    const allRows = [];
+    ["kept", "lost"].forEach(r => ["rotonly_full", "inject10_rotonly_full"].forEach(c => {
+      const a = A2[r].clips[c], f = F[r].clips[c], t = A1[r].clips[c] || {};
+      allRows.push([`<b>${NAME[r]}</b>`, `<span class="mono">${c}</span>`, cell(a.unslid), cell(f.after), cell(a.slide_tracked), cell(f.oracle),
+        cell(a.slide_oracleTracked), cell(t.turnSlide), cell(a.turnSlide_tracked)]);
+    }));
+    if (hrw) allRows.push([`<b>high-rise</b>`, `<span class="mono">rotonly</span> (step 10)`, cell(hrw.unslid.iouHidden), "–", "no depth", "–", "no depth", "–",
+      `${cell(hrw.turnSlid)} (turn only)`]);
+    table("e3w-all-table", ["Case", "Clip", "Unslid", "Mask centroid", "Tracked", "Oracle: 9d", "Oracle: requested-view tracks", "Turn + slide, centroid", "Turn + slide, tracked"], allRows);
+    const dh = r => A2[r].depthHidden, tk = r => A2[r].tracked, oc = r => A2[r].oracle;
+    const dRows = ["kept", "lost"].map(r => [`<b>${NAME[r]}</b>`,
+      `${fmt(F[r].distance, 1)} from the first position<span class="sub">${F[r].frames} frames, ${fmt(F[r].reprojPx, 1)} px, parallax ${fmt(F[r].parallaxDeg, 1)}°</span>`,
+      `${fmt(dh(r).tracked, 1)}<span class="sub">${tk(r).valid} of ${tk(r).tracks} tracks valid; 90% ${(tk(r).depth0_ci90 || []).map(x => fmt(x, 1)).join("-")}</span>`,
+      oc(r).enough ? `${fmt(dh(r).oracleTracked, 1)}<span class="sub">${oc(r).valid} valid</span>` : `not enough<span class="sub">${oc(r).valid} valid (&lt; 20)</span>`,
+      fmt(dh(r)["9d"], 0), dh(r).e3oPlaneSweep == null ? "–" : `${fmt(dh(r).e3oPlaneSweep, 0)} (not used)`]);
+    if (RS && RS.neg6) dRows.push([`<b>high-rise</b>`, "not used (misses the object in the hidden frames)", `none at any scale<span class="sub">0 of 234 valid at full resolution</span>`,
+      "none at any scale", fmt(RS.neg6.depth9d, 0), "–"]);
+    table("e3w-depth-table", ["Case", "Mask centroid (first)", "Tracked (amendment 2), hidden frames", "Requested-view tracks (oracle)", "9d (oracle)", "E3O plane sweep"], dRows);
+    // check A by latent frame
+    const ys = [...A1.kept.checkA, ...A1.lost.checkA].filter(isFinite);
+    const lo = Math.floor(Math.min(...ys, -2) / 2) * 2, hi = Math.ceil(Math.max(...ys, 2) / 2) * 2;
+    legend(document.getElementById("e3w-checkA-legend"), [["--s1", "white building"], ["--s2", "dam tower"]]);
+    lineChart(document.getElementById("e3w-checkA-chart"), { label: "Check A by latent frame: dB closer to the H4 turn than to the requested camera", height: 240, right: 110,
+      x: { min: 0, max: 20, ticks: [0, 5, 10, 15, 20], label: "latent frame (hidden from 15-16)", name: "latent" },
+      y: { min: lo, max: hi, ticks: [lo, 0, hi / 2, hi].filter((v, i, a) => a.indexOf(v) === i), fmt: x => (x > 0 ? "+" : "") + x.toFixed(0) },
+      refs: [{ y: 0, label: "follows neither" }], vrefs: [{ x: 15 }],
+      series: [{ name: "white building", color: "--s1", points: A1.kept.checkA.map((y, x) => ({ x, y })) },
+               { name: "dam tower", color: "--s2", points: A1.lost.checkA.map((y, x) => ({ x, y })) }] });
+    // share carried
+    const cRows = [];
+    ["kept", "lost"].forEach(r => A2[r].carried.filter(x => (W.rows.find(w => w.role === r) || {}).hidden.includes(x.k)).forEach(x =>
+      cRows.push([`<b>${NAME[r]}</b>`, String(x.k), `${fmt(x.slide_px, 1)} px`, x.fraction == null ? "–" : sgn(x.fraction), `${fmt(x.clip_to_ref_px, 1)} px`,
+        `${fmt(x.clip_to_pred_px, 1)} px`, `×${fmt(x.area_clip_over_ref, 2)}`])));
+    table("e3w-carried-table", ["Case", "Hidden latent", "Slide still needed", "Share the clip already made", "Clip to the real place", "Clip to the pure turn", "Clip's area / real"], cRows);
+    // the failing cases
+    if (RS) table("e3w-reassess-table", ["Case", "Hidden latents", "Pure turn: in front / in frame", "Travel needed before it is in view", "Travel the camera really makes", "Depth (requested camera)", "Input poses vs footage: turn / heading", "Input tracks valid"],
+      ["neg4", "neg6"].filter(k => RS[k]).map(k => { const x = RS[k];
+        return [`<b>${x.name}</b>`, `${x.hidden[0]}-${x.hidden[x.hidden.length - 1]}`, `${fmt(100 * x.turnFront, 0)}% / ${fmt(100 * x.turnInFrame, 0)}%`, `${fmt(x.pivot, 1)} units`, `${fmt(x.travel, 1)} units`,
+          fmt(x.depthReq, 0), `${fmt(x.poses.input.turn, 2)}° / ${fmt(x.poses.input.heading, 1)}°`, `${x.tracked.valid} of ${x.tracked.tracks}`]; }));
+  }
   if (hrw) table("e3w-scale-table", ["High-rise, by scale", "Tracks", "≥ 12 frames", "Valid (20 needed)", "Requested view's tracks, valid (oracle)", "Synthetic gate, 50 / 200 units"],
     hrw.byScale.map((s, i) => { const g = (hrw.gateAll || [])[i] || [];
       return [s.scale === 1 ? "full" : s.scale === 0.5 ? "half" : "quarter", String(s.tracks), String(s.long), String(s.valid), String(hrw.oracle[i].valid),

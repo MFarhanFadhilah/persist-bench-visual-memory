@@ -399,7 +399,61 @@ def e3w_data():
                  "gateAll": [[{k: g[k] for k in ("Z0", "depth", "valid", "pass")}            # in byScale's order
                               for g in hr["gateAllScales"].get(str(x["scale"]), [])] for x in hr["depthByScale"]],
                  "oracle": [{k: x[k] for k in ("scale", "valid")} for x in hr["oracleDepthByScale"]]})
-    return {"rows": rows, "latents": [0, 8, 12, 16, 18, 20]}
+
+    # every other E3W result: the first (mask-centroid depth, e3w_warp.py), amendment 1 (turn + slide, e3w_turn.py),
+    # amendment 2's full tables (e3w_depth.py, e3w_carried.py) and the reassessment of the failing cases (e3w_reassess.py)
+    more = [a / f"e3w_{n}.json" for n in ("warp", "turn", "reassess")]
+    figs = {"first.jpg": fig / "e3w_strip.jpg", "turn.jpg": fig / "e3w_turn_strip.jpg", "reassess.jpg": fig / "e3w_reassess.jpg"}
+    if not all(p.exists() for p in more) or not all(p.exists() for p in figs.values()):
+        return {"rows": rows, "latents": [0, 8, 12, 16, 18, 20]}
+    warp, turn, rea = (json.loads(p.read_text()) for p in more)
+    for dst, src in figs.items():
+        shutil.copy(src, out / dst)
+
+    def ious(d):
+        return {k: v["iouHidden"] for k, v in d.items() if isinstance(v, dict) and "iouHidden" in v}
+
+    first, amend1, amend2 = {}, {}, {}
+    for role in ("kept", "lost"):
+        w, t, dp = warp[role], turn[role], dep[role]
+        P0 = np.load(_paths.MEDIA / "static" / w["uid"] / "input_c2w.npy")[0][:3, 3]
+        tri = w["triangulation"]
+        first[role] = {"frames": tri["n"], "valid": tri["valid"], "parallaxDeg": tri.get("parallax_deg"),
+                       "reprojPx": tri.get("median_reproj_px"), "d9": w["depthFrom9d"],
+                       "distance": None if tri["W"] is None else float(np.linalg.norm(np.asarray(tri["W"]) - P0)),
+                       "clips": {c: {"before": w[c]["before"]["iouHidden"], "after": w[c]["after"]["iouHidden"],
+                                     "gain": w[c]["gain"], "oracle": (w[c].get("oracle") or {}).get("iouHidden")}
+                                 for c in ("rotonly_full", "inject10_rotonly_full")}}
+        r1 = t["rotonly_full"]
+        amend1[role] = {"checkA": [x["psnrB"] - x["psnrA"] for x in r1["checkA"]], "checkAHidden": r1["checkAHiddenMeanDb"],
+                        "H4": r1["H4"], "gain": r1["gainOverSlide"], "offsetPx": r1["centreOffsetHiddenPx"],
+                        "frame0GapDeg": t["frame0GapDeg"], "frame0": r1["frame0"],
+                        "clips": {c: ious(t[c]) for c in ("rotonly_full", "inject10_rotonly_full")}}
+        keep = ("tracks", "valid", "depth0", "depth0_ci90", "resolved", "share_beyond_infinity", "enough")
+        amend2[role] = {"tracked": {k: dp["tracked"].get(k) for k in keep},
+                        "oracle": {k: dp["oracleTracked"].get(k) for k in keep}, "depthHidden": dp["depthHidden"],
+                        "clips": {c: ious(dp[c]) for c in ("rotonly_full", "inject10_rotonly_full")},
+                        "carried": [x for x in car[role] if x]}
+    reassess = {}
+    for role in ("neg4", "neg6"):
+        x = rea[role]
+        orc = x["oracleGeometry"]["hidden"]
+
+        def med(key, rows=orc):
+            v = [r[key] for r in rows if r.get(key) is not None]
+            return float(np.median(v)) if v else None
+        reassess[role] = {"name": x["name"], "visible": x["visible"], "hidden": x["hiddenLatents"],
+                          "poses": {s: {"turn": x["poses"][s]["rotationDeg"][0], "heading": x["poses"][s]["headingDeg"][0]}
+                                    for s in ("input", "requested")},
+                          "turnFront": float(np.mean([r["turn_front"] for r in orc])) if orc else None,
+                          "turnInFrame": float(np.mean([r["turn_inFrame"] for r in orc])) if orc else None,
+                          "pivot": med("pivot"), "travel": med("travel"), "depthReq": med("depth_req"),
+                          "tracked": {k: x["tracked"].get(k) for k in ("tracks", "valid")},
+                          "slidePx": (x.get("hidden") or {}).get("slide_px"), "nineD": x.get("nineD"),
+                          "depth9d": x.get("depthHidden_9d")}
+    return {"rows": rows, "latents": [0, 8, 12, 16, 18, 20], "first": first, "firstReading": warp["reading"],
+            "amend1": amend1, "amend1Reading": turn["reading"], "amend2": amend2, "amend2Reading": dep["reading"],
+            "reassess": reassess, "highrise": {"reading": hr["reading"]}}
 
 
 data["camera"] = camera_data()
