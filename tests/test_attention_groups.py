@@ -73,6 +73,102 @@ def test_settings_fill_the_defaults_and_refuse_nonsense():
             attention_groups.settings(bad)
 
 
+def test_key_maps_take_the_input_object_and_refuse_other_keys():
+    s = attention_groups.settings({"key_maps": {"steps": [0, 5]}})
+    assert s["key_maps"] == {"steps": [0, 5], "blocks": "all", "keys": "input_object"}
+    with pytest.raises(ValueError, match="keys"):
+        attention_groups.settings({"key_maps": {"keys": "reference_object"}})   # not a set the hook knows
+    groups, labels = attention_groups.key_sets("input_object", GRID.f)
+    names = group_labels(GRID.f)
+    assert len(groups) == 1 + GRID.f and labels[0] == "input/object"
+    assert [names[g] for g in groups[0]] == [f"input/f{f:02d}/object" for f in range(GRID.f)]
+    assert [names[g[0]] for g in groups[1:]] == labels[1:]
+
+
+def test_the_key_maps_config_projects_its_size():
+    cfg = load_config(ROOT / "configs" / "e3r_key_maps.yaml")
+    a = cfg["hooks"]["attention_groups"]
+    assert attention_groups.settings(a)["key_maps"]["keys"] == "input_object"
+    want = (11 * 30 * (1 + 21) * 42 * 1560 * 2       # key maps: 11 steps x 30 blocks x 22 key sets x every token
+            + 11 * 30 * (30 + 5) * 42 * 1560 * 2)    # hop maps: 1-30 hops and the 5-region two-hop split
+    assert attention_groups.projected_bytes(a, 50) == want
+    assert not any(attention_groups.settings(a)[c] for c in ("masses", "maps", "head_maps", "states"))
+
+
+def test_hop_maps_need_every_block():
+    s = attention_groups.settings({"hop_maps": {"steps": [0]}})
+    assert s["hop_maps"] == {"steps": [0], "blocks": "all", "max_hops": None}
+    assert attention_groups.max_hops(s, 30) == 30
+    with pytest.raises(ValueError, match="every block"):
+        attention_groups.settings({"hop_maps": {"blocks": [18]}})
+    with pytest.raises(ValueError, match="max_hops"):
+        attention_groups.settings({"hop_maps": {"max_hops": 1}})
+
+
+def test_the_two_hop_regions_split_every_token():
+    groups = token_groups(object_grid(), object_grid(), GRID, near_radius=2)
+    r = attention_groups.via_regions(groups, GRID.f, hidden_frames=[19, 20])
+    labels = group_labels(GRID.f)
+    want = {"generated/f03/object": 0, "generated/f19/object": 1, "generated/f03/near": 2,
+            "generated/f20/background": 2, "input/f03/object": 3, "input/f19/near": 4, "input/f00/background": 4}
+    for label, region in want.items():
+        assert set(r[groups == labels.index(label)]) == {region}
+    assert set(r) == set(range(len(attention_groups.VIA_REGIONS)))
+
+
+def _tracer_brute_force(A, u, regions, n, k):
+    """Mean over every choice of k of the first n blocks of A_bk ... A_b1 u; with regions, the two-hop split."""
+    from itertools import combinations
+
+    import torch
+    picks = list(combinations(range(n), k))
+    if regions is None:
+        out = torch.zeros_like(u)
+        for chosen in picks:
+            v = u
+            for b in chosen:
+                v = A[b] @ v
+            out += v
+        return out / len(picks)
+    return torch.stack([sum(A[b2] @ ((regions == r).double() * (A[b1] @ u)) for b1, b2 in picks) / len(picks)
+                        for r in range(5)], 1)
+
+
+def test_the_hop_tracer_counts_every_path_and_its_sum_is_the_rollout():
+    """Exact hop counts against brute force over every choice of blocks, on random row-stochastic attention; weighting
+    them by C(n, k) / 2^n gives back the rollout (0.5 I + 0.5 A_b) ... u."""
+    torch = pytest.importorskip("torch")
+    from math import comb
+
+    gen = torch.Generator().manual_seed(0)
+    S, n_blocks = 40, 6
+    A = [torch.softmax(3 * torch.randn(S, S, generator=gen, dtype=torch.float64), -1) for _ in range(n_blocks)]
+    u = (torch.rand(S, generator=gen) < 0.2).double()
+    regions = torch.randint(0, 5, (S,), generator=gen)
+    tracer = attention_groups.HopTracer(u.float(), regions, max_hops=n_blocks)
+    rollout = u.clone()
+    for b in range(n_blocks):
+        attended = A[b].float() @ tracer.columns()
+        tracer.update(attended)
+        rollout = 0.5 * rollout + 0.5 * A[b] @ rollout
+        snap = tracer.snapshot().double() * u.sum() / S                    # back to amounts
+        n = b + 1
+        for k in range(1, n_blocks + 1):
+            if k > n:
+                assert torch.isnan(snap[:, k - 1]).all()
+            else:
+                torch.testing.assert_close(snap[:, k - 1], _tracer_brute_force(A, u, None, n, k), rtol=1e-4, atol=1e-6)
+        if n >= 2:
+            want = _tracer_brute_force(A, u, regions, n, 2)
+            torch.testing.assert_close(snap[:, n_blocks:], want, rtol=1e-4, atol=1e-6)
+        else:
+            assert torch.isnan(snap[:, n_blocks:]).all()
+        T = [u] + [snap[:, k - 1] for k in range(1, n + 1)]
+        torch.testing.assert_close(sum(comb(n, k) * T[k] for k in range(n + 1)) / 2 ** n, rollout, rtol=1e-4, atol=1e-6)
+    tracer.reset()
+    assert tracer.n == 0 and torch.equal(tracer.T[:, 0], u.float()) and not tracer.T[:, 1:].any()
+
+
 def test_the_shipped_config_projects_its_size():
     cfg = load_config(ROOT / "configs" / "e3_maps.yaml")
     a = cfg["hooks"]["attention_groups"]

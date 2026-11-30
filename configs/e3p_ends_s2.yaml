@@ -1,0 +1,30 @@
+# E3P, second seed: the minimal pair's two ends only (x1.0 and x0.1794) at seed 2, the other seed where camera scale
+# flips the outcome in Hans's E2. Pre-registration: prereg/E3P.md. Tells whether the pair holds at a second seed on
+# this machine (Hans's clips were made on Colab and are not byte-identical to ours), and so whether seed 2 can carry
+# a second sweep. Same settings as configs/e3p_camera_patch.yaml.
+inherit: base.yaml
+experiment: E3P
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<the E3 case table> (~/e3r_cases.csv), as E3M-E3D
+  uids:
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # E3M lost
+
+seeds: [2]
+
+conditions:
+  - name: baseline
+  - name: units
+    override: {sampling: {camera_translation_scale: 0.1794}}
+
+hooks:
+  tweedie:
+    steps: [10]
+    stop_after: 10
+
+compute:
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 0.50

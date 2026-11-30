@@ -1,0 +1,39 @@
+# E3I amendment 7b - the step-10 run's free and inject10_rotonly on two more bad cases.
+# Pre-registration: prereg/E3I.md (amendment 7). Targets: experiments/jiwon/2026-11-26_injected-reprojection/scripts/
+# e3i_targets.py neg4 neg6 (written into each case's media folder; the builder's gate must pass first).
+#
+# The cases: the next static Dev negatives in rank order (data/cases/selection_manifest.csv; rank 2 is the lost tower).
+# Negative = ReCamMaster failed in Guangzhao's scores. Conditions exactly as configs/e3i_inject.yaml:
+#   free               the dataset's requested camera, no injection (the benchmark run)
+#   inject10_rotonly   steps 0-9 held to the reprojected input where it is known; the requested camera's rotations
+#                      with no translation
+inherit: base.yaml
+experiment: E3I
+
+cases:
+  table: data/cases/dev.csv
+  uids:
+    - Science_Technology_NCV9Zaha1uY_0000035_obj_0016    # Dev static negative, rank 4
+    - Travel_Events_yd5rmt7dn0s_0000035_obj_0001         # Dev static negative, rank 6
+
+seeds: [0]
+
+conditions:
+  - name: free
+  - name: inject10_rotonly
+    override:
+      sampling: {camera_rotation_only: true}
+      hooks: {inject: {video: e3i_target.mp4, mask: e3i_mask.npz, until_step: 10}}
+
+hooks:
+  tweedie:                           # step-10 previews, as amendment 5
+    steps: [9, 10]
+    decode: [9]
+    stop_after: 10
+
+compute:
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 1.00

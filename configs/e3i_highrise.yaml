@@ -1,0 +1,35 @@
+# E3I amendment 10a / E3W amendment 3 - the high-rise's missing camera-only control, as a step-10 preview.
+# Pre-registration: prereg/E3I.md (amendment 10), prereg/E3W.md (amendment 3).
+#
+# The high-rise (neg6) was lost by both step-10 conditions of amendment 7b (configs/e3i_more.yaml: free,
+# inject10_rotonly). This adds the condition 7b lacked, with everything else as 7b (seed, prompt, source video,
+# hooks, stop after step 10):
+#   rotonly   sampling.camera_rotation_only, no hooks.inject: the requested camera's rotations, no translation.
+# It is E3I's camera-only control at step 10, and the clip E3W slides by geometry (the model turns, we slide).
+inherit: base.yaml
+experiment: E3I
+
+cases:
+  table: data/cases/dev.csv
+  uids:
+    - Travel_Events_yd5rmt7dn0s_0000035_obj_0001         # Dev static negative, rank 6 (the high-rise, neg6)
+
+seeds: [0]
+
+conditions:
+  - name: rotonly
+    override:
+      sampling: {camera_rotation_only: true}
+
+hooks:
+  tweedie:                           # step-10 previews, as amendment 5 and 7b
+    steps: [9, 10]
+    decode: [9]
+    stop_after: 10
+
+compute:
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 0.60

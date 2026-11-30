@@ -1,0 +1,417 @@
+<title>Where the Input Object Goes</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (72ch) for text, charts stretch to 960px; a sticky section strip on top. */
+:root {
+  --bg: #f7f8fa; --fg: #1b2330; --muted: #5b6878; --line: #d6dce4; --surface: #ffffff; --soft: #eef1f5;
+  --kept: #2a78d6; --lost: #eb6834; --c3: #1baf7a; --c4: #eda100;
+  --drawn: #1b2330; --ref: #8a96a6;
+  --ramp0: #e9eff8; --ramp1: #0b3d8a;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161c; --fg: #e4e8ee; --muted: #9aa6b5; --line: #2b333e; --surface: #1a1f27; --soft: #222933;
+  --kept: #3987e5; --lost: #d95926; --c3: #199e70; --c4: #c98500; --drawn: #e4e8ee; --ref: #8a96a6;
+  --ramp0: #1a2230; --ramp1: #9cc4ff; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161c; --fg: #e4e8ee; --muted: #9aa6b5; --line: #2b333e; --surface: #1a1f27; --soft: #222933;
+  --kept: #3987e5; --lost: #d95926; --c3: #199e70; --c4: #c98500; --drawn: #e4e8ee; --ref: #8a96a6;
+  --ramp0: #1a2230; --ramp1: #9cc4ff; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--sans); margin: 0;
+  padding-block: 0 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 960px; margin: 0 auto; }
+.text { max-width: 72ch; }
+h1 { font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; margin: 28px 0 8px; text-wrap: balance; }
+h2 { font-size: 20px; font-weight: 600; margin: 40px 0 6px; text-wrap: balance; }
+h3 { font-size: 15px; font-weight: 600; margin: 20px 0 4px; }
+p { margin: 8px 0; }
+.lede { font-size: 17px; color: var(--fg); }
+.facts { color: var(--muted); font-size: 13px; font-family: var(--mono); margin: 6px 0 0; }
+nav.strip { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
+  display: flex; gap: 14px; overflow-x: auto; padding: 10px 0; font-size: 13px; scrollbar-width: none; }
+nav.strip a { color: var(--muted); text-decoration: none; white-space: nowrap; }
+nav.strip a:hover, nav.strip a:focus-visible { color: var(--fg); outline: none; text-decoration: underline; }
+.eyebrow { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.claim { border-left: 3px solid var(--kept); padding: 2px 0 2px 14px; margin: 14px 0; font-size: 16px; }
+.claim.lost { border-color: var(--lost); }
+figure { margin: 14px 0 6px; }
+figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; max-width: 72ch; }
+.chart { position: relative; width: 100%; }
+.chart svg { width: 100%; height: auto; display: block; font-family: var(--mono); font-size: 11px; }
+.chart text { fill: var(--muted); }
+.chart .axis line, .chart .grid line { stroke: var(--line); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 4px;
+  padding: 6px 8px; font: 12px/1.4 var(--mono); color: var(--fg); white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.08); display: none; z-index: 3; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin: 4px 0; }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; background: var(--sw); }
+.legend .dash::before { height: 0; border-top: 2px dashed var(--sw); background: none; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 13px; margin: 8px 0; }
+.controls label { color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { background: var(--surface); color: var(--fg); border: 0; padding: 4px 10px; font: inherit; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.seg button:focus-visible { outline: 2px solid var(--kept); outline-offset: -2px; }
+input[type=range] { width: 180px; accent-color: var(--kept); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 500; }
+.scroll { overflow-x: auto; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.viewer { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.tiles { overflow-x: auto; }
+.row { display: flex; gap: 3px; margin-bottom: 6px; align-items: flex-start; }
+.row .lab { writing-mode: vertical-rl; transform: rotate(180deg); font: 11px var(--mono); color: var(--muted); height: 60px; flex: none; }
+.tile { position: relative; flex: none; }
+.tile canvas { display: block; width: 104px; height: 60px; image-rendering: pixelated; border: 1px solid var(--line); }
+.tile .f { position: absolute; top: 2px; left: 4px; font: 10px var(--mono); color: var(--muted); mix-blend-mode: difference; }
+.tile.hid canvas { border-color: var(--lost); }
+.ramp { display: flex; align-items: center; gap: 8px; font: 11px var(--mono); color: var(--muted); margin-top: 6px; }
+.ramp i { width: 140px; height: 10px; border-radius: 2px; background: linear-gradient(90deg, var(--ramp0), var(--ramp1)); }
+.note { color: var(--muted); font-size: 13px; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 14px; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+@media (prefers-reduced-motion: no-preference) { nav.strip a { transition: color .15s; } }
+</style>
+
+<main>
+<nav class="strip" aria-label="Sections">
+  <a href="#q">Question</a><a href="#blocks">Same blocks</a><a href="#where">Drawn, not requested</a><a href="#hops">Short paths</a>
+  <a href="#steps">Over the steps</a><a href="#input">Input side</a><a href="#viewer">Per-token viewer</a><a href="#method">Method</a>
+</nav>
+
+<h1>Where the input object goes</h1>
+<p class="lede text">Followed token by token, the input object's information is sent by the same blocks in both cases to wherever the model is currently drawing the object. The kept case draws it in the right place, so the hidden frames receive it in one or two hops. The lost case draws it in the wrong place; the circuit follows that drawing until it leaves the frame, and the hidden frames are then left with nothing to receive it.</p>
+<p class="facts">E3R · 4 clips · ReCamMaster (Wan2.1 1.3B, 30 blocks) · 5 Nov 2026 · vmem 2da7d69 · prereg/E3M.md amendment 6 · videos byte-identical to E3M/E3S · per-token maps reproduce E3M's region masses (rel. err. 1e-4)</p>
+
+<section id="q" class="text">
+<h2>The question and the two maps</h2>
+<p>E3M saved who the generated object reads, per region. The other direction, who takes the <em>input</em> object's information, existed only as region sums. E3R saves it for every one of the 65,520 tokens, at 11 denoising steps and every block, as two maps:</p>
+<dl>
+  <dt>One hop</dt><dd>each token's attention on the input object's tokens (all input frames that show it), head-averaged, as a multiple of what an even spread would give. 1 = an average token; 20 = twenty times that.</dd>
+  <dt>k hops</dt><dd>a marker on the input object is carried through the blocks; after block n the map holds how much reached each token in exactly k attention hops, averaged over which k of the n blocks were used. Same scale.</dd>
+  <dt>Drawn object</dt><dd>where the output actually draws the object: a SAM2 track of the generated clip, one video frame per latent frame. The reference footprint is where the requested view has it. They differ in the lost case (the tower slides right from frame 1 and leaves by frame ~15).</dd>
+</dl>
+<p>Cases: <b style="color:var(--kept)">kept</b> (People_Blogs 4AEMa, the building stays) and <b style="color:var(--lost)">lost</b> (Film_Animation vwTFMeeFads, the tower goes), plus the two unscreened E3S candidates in the input-side and viewer sections.</p>
+</section>
+
+<section id="blocks">
+<h2>1 · The same blocks, a third of the amount</h2>
+<p class="text">Mean one-hop reading of the input object by the drawn object, block by block. The ranking of blocks is the same in both cases; the lost case reads 3–5× less per token.</p>
+<div class="controls">
+  <label>Step</label><div class="seg" id="blk-step"></div>
+  <label>Frames</label><div class="seg" id="blk-frames"><button data-v="drawnVis" aria-pressed="true">visible</button><button data-v="drawnHid">hidden</button></div>
+</div>
+<figure><div class="chart" id="c-blocks"></div>
+<figcaption>Visible frames: the drawn object where the input also shows it. Hidden frames: the drawn object after it has left the input's view (lost: only the shrinking remnant, frames 15–16). Hover for values.</figcaption></figure>
+<div class="scroll"><table id="t-blocks"></table></div>
+</section>
+
+<section id="where">
+<h2>2 · It lands on the drawn object, not on the requested position</h2>
+<p class="claim">Kept, hidden frames at block 18: the drawn object reads the input object 14–18×, the reference footprint 8–12×, the rest of the frame 0.4×. The reading's centre sits on the drawn object (x ≈ 29), not the reference (x ≈ 26).</p>
+<p class="claim lost">Lost, frames 4–10 at block 18: the sliding tower reads the input object 5–9×, the reference position 0.2–3.5×; 88–100% of each frame's strongest readers are inside the tower. From frame 12 the tower shrinks and exits, the reading stops following it, and in the hidden frames nothing anywhere reads the input object above ~1×.</p>
+<div class="controls"><label>Step</label><div class="seg" id="fr-step"></div></div>
+<div class="grid2">
+  <figure><div class="chart" id="h-kept"></div><figcaption>Kept: reading of the input object by the drawn object, per generated frame (rows) and block (columns). Hidden frames marked.</figcaption></figure>
+  <figure><div class="chart" id="h-lost"></div><figcaption>Lost: the same. The drawn tower exists through frame 16; empty cells have no drawn tokens.</figcaption></figure>
+</div>
+<figure><div class="chart" id="c-x"></div>
+<figcaption>Lost case, block 18: the x-centre of each frame's reading of the input object (solid orange) against the drawn tower's centre (black) and the reference position (grey dashed), in tokens (frame width 52). The reading follows the tower until frame ~11, then stays at x ≈ 39 while the remnant moves to x 47–50.</figcaption></figure>
+</section>
+
+<section id="hops">
+<h2>3 · Short paths in kept, only diffusion in lost</h2>
+<p class="text">After the last block: how much of the input object's marker reached the drawn object in the hidden frames in exactly k hops. Kept peaks at 1–2 hops. Lost sits below even until k ≥ 5 and then reaches the ~0.8 that every token gets, which is diffusion, not a route.</p>
+<div class="controls"><label>Step</label><div class="seg" id="hop-step"></div><label>Region</label><div class="seg" id="hop-region"><button data-v="drawnHid" aria-pressed="true">drawn object</button><button data-v="refHid">reference footprint</button></div></div>
+<figure><div class="chart" id="c-hops"></div><figcaption>Hidden-frame object, exactly k hops after block 29, × the seed's share of the tokens. Hover for values.</figcaption></figure>
+<h3>Where the two-hop mass came through</h3>
+<figure><div class="chart" id="c-via"></div><figcaption>The two-hop amount split by the region the first hop landed in. Kept's largest route is through the input object itself: the object reads its other input frames 17–30× in every block, and is then read. The "object already drawn in earlier generated frames" route is 0.55 in kept and 0.02 in lost.</figcaption></figure>
+<p class="note text">Why not the rollout: with a 0.5 residual the rollout from the input object is at 0.6–0.7× everywhere by block ~12 in both cases, and block 18's arrival shows as +0.01. Exact hop counts keep the routes apart; the rollout does not.</p>
+</section>
+
+<section id="steps">
+<h2>4 · Over the denoising steps</h2>
+<p class="text">The block-18 reading of the input object by the drawn object across the 11 logged steps. The retrieval is weak at step 0, strongest at steps 10–25, and fades towards the end of denoising. The lost case's hidden-frame remnant loses what little it had.</p>
+<figure><div class="chart" id="c-steps"></div><figcaption>Block 18, visible frames (solid) and hidden frames (dashed), by step.</figcaption></figure>
+</section>
+
+<section id="input">
+<h2>5 · The input side</h2>
+<div class="grid2">
+  <div>
+  <h3>The object pools itself across input frames</h3>
+  <p class="text note">Mean reading, by the input object in one frame, of the object in the same frame (own) and in another frame (other), × even. At blocks 1–5 the object reads itself in every frame far above even; this is the first hop of kept's main two-hop route.</p>
+  <figure><div class="chart" id="c-pool"></div></figure>
+  </div>
+  <div>
+  <h3>Which input frame the hidden object reads</h3>
+  <p class="text note">For the hidden drawn object's one-hop reading, the share on the first three input frames (start) and the centre of mass over input frames, by block (step 10). Kept reads the start almost only at blocks 1–8, where the amount is small, and the later frames at the retrieving blocks.</p>
+  <figure><div class="chart" id="c-infr"></div></figure>
+  </div>
+</div>
+</section>
+
+<section id="viewer">
+<h2>6 · Per-token viewer</h2>
+<p class="text">The one-hop map of every token, the same scheme as the E3M viewer. Top row: generated frames 0–20; bottom row: input frames 0–20. Outline: the drawn object (solid) and the reference footprint (dashed). Hidden frames have an orange border. Hover a token for its value.</p>
+<div class="viewer">
+<div class="controls">
+  <label>Case</label><div class="seg" id="v-case"></div>
+  <label>Step</label><div class="seg" id="v-step"></div>
+  <label>Block <span class="num" id="v-blk-n">18</span></label><input type="range" id="v-blk" min="0" max="29" value="18" aria-label="block">
+  <label>Map</label><div class="seg" id="v-kind"><button data-v="key" aria-pressed="true">one hop</button><button data-v="hop">k hops (block 29, step 10)</button></div>
+  <span id="v-hop-wrap" hidden><label>k <span class="num" id="v-hop-n">1</span></label> <input type="range" id="v-hop" min="1" max="8" value="1" aria-label="hops"></span>
+</div>
+<div class="tiles" id="v-tiles"></div>
+<div class="ramp"><span>≤ 1×</span><i></i><span>10×</span><span style="margin-left:auto">2000× (log scale)</span></div>
+<div class="tip" id="v-tip"></div>
+</div>
+</section>
+
+<section id="method" class="text">
+<h2>Method, checks, limits</h2>
+<dl>
+  <dt>Run</dt><dd><code>configs/e3r_key_maps.yaml</code>, GCP L4, 47.1 min per clip, ~$2.8. Logging only observes: every video is byte-identical to its E3M / E3S clip.</dd>
+  <dt>Checks</dt><dd>Per-token one-hop maps averaged over E3M's sampled tokens of each region reproduce E3M's head-averaged region masses (max relative error 1.4·10⁻⁴, correlation 1.000000; steps 0/10/30/49 × blocks 3/18/26). Hop-1 after block 0 equals the block-0 one-hop map. NaN layout of the hop maps as designed.</dd>
+  <dt>Scale</dt><dd>Both maps are multiples of an even spread; hop maps after n blocks are means over the C(n, k) choices of blocks, so values at different k are comparable, and the 0.5-residual rollout is their binomial sum.</dd>
+  <dt>Limits</dt><dd>Two cases with tracks (the E3S candidates have tracks but no screening verdict). The drawn region is a SAM2 track at one video frame per latent frame. Values are float16. The text-conditioned pass only. Attention is read, not intervened on: the causal test of this circuit is E3K (cutting block 18 redraws but does not remove the object).</dd>
+  <dt>Files</dt><dd><code>scripts/e3m/e3r_flow.py</code>, <code>e3r_frames.py</code>, <code>build_e3r.py</code>; <code>analysis/e3r_page.json</code>; <code>docs/e3m_notes.md</code> findings 27–28.</dd>
+</dl>
+</section>
+</main>
+
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const CASES = Object.keys(D.cases);
+const COL = {kept: "var(--kept)", lost: "var(--lost)", Ll9U: "var(--c3)", YMZw: "var(--c4)"};
+const F = 21, H = 30, W = 52;
+const fmt = v => (v == null || Number.isNaN(v)) ? "–" : (Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
+const $ = s => document.querySelector(s);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+// ---------- segmented controls
+function seg(el, items, value, onchange) {
+  el.innerHTML = items.map(([v, lab]) => `<button data-v="${v}" aria-pressed="${String(v) === String(value)}">${lab}</button>`).join("");
+  el.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+    el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); onchange(b.dataset.v); });
+}
+const segValue = el => el.querySelector('[aria-pressed="true"]').dataset.v;
+const stepItems = D.cases[CASES[0]].steps.map(s => [s, s]);
+
+// ---------- generic SVG line chart
+function lineChart(el, {x, series, yLabel, xLabel, yMax, xTicks, marks}) {
+  const Wd = 960, Ht = 300, m = {t: 16, r: 16, b: 38, l: 48};
+  const ymax = yMax ?? Math.max(1, ...series.flatMap(s => s.values.filter(v => v != null && !Number.isNaN(v)))) * 1.08;
+  const sx = i => m.l + (Wd - m.l - m.r) * (x.length > 1 ? i / (x.length - 1) : 0.5);
+  const sy = v => m.t + (Ht - m.t - m.b) * (1 - v / ymax);
+  const ticks = niceTicks(ymax, 5);
+  let g = `<svg viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="${yLabel}">`;
+  g += `<g class="grid">` + ticks.map(t => `<line x1="${m.l}" x2="${Wd - m.r}" y1="${sy(t)}" y2="${sy(t)}"/>`).join("") + `</g>`;
+  g += ticks.map(t => `<text x="${m.l - 6}" y="${sy(t) + 4}" text-anchor="end">${t}</text>`).join("");
+  const xt = xTicks ?? x.map((_, i) => i).filter(i => i % Math.ceil(x.length / 15) === 0);
+  g += xt.map(i => `<text x="${sx(i)}" y="${Ht - m.b + 16}" text-anchor="middle">${x[i]}</text>`).join("");
+  g += `<text x="${(m.l + Wd - m.r) / 2}" y="${Ht - 6}" text-anchor="middle">${xLabel}</text>`;
+  g += `<text transform="translate(12 ${(m.t + Ht - m.b) / 2}) rotate(-90)" text-anchor="middle">${yLabel}</text>`;
+  if (marks) for (const mk of marks) g += `<rect x="${sx(mk[0]) - 3}" y="${m.t}" width="6" height="${Ht - m.t - m.b}" fill="var(--soft)" opacity="0.9"/>`;
+  for (const s of series) {
+    const pts = s.values.map((v, i) => (v == null || Number.isNaN(v)) ? null : [sx(i), sy(Math.min(v, ymax))]);
+    let d = "", pen = false;
+    pts.forEach(p => { if (!p) { pen = false; return; } d += (pen ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); pen = true; });
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" ${s.dash ? 'stroke-dasharray="5 4"' : ""} stroke-linejoin="round"/>`;
+    if (s.dots) pts.forEach(p => { if (p) g += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${s.color}" stroke="var(--surface)" stroke-width="1.5"/>`; });
+  }
+  g += `<g class="axis"><line x1="${m.l}" x2="${Wd - m.r}" y1="${sy(0)}" y2="${sy(0)}"/></g>`;
+  g += `<line id="xh" x1="0" x2="0" y1="${m.t}" y2="${Ht - m.b}" stroke="var(--muted)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  g += `<rect x="${m.l}" y="${m.t}" width="${Wd - m.l - m.r}" height="${Ht - m.t - m.b}" fill="transparent" class="hit"/></svg>`;
+  el.innerHTML = g + `<div class="tip"></div><div class="legend">` +
+    series.map(s => `<span class="${s.dash ? "dash" : ""}" style="--sw:${s.color}">${s.name}</span>`).join("") + `</div>`;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), xh = el.querySelector("#xh");
+  el.querySelector(".hit").addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * Wd / r.width;
+    const i = Math.round((px - m.l) / (Wd - m.l - m.r) * (x.length - 1));
+    if (i < 0 || i >= x.length) return;
+    xh.setAttribute("x1", sx(i)); xh.setAttribute("x2", sx(i)); xh.setAttribute("visibility", "visible");
+    tip.style.display = "block"; tip.innerHTML = `<b>${xLabel} ${x[i]}</b><br>` + series.map(s => `${s.name}: ${fmt(s.values[i])}`).join("<br>");
+    const er = el.getBoundingClientRect();
+    tip.style.left = Math.min(e.clientX - er.left + 12, er.width - tip.offsetWidth - 4) + "px"; tip.style.top = (e.clientY - er.top - 10) + "px";
+  });
+  el.querySelector(".hit").addEventListener("mouseleave", () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); });
+}
+function niceTicks(max, n) { const raw = max / n, p = Math.pow(10, Math.floor(Math.log10(raw))), s = [1, 2, 2.5, 5, 10].find(k => k * p >= raw) * p;
+  const out = []; for (let t = 0; t <= max + 1e-9; t += s) out.push(+t.toFixed(6)); return out; }
+
+// ---------- heatmap (rows x cols) with a sequential ramp
+function mix(a, b, t) { const pa = hex(a), pb = hex(b); return `rgb(${pa.map((v, i) => Math.round(v + (pb[i] - v) * t)).join(",")})`; }
+function hex(h) { h = h.trim(); if (h.startsWith("rgb")) return h.match(/\d+/g).slice(0, 3).map(Number);
+  return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function heatmap(el, {rows, cols, value, rowLabel, colLabel, vmax, title, markRows}) {
+  const cw = 26, ch = 13, m = {t: 24, l: 36, r: 8, b: 26}, Wd = m.l + cols.length * cw + m.r, Ht = m.t + rows.length * ch + m.b;
+  const r0 = css("--ramp0"), r1 = css("--ramp1");
+  let g = `<svg viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="${title}">`;
+  g += `<text x="${m.l}" y="14" style="fill:var(--fg)">${title}</text>`;
+  rows.forEach((r, i) => { g += `<text x="${m.l - 6}" y="${m.t + i * ch + 10}" text-anchor="end" ${markRows.includes(r) ? 'style="fill:var(--lost)"' : ""}>${r}</text>`;
+    cols.forEach((c, j) => { const v = value(i, j); const t = (v == null || Number.isNaN(v)) ? null : Math.min(1, Math.log10(Math.max(v, 1)) / Math.log10(vmax));
+      g += `<rect x="${m.l + j * cw + 1}" y="${m.t + i * ch + 1}" width="${cw - 2}" height="${ch - 2}" rx="2" fill="${t == null ? "var(--soft)" : mix(r0, r1, t)}" data-i="${i}" data-j="${j}"/>`; }); });
+  cols.forEach((c, j) => { if (j % 3 === 0) g += `<text x="${m.l + j * cw + cw / 2}" y="${Ht - 12}" text-anchor="middle">${c}</text>`; });
+  g += `<text x="${m.l + cols.length * cw / 2}" y="${Ht - 1}" text-anchor="middle">${colLabel}</text></svg>`;
+  el.innerHTML = g + `<div class="tip"></div>`;
+  const tip = el.querySelector(".tip");
+  el.querySelector("svg").addEventListener("mousemove", e => { const r = e.target.closest("rect[data-i]"); if (!r) { tip.style.display = "none"; return; }
+    const i = +r.dataset.i, j = +r.dataset.j, er = el.getBoundingClientRect();
+    tip.style.display = "block"; tip.innerHTML = `${rowLabel} ${rows[i]} · ${colLabel} ${cols[j]}<br><b>${fmt(value(i, j))}×</b>`;
+    tip.style.left = Math.min(e.clientX - er.left + 12, er.width - 110) + "px"; tip.style.top = (e.clientY - er.top - 10) + "px"; });
+  el.querySelector("svg").addEventListener("mouseleave", () => tip.style.display = "none");
+}
+
+// ---------- 1. blocks
+const BLOCKS = [...Array(30).keys()];
+function drawBlocks() {
+  const step = +segValue($("#blk-step")), key = segValue($("#blk-frames"));
+  const series = CASES.filter(c => ["kept", "lost"].includes(c)).map(c => ({name: c, color: COL[c],
+    values: D.cases[c].blocks[D.cases[c].steps.indexOf(step)].map(b => b[key])}));
+  lineChart($("#c-blocks"), {x: BLOCKS, series, yLabel: "reading of the input object (× even)", xLabel: "block", marks: [[18, 0]]});
+  const top = ["kept", "lost"].map(c => D.cases[c].blocks[D.cases[c].steps.indexOf(step)]);
+  const order = [...BLOCKS].sort((a, b) => top[0][b][key] - top[0][a][key]).slice(0, 8);
+  $("#t-blocks").innerHTML = `<tr><th>block</th>${order.map(b => `<th>${b}</th>`).join("")}</tr>` +
+    ["kept", "lost"].map((c, i) => `<tr><td>${c}</td>${order.map(b => `<td class="num">${fmt(top[i][b][key])}</td>`).join("")}</tr>`).join("") +
+    `<tr><td>share landing on the drawn object, kept / lost</td>${order.map(b => `<td class="num">${(D.cases.kept.shares[D.cases.kept.steps.indexOf(step)][b].drawn).toFixed(2)} / ${(D.cases.lost.shares[D.cases.lost.steps.indexOf(step)][b].drawn).toFixed(2)}</td>`).join("")}</tr>`;
+}
+seg($("#blk-step"), stepItems, 10, drawBlocks);
+$("#blk-frames").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+  $("#blk-frames").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); drawBlocks(); });
+drawBlocks();
+
+// ---------- 2. frames x blocks, and the x-centre chart
+function drawFrames() {
+  const step = segValue($("#fr-step"));
+  for (const c of ["kept", "lost"]) {
+    const rows = D.cases[c].frames[step];
+    heatmap($("#h-" + c), {rows: [...Array(F).keys()], cols: BLOCKS, value: (i, j) => rows[i].drawn[j], rowLabel: "frame", colLabel: "block",
+      vmax: 40, title: `${c}: drawn object's reading of the input object, step ${step}`, markRows: D.cases[c].hidden});
+  }
+  const L = D.cases.lost, rows = L.frames[step];
+  lineChart($("#c-x"), {x: [...Array(F).keys()], yMax: 52, xLabel: "generated frame", yLabel: "x (tokens)", marks: L.hidden.map(f => [f, 0]),
+    series: [{name: "x-centre of the frame's reading (block 18)", color: COL.lost, values: rows.map(r => r.x[18]), dots: true},
+             {name: "drawn tower centre", color: "var(--drawn)", values: L.xCentre.drawn, dots: true},
+             {name: "reference position", color: "var(--ref)", values: L.xCentre.ref, dash: true}]});
+}
+seg($("#fr-step"), D.frameSteps.map(s => [s, s]), 10, drawFrames);
+drawFrames();
+
+// ---------- 3. hops
+const VIA = ["via visible generated object", "via hidden generated object", "via generated rest", "via input object", "via input rest"];
+function drawHops() {
+  const step = segValue($("#hop-step")), key = segValue($("#hop-region"));
+  const series = ["kept", "lost"].map(c => ({name: c, color: COL[c], values: D.cases[c].hops[step][key], dots: true}));
+  lineChart($("#c-hops"), {x: [...Array(30).keys()].map(k => k + 1), series, yLabel: "mass in exactly k hops (× even)", xLabel: "hops k",
+    xTicks: [0, 1, 2, 3, 4, 5, 7, 9, 11, 14, 19, 24, 29]});
+  const via = ["kept", "lost"].map(c => D.cases[c].hops[step][key === "drawnHid" ? "viaDrawnHid" : "viaRefHid"]);
+  const Wd = 960, bh = 18, Ht = 5 * (bh * 2 + 10) + 20, vmax = Math.max(0.5, ...via.flat()) * 1.1;
+  let g = `<svg viewBox="0 0 ${Wd} ${Ht}">`;
+  VIA.forEach((lab, j) => { const y = 10 + j * (bh * 2 + 10);
+    g += `<text x="0" y="${y + bh}" style="fill:var(--fg)">${lab}</text>`;
+    via.forEach((v, i) => { const w = 600 * v[j] / vmax;
+      g += `<rect x="260" y="${y + i * bh + 1}" width="${Math.max(0, w)}" height="${bh - 3}" rx="3" fill="${COL[["kept", "lost"][i]]}"/><text x="${264 + w}" y="${y + i * bh + 13}">${fmt(v[j])}</text>`; }); });
+  $("#c-via").innerHTML = g + `</svg><div class="legend"><span style="--sw:var(--kept)">kept</span><span style="--sw:var(--lost)">lost</span></div>`;
+}
+seg($("#hop-step"), stepItems, 10, drawHops);
+$("#hop-region").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+  $("#hop-region").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); drawHops(); });
+drawHops();
+
+// ---------- 4. steps
+{
+  const steps = D.cases.kept.steps;
+  const series = [];
+  for (const c of ["kept", "lost"]) { series.push({name: `${c}, visible`, color: COL[c], values: D.cases[c].blocks.map(b => b[18].drawnVis), dots: true});
+    series.push({name: `${c}, hidden`, color: COL[c], values: D.cases[c].blocks.map(b => b[18].drawnHid), dash: true}); }
+  lineChart($("#c-steps"), {x: steps, series, yLabel: "block-18 reading (× even)", xLabel: "step", xTicks: steps.map((_, i) => i)});
+}
+
+// ---------- 5. input side
+{
+  const pb = D.poolBlocks;
+  const series = [];
+  for (const c of ["kept", "lost"]) { series.push({name: `${c}, own frame`, color: COL[c], values: pb.map(b => D.cases[c].pooling[b].own), dots: true});
+    series.push({name: `${c}, other frames`, color: COL[c], values: pb.map(b => D.cases[c].pooling[b].other), dash: true, dots: true}); }
+  lineChart($("#c-pool"), {x: pb, series, yLabel: "input object reading the object (× even)", xLabel: "block", xTicks: pb.map((_, i) => i)});
+  const s2 = [];
+  for (const c of ["kept", "lost"]) { s2.push({name: `${c}, share on input frames 0–2`, color: COL[c], values: D.cases[c].inputFrames.map(r => r.start)});
+    s2.push({name: `${c}, centre of mass (input frame ÷ 10)`, color: COL[c], values: D.cases[c].inputFrames.map(r => r.com / 10), dash: true}); }
+  lineChart($("#c-infr"), {x: BLOCKS, series: s2, yLabel: "share · frame/10", xLabel: "block", yMax: 1});
+}
+
+// ---------- 6. viewer
+const sprites = {};
+function sprite(name) { if (!sprites[name]) { const im = new Image(); im.src = name; sprites[name] = new Promise(res => { im.onload = () => {
+  const cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height; cv.getContext("2d").drawImage(im, 0, 0);
+  res(cv.getContext("2d").getImageData(0, 0, im.width, im.height)); }; }); } return sprites[name]; }
+function unpack(b64) { const bin = atob(b64), bits = new Uint8Array(F * H * W); for (let i = 0; i < bits.length; i++) bits[i] = (bin.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1; return bits; }
+const masks = {};
+for (const c of CASES) masks[c] = {drawn: unpack(D.cases[c].masks.drawn), ref: unpack(D.cases[c].masks.ref)};
+const rampLUT = (() => { const a = hex(css("--ramp0")), b = hex(css("--ramp1")); return [...Array(256).keys()].map(p => a.map((v, i) => Math.round(v + (b[i] - v) * p / 255))); })();
+function outline(ctx, bits, f, style) {
+  ctx.strokeStyle = style.color; ctx.lineWidth = 1; ctx.setLineDash(style.dash ? [3, 2] : []);
+  const at = (y, x) => (y < 0 || y >= H || x < 0 || x >= W) ? 0 : bits[(f * H + y) * W + x];
+  ctx.beginPath();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!at(y, x)) continue;
+    if (!at(y - 1, x)) { ctx.moveTo(x * 2, y * 2); ctx.lineTo(x * 2 + 2, y * 2); }
+    if (!at(y + 1, x)) { ctx.moveTo(x * 2, y * 2 + 2); ctx.lineTo(x * 2 + 2, y * 2 + 2); }
+    if (!at(y, x - 1)) { ctx.moveTo(x * 2, y * 2); ctx.lineTo(x * 2, y * 2 + 2); }
+    if (!at(y, x + 1)) { ctx.moveTo(x * 2 + 2, y * 2); ctx.lineTo(x * 2 + 2, y * 2 + 2); } }
+  ctx.stroke(); ctx.setLineDash([]);
+}
+let viewerPixels = null;
+async function drawViewer() {
+  const c = segValue($("#v-case")), step = segValue($("#v-step")), kind = segValue($("#v-kind"));
+  const blk = +$("#v-blk").value, k = +$("#v-hop").value;
+  $("#v-blk-n").textContent = blk; $("#v-hop-n").textContent = k; $("#v-hop-wrap").hidden = kind !== "hop";
+  const img = await sprite(kind === "key" ? `${c}_key_s${step}.png` : `${c}_hops_s10.png`);
+  const row = kind === "key" ? blk : k - 1;
+  viewerPixels = {img, row};
+  const tiles = $("#v-tiles"); tiles.innerHTML = "";
+  for (let v = 0; v < 2; v++) {
+    const r = document.createElement("div"); r.className = "row";
+    r.innerHTML = `<div class="lab">${v ? "input" : "generated"}</div>`;
+    for (let f = 0; f < F; f++) {
+      const t = document.createElement("div"); t.className = "tile" + (!v && D.cases[c].hidden.includes(f) ? " hid" : "");
+      const cv = document.createElement("canvas"); cv.width = W * 2; cv.height = H * 2; const ctx = cv.getContext("2d");
+      const id = ctx.createImageData(W * 2, H * 2);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const p = img.data[((row * H + y) * img.width + (v * F + f) * W + x) * 4], col = rampLUT[p];
+        for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const o = ((y * 2 + dy) * W * 2 + x * 2 + dx) * 4; id.data[o] = col[0]; id.data[o + 1] = col[1]; id.data[o + 2] = col[2]; id.data[o + 3] = 255; } }
+      ctx.putImageData(id, 0, 0);
+      if (!v) { outline(ctx, masks[c].ref, f, {color: css("--ref"), dash: true}); outline(ctx, masks[c].drawn, f, {color: css("--drawn")}); }
+      t.appendChild(cv); t.insertAdjacentHTML("beforeend", `<span class="f">${f}</span>`);
+      cv.dataset.v = v; cv.dataset.f = f; t.appendChild(cv); r.appendChild(t);
+    }
+    tiles.appendChild(r);
+  }
+}
+$("#v-tiles").addEventListener("mousemove", e => {
+  const cv = e.target.closest("canvas"), tip = $("#v-tip"); if (!cv || !viewerPixels) { tip.style.display = "none"; return; }
+  const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * W), y = Math.floor((e.clientY - r.top) / r.height * H);
+  const v = +cv.dataset.v, f = +cv.dataset.f, c = segValue($("#v-case"));
+  const p = viewerPixels.img.data[((viewerPixels.row * H + y) * viewerPixels.img.width + (v * F + f) * W + x) * 4];
+  const val = p === 0 ? "≤ 1" : Math.pow(10, (p - 1) * D.decades / 254).toFixed(1);
+  const inD = !v && masks[c].drawn[(f * H + y) * W + x], inR = !v && masks[c].ref[(f * H + y) * W + x];
+  const vr = $("#viewer").getBoundingClientRect();
+  tip.style.display = "block"; tip.innerHTML = `${v ? "input" : "generated"} frame ${f} · token (${y}, ${x})<br><b>${val}×</b> even${inD ? " · drawn object" : ""}${inR ? " · reference" : ""}`;
+  tip.style.left = Math.min(e.clientX - vr.left + 12, vr.width - 190) + "px"; tip.style.top = (e.clientY - vr.top - 36) + "px";
+});
+$("#v-tiles").addEventListener("mouseleave", () => $("#v-tip").style.display = "none");
+seg($("#v-case"), CASES.map(c => [c, c]), "kept", drawViewer);
+seg($("#v-step"), D.spriteSteps.map(s => [s, s]), 10, drawViewer);
+$("#v-kind").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+  $("#v-kind").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); drawViewer(); });
+$("#v-blk").addEventListener("input", drawViewer); $("#v-hop").addEventListener("input", drawViewer);
+drawViewer();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { drawFrames(); drawViewer(); });
+</script>

@@ -16,11 +16,13 @@ import torch
 
 from vmem.data.tokens import (
     TokenGrid,
+    boost_queries,
     grid_query_tokens,
     knockout_keys,
     latent_frames_from_video_frames,
     map_tokens,
     mask_to_token_grid,
+    oracle_queries,
     parse_frame_ranges,
     sample_group_queries,
     select_query_tokens,
@@ -115,6 +117,32 @@ def attention_backend() -> str:
     return "torch_sdpa"
 
 
+def inject_paths(case, inject_cfg: dict) -> tuple[str, str]:
+    """hooks.inject.video and .mask are file names in the case's own media folder (next to its source video)."""
+    folder = os.path.dirname(case.source_video)
+    for key in ("video", "mask"):
+        if not inject_cfg.get(key):
+            raise ValueError(f"hooks.inject needs {key}: a file name in the case's media folder")
+    return os.path.join(folder, inject_cfg["video"]), os.path.join(folder, inject_cfg["mask"])
+
+
+def inject_target(case, inject_cfg: dict, grid: TokenGrid) -> dict:
+    """hooks.inject's target for this case: the video as the pipeline reads a source video, and its known-pixel mask
+    (an npz with "known", (T, H, W) bool at the model's frame size). Built from the INPUT only (the case's source
+    video, its camera and the requested camera: vmem.data.reproject), so AGENTS.md rule 12 holds."""
+    from vmem.data.inputs import load_source_video
+
+    vpath, mpath = inject_paths(case, inject_cfg)
+    known = np.load(mpath)["known"].astype(bool)
+    want = (grid.num_video_frames, grid.height, grid.width)
+    if known.shape != want:
+        raise ValueError(f"{mpath}: known mask {known.shape}, the clip needs {want}")
+    import hashlib
+
+    sha = {k: hashlib.sha256(Path(f).read_bytes()).hexdigest()[:16] for k, f in (("video", vpath), ("mask", mpath))}
+    return {"video": load_source_video(vpath, grid)[None], "known": known, "sha256": sha}
+
+
 def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
     """Query/object token sets for this case, or None if no hook needs them."""
     from vmem.data.inputs import load_mask
@@ -124,9 +152,25 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
     abl = hooks.get("ablation") or {}
     amaps = hooks.get("attention_maps") or {}
     agroups = hooks.get("attention_groups") or {}
-    knockout = abl.get("mode") == "mask_object_attention"
-    if not alog and not abl.get("token_mask") and not knockout and not amaps and not agroups:
+    knockout = abl.get("mode") in ("mask_object_attention", "boost_key_attention")
+    swap = abl.get("mode") == "swap_camera"
+    grid_logs = bool(hooks.get("correspondence") or hooks.get("token_states"))   # E3O: they need the token grid
+    inject_cfg = hooks.get("inject") or {}
+    if (not alog and not abl.get("token_mask") and not knockout and not amaps and not agroups and not swap
+            and not grid_logs and not inject_cfg):
         return None
+    inject = inject_target(case, inject_cfg, grid) if inject_cfg else None
+    swap_camera = None
+    if swap:
+        # The other camera is the case's own requested camera with its translations rescaled: an input of the
+        # model, never the reference view (AGENTS.md rule 12). Built by the same function as the run's camera.
+        sc = abl.get("camera_translation_scale")
+        if isinstance(sc, bool) or not isinstance(sc, (int, float)) or not sc > 0:
+            raise ValueError(f"{case.uid}: swap_camera needs ablation.camera_translation_scale > 0")
+        if float(sc) == float((cfg.get("sampling") or {}).get("camera_translation_scale", 1.0)):
+            raise ValueError(f"{case.uid}: swap_camera at the run's own camera_translation_scale ({sc}) would "
+                             "silently be a baseline run")
+        swap_camera = case_camera(case, cfg, grid, float(sc))
     hidden_lat = latent_frames_from_video_frames(parse_frame_ranges(case.hidden_frames), grid)
     q_frames = hidden_lat if (alog.get("query_frames") == "hidden" and hidden_lat) else None
 
@@ -155,6 +199,18 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
             raise ValueError(f"{case.uid}: mask_object_attention needs the input mask (source_mask)")
         abl_keys = knockout_keys(mask_to_token_grid(src, grid), grid, kind=abl.get("keys", "input_object"),
                                  seed=int(abl.get("seed", 0)))
+    boost_tokens = boost_queries(mask_to_token_grid(src, grid), grid) if (
+        abl.get("mode") == "boost_key_attention" and src is not None) else None
+    # ORACLE (AGENTS.md rule 12 exception, refused unless the config says so): queries from the REFERENCE mask
+    oracle_tokens = None
+    if abl.get("mode") == "boost_key_attention" and abl.get("queries") == "reference_footprint":
+        if abl.get("oracle") is not True:
+            raise ValueError(f"{case.uid}: ablation.queries reference_footprint uses the reference mask, which "
+                             "AGENTS.md rule 12 forbids for an ablation; set oracle: true to run it as a labelled "
+                             "oracle")
+        if ref is None:
+            raise ValueError(f"{case.uid}: queries reference_footprint needs the case's reference mask")
+        oracle_tokens = oracle_queries(mask_to_token_grid(ref, grid), grid)
 
     # Attention maps: object tokens where the object is in each video - the reference mask on the
     # generated side (logging only observes, so rule 12 allows it), the input mask on the input side -
@@ -187,21 +243,36 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
                               grid, near_radius=s["near_radius"])
         queries = sample_group_queries(groups, s["max_queries_per_group"], seed=s["seed"])
     return TokenInfo(num_frames=grid.f, per_frame=grid.per_frame, query_idx=qidx, query_frame=qfr,
-                     source_object=src_obj, ablation_tokens=abl_tokens, ablation_keys=abl_keys, query_source=qsrc,
+                     source_object=src_obj, ablation_tokens=abl_tokens, ablation_keys=abl_keys,
+                     boost_tokens=boost_tokens, oracle_tokens=oracle_tokens, query_source=qsrc,
                      height=grid.h, width=grid.w, map_tokens=chosen,
-                     groups=groups, group_queries=queries, hidden_latent=hidden_lat)
+                     groups=groups, group_queries=queries, hidden_latent=hidden_lat, swap_camera=swap_camera,
+                     inject=inject)
+
+
+def case_camera(case, cfg: dict, grid: TokenGrid, translation_scale: float) -> torch.Tensor:
+    """The camera the pipeline is given for ``case``, ``(1, 21, 12)`` bfloat16: its requested trajectory relative to
+    ``camera_reference``'s first pose (or its own), translations times ``translation_scale``, then shifted by
+    ``sampling.camera_offset`` if set, or with no translation at all under ``sampling.camera_rotation_only``. One
+    function for the run's camera and swap_camera's other camera, so the two differ only in the factor."""
+    from vmem.data.inputs import load_camera
+
+    return load_camera(case.camera, cfg["paths"]["recammaster_repo"], grid,
+                       reference=getattr(case, "camera_reference", None),
+                       translation_scale=float(translation_scale),
+                       offset=(cfg.get("sampling") or {}).get("camera_offset"),
+                       rotation_only=bool((cfg.get("sampling") or {}).get("camera_rotation_only", False))
+                       )[None].to(torch.bfloat16)
 
 
 def generate(pipe, case, cfg: dict, hooks: HookManager | None):
     """Run one clip. Returns (frames as list[PIL.Image], early_stop_step or None)."""
-    from vmem.data.inputs import load_camera, load_source_video
+    from vmem.data.inputs import load_source_video
 
     s = cfg["sampling"]
     grid = grid_from_cfg(cfg)
     video = load_source_video(case.source_video, grid)[None]          # (1, C, T, H, W)
-    camera = load_camera(case.camera, cfg["paths"]["recammaster_repo"], grid,
-                         reference=getattr(case, "camera_reference", None),
-                         translation_scale=float(s.get("camera_translation_scale", 1.0)))[None].to(torch.bfloat16)
+    camera = case_camera(case, cfg, grid, float(s.get("camera_translation_scale", 1.0)))
     neg = s.get("negative_prompt", "default")
     neg = DEFAULT_NEGATIVE_PROMPT if neg == "default" else neg
     torch.manual_seed(int(s["seed"]))

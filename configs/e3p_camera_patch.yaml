@@ -1,0 +1,76 @@
+# E3P - camera-prefix patch: which blocks turn the camera into the layout? Pre-registration: prereg/E3P.md.
+#
+# A minimal pair from Hans's E2 (hans-model-experiments, notebooks/hans_e1/PREREG.md): the former lost case at seed 1
+# loses the tower with the requested camera as given (x1.0) and keeps it in place when the camera's translations are
+# scaled by 0.1794 (prereg/E0C.md's factor); nothing else differs. Patch, not ablation: blocks 0..b encode the x0.1794
+# camera (swap_camera, the camera's only way into a block), blocks b+1..29 the x1.0 camera the run is given; the
+# smallest b that keeps the tower in place is where the camera has set the layout. Two suffix conditions give the
+# converse (x0.1794 only from block 9 / 15 on). pre_b00-29 swaps every block and must reproduce `units` exactly: the
+# check that the mode does what it says. The patched camera is the requested camera itself (an input), so AGENTS.md
+# rule 12 holds.
+#
+# Every clip stops after step 10 and its video is the step-10 clean-video estimate (hooks.tweedie.stop_after), read
+# on the tower's position (placement at step 10 matches the finished clip: E3M, Hans's check B). The swap applies at
+# every step the clip runs and in both CFG passes, as the camera does in `units`.
+inherit: base.yaml
+experiment: E3P
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<the E3 case table> (~/e3r_cases.csv), as E3M-E3D
+  uids:
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # E3M lost
+
+seeds: [1]                           # the seed where camera scale flips the outcome in Hans's E2
+
+conditions:
+  - name: baseline                   # x1.0 everywhere: the pair's lost end
+  - name: units                      # x0.1794 everywhere, through the data layer: the pair's kept end
+    override: {sampling: {camera_translation_scale: 0.1794}}
+  - name: pre_b00-02
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794, blocks: [0, 1, 2],
+                                  steps: all, branches: [cond, uncond]}}}
+  - name: pre_b00-05
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794, blocks: [0, 1, 2, 3, 4, 5],
+                                  steps: all, branches: [cond, uncond]}}}
+  - name: pre_b00-08
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [0, 1, 2, 3, 4, 5, 6, 7, 8], steps: all, branches: [cond, uncond]}}}
+  - name: pre_b00-11
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], steps: all,
+                                  branches: [cond, uncond]}}}
+  - name: pre_b00-14
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], steps: all,
+                                  branches: [cond, uncond]}}}
+  - name: pre_b00-17
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], steps: all,
+                                  branches: [cond, uncond]}}}
+  - name: pre_b00-23
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+                                           21, 22, 23], steps: all, branches: [cond, uncond]}}}
+  - name: pre_b00-29                 # every block: must equal `units` exactly (the mode check)
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794, blocks: all, steps: all,
+                                  branches: [cond, uncond]}}}
+  - name: suf_b09-29                 # the converse: x1.0 in blocks 0-8, x0.1794 from block 9 on
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+                                           28, 29], steps: all, branches: [cond, uncond]}}}
+  - name: suf_b15-29                 # x1.0 in blocks 0-14, x0.1794 from block 15 on
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], steps: all,
+                                  branches: [cond, uncond]}}}
+
+hooks:
+  tweedie:
+    steps: [10]
+    stop_after: 10                   # 11 of 50 steps; the video is the step-10 clean-video estimate
+
+compute:                             # the L4 as measured in E3D (9.1 min per step-10 preview)
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0         # a full clip; the planner scales it to 11 steps
+  vae_minutes: 1.9
+  max_usd: 2.20

@@ -264,10 +264,51 @@ def main(argv=None):
                 print(f"REFUSING: condition {j.condition!r} has sampling.camera_translation_scale = {sc!r} "
                       f"(fill it from `python -m vmem.data.cameras --scale-report`)")
                 return 2
+        ro = j.cfg["sampling"].get("camera_rotation_only", False)
+        if not isinstance(ro, bool):
+            print(f"REFUSING: condition {j.condition!r}: sampling.camera_rotation_only must be true or false, "
+                  f"got {ro!r}")
+            return 2
+        if ro and (j.cfg["sampling"].get("camera_offset") or j.cfg["sampling"].get("camera_translation_scale",
+                                                                                  1.0) != 1.0):
+            print(f"REFUSING: condition {j.condition!r}: sampling.camera_rotation_only drops every translation, so "
+                  "it cannot be combined with camera_offset or camera_translation_scale")
+            return 2
+        if j.cfg["sampling"].get("camera_offset"):
+            from vmem.data.cameras import check_offset
+            try:
+                check_offset(j.cfg["sampling"]["camera_offset"])
+            except ValueError as e:
+                print(f"REFUSING: condition {j.condition!r}: {e}")
+                return 2
+        inj = (j.cfg.get("hooks") or {}).get("inject")
+        if inj and not args.dry_run and j.case.source_video:
+            from vmem.models.recammaster import inject_paths
+            try:
+                missing = [f for f in inject_paths(j.case, inj) if not Path(f).exists()]
+            except ValueError as e:
+                print(f"REFUSING: condition {j.condition!r}: {e}")
+                return 2
+            if missing:
+                print(f"REFUSING: {j.case.uid}: hooks.inject file(s) missing: {missing}")
+                return 2
+            import numpy as np
+            shape = np.load(inject_paths(j.case, inj)[1])["known"].shape    # before the model loads
+            want = (int(j.cfg["sampling"]["num_frames"]), int(j.cfg["sampling"]["height"]),
+                    int(j.cfg["sampling"]["width"]))
+            if tuple(shape) != want:
+                print(f"REFUSING: {j.case.uid}: hooks.inject mask is {tuple(shape)}, the clip needs {want}")
+                return 2
         abl = (j.cfg.get("hooks") or {}).get("ablation")
         if abl and not abl.get("blocks"):
             print(f"REFUSING: condition {j.condition!r} has an ablation with no blocks (TODO in config?)")
             return 2
+        if abl and abl.get("mode") == "swap_camera":
+            sc = abl.get("camera_translation_scale")
+            if not isinstance(sc, (int, float)) or isinstance(sc, bool) or sc <= 0:
+                print(f"REFUSING: condition {j.condition!r} is a swap_camera ablation without a "
+                      f"camera_translation_scale > 0 (got {sc!r})")
+                return 2
         if not j.case.source_video or not j.case.camera:
             msg = (f"{j.case.uid}: no source_video/camera in {cases_cfg['table']} yet "
                    f"(case media not prepared)")

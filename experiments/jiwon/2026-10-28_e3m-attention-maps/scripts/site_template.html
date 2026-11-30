@@ -1,0 +1,2029 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E3M Attention Findings</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one document, four in-page tabs. Each tab is a column of items: figure first, its reading under it. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --ink: #14171a; --ink-2: #4a5058; --muted: #7b828b;
+  --line: #e2e5e9; --axis: #c3c7cc; --kept: #2a78d6; --lost: #eb6834; --query: #eda100;
+  --hidden-wash: rgba(237, 161, 0, 0.18);
+  --heat: 42, 120, 214; --cell-lo: #f3f6fa; --hi: #256abf; --mid: #f0efec; --lo: #e34948;
+  --s1: #0b6e52; --s2: #1baf7a; --s3: #8ed8bb; --s4: #b9bec5; --s5: #e3e5e8;
+  --navh: 50px;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101214; --surface: #171a1d; --ink: #eef0f2; --ink-2: #b9bfc6; --muted: #858c94; --line: #262b30; --axis: #3a4047;
+    --kept: #3987e5; --lost: #d95926; --query: #c98500; --hidden-wash: rgba(201, 133, 0, 0.22);
+    --heat: 92, 160, 240; --cell-lo: #1d2226; --hi: #3987e5; --mid: #383835; --lo: #e66767;
+    --s1: #5fd3a6; --s2: #1f9e72; --s3: #17604a; --s4: #4a5058; --s5: #2a2f34; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101214; --surface: #171a1d; --ink: #eef0f2; --ink-2: #b9bfc6; --muted: #858c94; --line: #262b30; --axis: #3a4047;
+  --kept: #3987e5; --lost: #d95926; --query: #c98500; --hidden-wash: rgba(201, 133, 0, 0.22);
+  --heat: 92, 160, 240; --cell-lo: #1d2226; --hi: #3987e5; --mid: #383835; --lo: #e66767;
+  --s1: #5fd3a6; --s2: #1f9e72; --s3: #17604a; --s4: #4a5058; --s5: #2a2f34; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font-body); }
+
+/* tabs */
+.nav { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
+.nav .inner { max-width: 1160px; margin: 0 auto; height: var(--navh); display: flex; align-items: stretch; gap: 2px; overflow-x: auto; scrollbar-width: none;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.nav .brand { font: 500 12px var(--font-data); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; margin-right: 14px; white-space: nowrap; }
+.nav a { display: flex; align-items: center; gap: 6px; padding: 0 12px; color: var(--ink-2); text-decoration: none; font-weight: 500; font-size: 14px;
+  border-bottom: 2px solid transparent; white-space: nowrap; }
+.nav a:hover { color: var(--ink); }
+.nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
+.nav a small { font: 500 11px var(--font-data); color: var(--muted); }
+.nav a:focus-visible { outline: 2px solid var(--kept); outline-offset: -2px; }
+
+/* page column */
+.pg { max-width: 1160px; margin: 0 auto; padding-block: 30px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 44px; }
+.eyebrow { font: 500 12px/1.3 var(--font-data); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: clamp(26px, 3.8vw, 36px); line-height: 1.12; font-weight: 600; margin: 6px 0 8px; text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font-size: 21px; line-height: 1.25; font-weight: 600; margin: 0; text-wrap: balance; }
+h3 { font-size: 14px; font-weight: 600; margin: 0; }
+h3 small { font-weight: 400; color: var(--muted); }
+p { margin: 0; max-width: 72ch; color: var(--ink-2); }
+p strong { color: var(--ink); font-weight: 600; }
+section { display: grid; gap: 14px; min-width: 0; }
+.lede { font-size: 16.5px; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 12.5px/1.5 var(--font-data); color: var(--muted); margin-top: 8px; }
+.facts b { color: var(--ink-2); font-weight: 500; }
+.id { font: 500 11px var(--font-data); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; letter-spacing: .04em; margin-right: 8px; white-space: nowrap; vertical-align: 2px; }
+.head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 0; }
+.reading { display: grid; gap: 8px; border-left: 3px solid var(--axis); padding: 2px 0 2px 14px; }
+.reading p { color: var(--ink); }
+.caveat { border-left: 3px solid var(--lost); padding: 3px 0 3px 12px; font-size: 13.5px; color: var(--ink-2); max-width: 86ch; }
+.caveat strong { color: var(--ink); }
+.cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 3px; min-width: 0; }
+.card .tag { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.card code { font: 12px/1.4 var(--font-data); color: var(--ink-2); overflow-wrap: anywhere; }
+.card .meta { font-size: 13px; color: var(--muted); }
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+@media (max-width: 380px) { .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); } }
+.panel { display: grid; gap: 6px; min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend .line { width: 18px; height: 0; border-top: 2px solid; display: inline-block; }
+.swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+.chip { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 5px; }
+.readout { font-size: 13.5px; color: var(--ink); border-left: 3px solid var(--axis); padding: 2px 0 2px 12px; max-width: 82ch; }
+.note { font-size: 12.5px; color: var(--muted); max-width: 86ch; }
+.scale { display: flex; align-items: center; gap: 8px; font: 11.5px var(--font-data); color: var(--muted); flex-wrap: wrap; }
+.scale .bar { width: 140px; height: 8px; border-radius: 2px; border: 1px solid var(--line); }
+ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); max-width: 80ch; }
+.divider { border: 0; border-top: 1px solid var(--line); margin: 0; }
+.group-title { font: 500 12px var(--font-data); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+/* controls */
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { font: 500 12.5px var(--font-body); color: var(--ink-2); background: transparent; border: 0; padding: 5px 10px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.ctl .name { font: 500 11.5px var(--font-data); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+select { font: 13px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+select:disabled { color: var(--muted); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--kept); outline-offset: 2px; }
+
+/* charts and tiles */
+svg text { fill: var(--muted); font: 11px var(--font-body); font-variant-numeric: tabular-nums; }
+svg .axis path, svg .axis line { stroke: var(--axis); }
+svg .grid line { stroke: var(--line); }
+svg .grid path { display: none; }
+svg .ref { stroke: var(--axis); stroke-width: 1; }
+svg .band { fill: var(--ink); opacity: .05; }
+svg .bandlabel { fill: var(--ink-2); font-size: 10.5px; }
+canvas { width: 100%; height: auto; aspect-ratio: 52 / 30; display: block; border-radius: 3px; background: var(--line); }
+figure { margin: 0; display: grid; gap: 2px; min-width: 0; }
+figcaption { font: 10.5px var(--font-data); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip { display: grid; grid-template-columns: 110px repeat(7, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.strip .lab { font-size: 12px; color: var(--ink-2); line-height: 1.3; }
+.strip .colhead { font: 10.5px var(--font-data); color: var(--muted); }
+@media (max-width: 640px) { .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } .strip .lab, .strip .colhead:first-child { grid-column: 1 / -1; } }
+.sbs { overflow-x: auto; }
+.sbs table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; min-width: 680px; width: 100%; }
+.sbs th, .sbs td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--line); }
+.sbs th:first-child, .sbs td:first-child { text-align: left; color: var(--ink-2); }
+.sbs thead th { color: var(--ink-2); font-weight: 500; vertical-align: bottom; }
+.sbs thead th.k { border-top: 3px solid var(--kept); } .sbs thead th.l { border-top: 3px solid var(--lost); }
+.sbs td.sub { padding-left: 22px; color: var(--muted); }
+.sbs tr.main td { font-weight: 600; color: var(--ink); }
+.wide { overflow-x: auto; }
+.wide img { width: 100%; display: block; border-radius: 4px; }
+.tooltip { position: fixed; pointer-events: none; z-index: 20; background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 6px; padding: 7px 10px; font: 12px/1.45 var(--font-body); box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; font-variant-numeric: tabular-nums; }
+
+/* synced video groups */
+.vgroup { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.vbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; background: var(--surface); padding-block: 4px 8px; border-bottom: 1px solid var(--line); }
+.vbar button, .vbar select { font: 500 13px var(--font-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.scrub { position: relative; flex: 1 1 240px; min-width: 180px; height: 28px; display: flex; align-items: center; }
+.scrub input { width: 100%; position: relative; z-index: 2; background: transparent; accent-color: var(--ink); }
+.scrub .hid { position: absolute; top: 6px; bottom: 6px; background: var(--hidden-wash); border-left: 2px solid var(--query); border-radius: 2px; z-index: 1; }
+.fno { font: 500 13px var(--font-data); min-width: 11ch; color: var(--ink-2); }
+.fno b { color: var(--ink); }
+.fno .tag { color: var(--query); font-weight: 600; }
+.clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.clip { display: grid; gap: 6px; min-width: 0; }
+.clip video { width: 100%; aspect-ratio: 832 / 480; background: #000; border-radius: 4px; display: block; }
+.clip .name { font-weight: 600; font-size: 13.5px; }
+.clip .name small { display: block; font-weight: 400; color: var(--muted); font-family: var(--font-data); font-size: 11.5px; }
+
+/* map explorer */
+.xbar { position: sticky; top: calc(var(--navh) + env(safe-area-inset-top, 0px)); z-index: 5; background: var(--bg);
+  padding-block: 10px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+.nudge { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-size: 15px; line-height: 1; }
+.xbar input[type=range] { width: min(190px, 42vw); accent-color: var(--ink); }
+.xbar output { font: 600 14px var(--font-data); min-width: 2.2ch; text-align: right; }
+.xinfo { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.status { font: 12px var(--font-data); color: var(--muted); }
+.xgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+@media (max-width: 640px) { .xgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.xgrid figure.query canvas { box-shadow: 0 0 0 2px var(--query); }
+.xgrid figure.gone figcaption { color: var(--ink-2); }
+.peak { font: 12px var(--font-data); color: var(--ink-2); }
+.defs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 13.5px; max-width: 96ch; }
+.defs dt { font-weight: 600; color: var(--ink); }
+.defs dd { margin: 0; color: var(--ink-2); }
+@media (max-width: 640px) { .defs { grid-template-columns: minmax(0, 1fr); } .defs dd { margin-bottom: 6px; } }
+.sketch { width: 100%; max-width: 560px; height: auto; display: block; }
+.sketch .sk-frame { fill: var(--surface); stroke: var(--axis); }
+.sketch .sk-query { fill: var(--query); fill-opacity: .35; stroke: var(--query); stroke-width: 2; }
+.sketch .sk-own { fill: none; stroke: var(--query); stroke-width: 2; stroke-dasharray: 5 4; }
+.sketch .sk-object { fill: none; stroke: var(--ink); stroke-width: 2; }
+.sketch .sk-line { stroke: var(--ink-2); stroke-width: 1.5; fill: none; }
+.sketch .sk-head { fill: var(--ink-2); }
+.sketch .sk-label { fill: var(--ink-2); font: 600 12px var(--font-body); }
+.sketch .sk-small { fill: var(--muted); font: 11px var(--font-body); }
+.egrid-wrap { overflow-x: auto; }
+.egrid { display: grid; grid-template-columns: 64px repeat(21, minmax(34px, 1fr)); gap: 2px; align-items: center; min-width: 820px; }
+.egrid canvas { border-radius: 2px; }
+.egrid .lab { font: 11px var(--font-data); color: var(--ink-2); }
+.egrid .colhead { font: 10px var(--font-data); color: var(--muted); text-align: center; }
+.sbs.kv table { min-width: 620px; font-size: 12px; }
+.sbs.kv td, .sbs.kv th { padding: 3px 8px; text-align: center; }
+.sbs.kv td:first-child { text-align: left; white-space: nowrap; }
+.sbs.kv tr.grp td { font-weight: 600; color: var(--ink); background: var(--bg); text-align: left; padding-top: 10px; }
+.sbs.kv td.na { color: var(--muted); }
+/* findings first, evidence under them */
+.item { display: grid; gap: 14px; min-width: 0; }
+.finding { display: grid; gap: 6px; border-left: 3px solid var(--ink); padding: 2px 0 2px 14px; }
+.finding h2 { max-width: 60ch; }
+.finding p { color: var(--ink); max-width: 80ch; }
+.nav a b { font: 600 12px var(--font-data); color: var(--muted); }
+.nav a[aria-current="page"] b { color: var(--ink); }
+/* E3K conditions */
+:root { --map-bg: #f4f6f8; --map-lo: #d3e2f4; --map-hi: #0b3a82; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --map-bg: #15181b; --map-lo: #1f3a5a; --map-hi: #d2e8ff; } }
+:root[data-theme="dark"] { --map-bg: #15181b; --map-lo: #1f3a5a; --map-hi: #d2e8ff; }
+:root { --c-base: #5b6470; --c-b18: #c2417a; --c-b1525: #7a4cd9; --c-rand: #1b9e6e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --c-base: #aab1b9; --c-b18: #e3679b; --c-b1525: #a07ff0; --c-rand: #3cc48d; } }
+:root[data-theme="dark"] { --c-base: #aab1b9; --c-b18: #e3679b; --c-b1525: #a07ff0; --c-rand: #3cc48d; }
+.tiles { display: grid; grid-template-columns: 128px repeat(6, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.tiles img { width: 100%; aspect-ratio: 52 / 30; display: block; border-radius: 3px; background: var(--line); }
+.tiles .lab { font-size: 12px; color: var(--ink-2); line-height: 1.3; }
+.tiles .colhead { font: 10.5px var(--font-data); color: var(--muted); }
+.tiles .colhead.hid { color: var(--query); }
+.tiles .sep { grid-column: 1 / -1; height: 6px; }
+@media (max-width: 640px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tiles .lab, .tiles .sep { grid-column: 1 / -1; } .tiles .colhead:first-child { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Pages"><div class="inner">
+  <span class="brand">E3M</span>
+  <a href="#outputs"><b>1</b> Outputs &amp; maps</a>
+  <a href="#blocks"><b>2</b> Which blocks</a>
+  <a href="#when"><b>3</b> When &amp; how much</a>
+  <a href="#flow"><b>4</b> Flow</a>
+  <a href="#causal"><b>5</b> Causal test</a>
+  <a href="#early"><b>6</b> Early blocks</a>
+  <a href="#appendix">Appendix</a>
+</div></nav>
+
+<!-- ============================================================== 1. outputs and the maps -->
+<main class="pg" id="p-outputs">
+  <header>
+    <div class="eyebrow"><span class="id">R1</span>E3M · ReCamMaster on PersistBench</div>
+    <h1>Where ReCamMaster looks for a hidden object</h1>
+    <p class="lede">Self-attention logged while generating two clips: one keeps the object after it leaves the input view, one loses it.</p>
+    <div class="facts"><span><b>ReCamMaster</b> fcf98bc</span><span><b>repo</b> 8863939</span><span><b>seed</b> 0</span><span><b>50 steps</b>, CFG 5</span><span><b>GPU</b> L4</span></div>
+  </header>
+  <div class="cases" id="r-cases"></div>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">1.1</div>
+      <h2>Kept stays on the requested view; former lost turns away</h2>
+      <p>Both requested cameras hold nearly still while the input cameras pan. The kept output stays on its building for the whole clip. The former lost output starts turning in its first frames and slides the tower out of view before the hidden frames: a camera-following failure. It is an important failure case to study, but we do not know that it is the only kind. Wherever a later page measures this case's object region, that is where the requested view has the tower, which the output no longer draws there after generated frame ~2.</p>
+    </div>
+    <div class="head"><span class="id">E3M</span><h3>Input, output, requested view <small>shaded: hidden frames</small></h3></div>
+    <div id="v-e3m" style="display:grid; gap:20px"></div>
+    <div class="figure">
+      <div class="head"><span class="id">F9</span><h3>Where each output draws the object <small>yellow: tracked · cyan: requested</small></h3></div>
+      <div class="wide"><img src="__TRACKFIG__" alt="Tracked object in the kept and former lost outputs, latent frames 0 to 18, with the requested position outlined" style="min-width:900px"></div>
+      <div class="sbs"><table>
+        <thead><tr><th></th><th>video frame 0</th><th>16</th><th>24</th><th>32</th><th>40</th><th>48</th><th>64</th><th>80</th></tr></thead>
+        <tbody>
+          <tr><td>Kept: requested camera, ° from the input's first pose</td><td>7.1</td><td>6.4</td><td>5.7</td><td>5.0</td><td>4.4</td><td>4.0</td><td>3.4</td><td>3.2</td></tr>
+          <tr><td>Kept: input camera</td><td>0</td><td>9.3</td><td>18.1</td><td>29.1</td><td>37.9</td><td>45.5</td><td>57.5</td><td>62.1</td></tr>
+          <tr><td>Former lost: requested camera</td><td>1.1</td><td>2.3</td><td>3.3</td><td>4.1</td><td>4.0</td><td>3.1</td><td>1.5</td><td>3.1</td></tr>
+          <tr><td>Former lost: input camera</td><td>0</td><td>1.0</td><td>1.1</td><td>4.2</td><td>10.7</td><td>20.2</td><td>43.9</td><td>55.3</td></tr>
+        </tbody></table></div>
+      <div class="sbs"><table>
+        <thead><tr><th>latent frame</th><th>0</th><th>2</th><th>4</th><th>6</th><th>8</th><th>10</th><th>12</th><th>14</th><th>hidden 16–20</th></tr></thead>
+        <tbody>
+          <tr><td>Kept: overlap of the output's object with the requested position</td><td>0.40</td><td>0.43</td><td>0.49</td><td>0.53</td><td>0.59</td><td>0.52</td><td>0.48</td><td>0.41</td><td>0.35–0.41</td></tr>
+          <tr><td>Former lost: overlap with the requested position</td><td>0.86</td><td>0.43</td><td>0.13</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+          <tr><td>Former lost: tower tokens in the output</td><td>205</td><td>211</td><td>222</td><td>270</td><td>319</td><td>390</td><td>196</td><td>61</td><td>30 → 0</td></tr>
+        </tbody></table></div>
+      <p class="note">The kept output's building sits about 3 tokens from the requested position from frame 0 on (the output's frame 0 copies the input view). The former lost output starts sliding the tower right when the input (0.4° at video frame 8) and requested (1.4°) cameras are both still, meets the input's tower position around latent frames 11–14 and loses it from view: 30 tokens of tower or fewer in the hidden frames, none by frame 20. Why it drifts is open: its requested camera is almost identical to the input's start, and our camera convention could also be at fault; generating it once with the other convention would tell.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">F8</span><h3>The requested position on the output's frames <small>rows: input, requested, output</small></h3></div>
+      <div class="wide"><img src="__LOSTFIG__" alt="Former lost case, latent frames 0 to 14: input, requested view and generated output, with the requested tower position outlined" style="min-width:720px"></div>
+      <div class="wide"><img src="__KEPTFIG__" alt="Kept case, latent frames 0 to 20: input, requested view and generated output, with the requested object position outlined" style="min-width:720px"></div>
+      <p class="note">Former lost (top): only latent frames 0–2 have the tower inside its requested position; from about frame 4 the tower slides right and the region holds rock and the input's railing and people (similarity to the requested view inside the region falls from 0.46 at frame 0 to about 0 from frame 10). Kept (bottom): the white building stays inside the outline in every frame, so the kept measurements are at the right place.</p>
+    </div>
+  </article>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">1.2</div>
+      <h2>The layout is set early in sampling</h2>
+      <p>The model's running estimate of the finished clip (its denoised prediction, saved at steps 10, 25 and 40) already shows each final layout at step 10; later steps add detail such as the people and the textures. So the former lost camera drift is decided early in sampling, in line with the attention patterns on pages 2 and 3, which are already there at step 0.</p>
+    </div>
+    <div class="head"><span class="id">E1</span><h3>The model's estimate at steps 10, 25 and 40, and the final output</h3></div>
+    <div id="v-est" style="display:grid; gap:20px"></div>
+  </article>
+
+  <article class="item" id="x">
+    <div class="finding">
+      <div class="eyebrow">1.3</div>
+      <h2>The attention maps</h2>
+      <p>What one region of a generated frame attends to, over every token of both videos, as saved during sampling. The findings on the next pages are measured from these maps.</p>
+    </div>
+    <dl class="defs">
+      <dt>What a map shows</dt>
+      <dd><b>Queries:</b> the tokens of one region in one generated frame (up to 256 of them, sampled). <b>Keys:</b> every token of both videos, the 21 generated and the 21 input frames, which the model attends over jointly. Each tile colours a key token by the attention weight (after softmax) the region's queries give it, averaged over those query tokens and over the 12 heads, in the text-conditioned pass, as a multiple of an even share (1 / 65,520: every key of both videos weighted the same).</dd>
+      <dt>Token</dt>
+      <dd>One 16 × 16-pixel patch through one latent frame (4 video frames); a frame is 30 × 52 tokens, a video 21 frames.</dd>
+      <dt>Object</dt>
+      <dd>Tokens where at least a quarter of the pixels are the object in any of the latent frame's 4 video frames. On the generated video it comes from the requested view's mask (where the object should be); on the input video, from the input's own mask. Both are the dataset's masks.</dd>
+      <dt>Near ring</dt>
+      <dd>Tokens within 2 tokens of the object (a 5 × 5 neighbourhood), not on it.</dd>
+      <dt>Background</dt>
+      <dd>Every other token of that frame.</dd>
+      <dt>Visible frames 2 and 6 · hidden frame 18</dt>
+      <dd>In generated latent frames 2 and 6 the input still shows the object; frame 18 falls in the hidden window (the input no longer shows it). Frame 2 is also the last frame where the former lost output draws the tower at its requested position.</dd>
+    </dl>
+    <div class="xbar" role="group" aria-label="Map controls">
+      <div class="ctl"><span class="name">Case</span><div class="seg" id="x-case"></div></div>
+      <div class="ctl"><label class="name" for="x-region">Region</label><select id="x-region"></select></div>
+      <div class="ctl"><label class="name" for="x-block">Block</label>
+        <button class="nudge" type="button" data-k="block" data-d="-1" aria-label="Previous block">−</button>
+        <input type="range" id="x-block" min="0" max="29" step="1" value="18">
+        <button class="nudge" type="button" data-k="block" data-d="1" aria-label="Next block">+</button>
+        <output id="x-blockval">18</output></div>
+      <div class="ctl"><label class="name" for="x-step">Step</label>
+        <button class="nudge" type="button" data-k="step" data-d="-1" aria-label="Previous saved step">−</button>
+        <input type="range" id="x-step" min="0" max="10" step="1" value="2">
+        <button class="nudge" type="button" data-k="step" data-d="1" aria-label="Next saved step">+</button>
+        <output id="x-stepval">10</output></div>
+      <div class="ctl"><span class="name">View</span><div class="seg" data-view-toggle role="group" aria-label="How attention is drawn"></div></div>
+    </div>
+    <div class="xinfo"><div class="scale" id="x-scale"></div><span class="status" id="x-status" aria-live="polite"></span></div>
+    <div class="figure">
+      <div class="head"><span class="id">X1</span><span class="peak" id="x-peak"></span></div>
+      <h3>Input video</h3><div class="xgrid" id="x-in"></div>
+      <h3 id="x-genh">Generated video</h3><div class="xgrid" id="x-gen"></div>
+    </div>
+    <p class="note">Color: attention above an even share; at or below it is left clear. View: the map alone, or over the frame turned grey. Outline: the object (the input's mask on input tiles; the requested view's mask on generated tiles, which for former lost is not where the output draws the tower after frame ~2). Amber: the chosen region and its frame. Over the frame, generated tiles show the final frames for orientation; the attention was computed on the partly denoised video at the chosen step. Values are multiples of an even share over all 65,520 keys, stored on a log scale in steps of about 3%, at the 11 saved steps. Maps for the other 58 saved regions (every frame's object, near ring and background) and the single-head maps are in the saved data but not in this viewer.</p>
+  </article>
+</main>
+
+<!-- ============================================================== 2. which blocks -->
+<main class="pg" id="p-blocks" hidden>
+  <header>
+    <div class="eyebrow">2 · which blocks</div>
+    <h1>Which blocks find the hidden object</h1>
+    <p>Where in the network. We first asked whether the hidden frames look at the input's object at all (2.1), checked that it is the object and not just the same position (2.2), looked at the map itself (2.3), narrowed it down to blocks (2.4) and single heads (2.5), and checked what block 18 writes (2.6). Kept case, step 10, unless a figure says otherwise.</p>
+  </header>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">2.1</div>
+      <h2>Block 18 looks at the input's object the most</h2>
+      <p>R measures how much more the spot where the object should be looks at the input's object than the rest of the frame does; P checks that this follows the object rather than a place on screen (both defined under the figure). In the kept case R is above 2 in every block from 1 on and highest at block 18 (31), at every early step. Former lost R is 0.4–3.5, measured at the requested-view position.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">R3</span><h3>R and P, by block</h3></div>
+      <div class="legend" id="r-legend-cases"></div>
+      <div class="grid2">
+        <div class="panel"><h3>R, retrieval ratio</h3><div id="r-chart-r"></div></div>
+        <div class="panel"><h3>P, position-matched ratio</h3><div id="r-chart-p"></div></div>
+      </div>
+      <dl class="defs">
+        <dt>R, retrieval ratio</dt>
+        <dd>Take the hidden frames. Their <b>object region</b> is where the object should be drawn; their <b>background region</b> is the rest of the same frames. For each, add up the attention that lands on the input's object, in every input frame that shows it. R = the object region's amount ÷ the background region's. R = 1: the object region looks at the input's object no more than the rest of the frame does. R = 31: thirty-one times more.</dd>
+        <dt>P, position-matched ratio</dt>
+        <dd>Only the input tokens at the same screen positions as the hidden frames' object region, and only positions the input's object passes through (covered in some input frames, empty in others). P = the object region's attention per token there in frames where the object is present ÷ in frames where it is absent. The positions are the same on both sides, so a liking for a place on screen cancels out: P above 1 means the attention goes with the object, not with the spot.</dd>
+      </dl>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">R4</span><h3>R at every step <small>rows: steps · columns: blocks</small></h3></div>
+      <div class="scale" id="r-scale-r"></div>
+      <div class="grid2">
+        <div class="panel"><h3>Kept</h3><div id="r-heat-kept"></div></div>
+        <div class="panel"><h3>Former lost</h3><div id="r-heat-lost"></div></div>
+      </div>
+      <p class="note">Blue: the object region reads the input's object more than the background region does. Red: less.</p>
+    </div>
+  </article>
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">2.2</div>
+      <h2>Early blocks read by position, middle blocks read the object</h2>
+      <p>Kept, step 10: in blocks 0–9 the input tokens at the region's own position (object excluded) get more attention for their area than the object does (block 4: 5.2× against 2.4×). From block 10 to 26 the object gets more in all but blocks 12 and 20, most at block 18 (8.5× against 3.9×); blocks 27–28 lean back to position. Position is read in every block (2–7×), which is ordinary local attention; what the middle blocks add is the object.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">B1</span><h3>Own position vs the object, by block</h3></div>
+      <div class="controls"><div class="ctl"><span class="name">Step</span><div class="seg" id="b1-step"></div></div></div>
+      <div class="legend" id="b1-legend"></div>
+      <div class="grid2">
+        <div class="panel"><h3><span class="swatch" style="background:var(--kept)"></span> Kept</h3><div id="b1-kept"></div></div>
+        <div class="panel"><h3><span class="swatch" style="background:var(--lost)"></span> Former lost</h3><div id="b1-lost"></div></div>
+      </div>
+      <svg class="sketch" viewBox="0 0 560 150" role="img" aria-label="Sketch: the hidden frame's object region reads an input frame; its own position is the same spot on screen, the object is wherever it is in that frame">
+        <defs><marker id="sk-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="sk-head"/></marker></defs>
+        <text x="10" y="13" class="sk-label">generated frame 18 (hidden)</text>
+        <rect x="10" y="20" width="200" height="112" rx="3" class="sk-frame"/>
+        <rect x="70" y="58" width="52" height="40" class="sk-query"/>
+        <text x="96" y="122" text-anchor="middle" class="sk-small">object region (the queries)</text>
+        <path d="M 222 78 L 306 78" class="sk-line" marker-end="url(#sk-arrow)"/>
+        <text x="264" y="70" text-anchor="middle" class="sk-small">reads</text>
+        <text x="320" y="13" class="sk-label">input frame t</text>
+        <rect x="320" y="20" width="200" height="112" rx="3" class="sk-frame"/>
+        <rect x="380" y="58" width="52" height="40" class="sk-own"/>
+        <text x="406" y="122" text-anchor="middle" class="sk-small">own position: the same spot</text>
+        <ellipse cx="482" cy="66" rx="22" ry="17" class="sk-object"/>
+        <text x="482" y="40" text-anchor="middle" class="sk-small">the object, here</text>
+      </svg>
+      <dl class="defs">
+        <dt>Own position</dt>
+        <dd>In the input frame being read, the tokens at the same place on screen (same rows and columns) as the hidden frame's object region, minus any the object covers there. Reading it means looking at a fixed spot, whatever is in it.</dd>
+        <dt>On the object</dt>
+        <dd>The tokens the input's object covers in that frame, wherever it has moved to.</dd>
+        <dt>× the area read</dt>
+        <dd>The share of that frame's attention on those tokens ÷ the share of the frame they cover; 1 = no preference. Averaged over the input frames that show the object. Former lost is measured at the requested-view position.</dd>
+      </dl>
+    </div>
+  </article>
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">2.3</div>
+      <h2>The attention follows the object as it moves</h2>
+      <p>The object slides right as the input camera turns, and the attention of hidden frame 18's object region slides with it. The background region of the same generated frame, the control, does not.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">F2</span><h3>What hidden frame 18 reads in the input <small>block 18</small></h3></div>
+      <div class="controls"><div class="ctl"><span class="name">View</span><div class="seg" data-view-toggle role="group" aria-label="How attention is drawn"></div></div><div class="scale" id="scale-kept"></div></div>
+      <div class="strip" id="strip-kept"></div>
+      <p class="note">Each tile is one input frame; the outline is the object, the ring marks where attention peaks in that frame.</p>
+    </div>
+  </article>
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">2.4</div>
+      <h2>Following peaks at block 18 and in mid-sampling</h2>
+      <p>Median of blocks 15–25: 3.8 at step 0, about 7.5 at steps 20–30, 3.3 at step 49; block 18 reaches 13 at step 5. Present while the generated video is still pure noise. An outside analysis of ReCamMaster (MVTrack4Gen, arXiv 2606.26087) also finds its cross-view correspondence peaking around layer 18.</p>
+    </div>
+    <div class="figure">
+      <div class="legend" id="legend-follow"></div>
+      <div class="grid2">
+        <div class="panel"><div class="head"><span class="id">F3</span><h3>Following, by block</h3></div><div id="chart-follow-block"></div></div>
+        <div class="panel"><div class="head"><span class="id">F4</span><h3>Following, by step</h3></div><div id="chart-follow-step"></div></div>
+      </div>
+      <p class="note">Following score: attention on the object's position in the same input frame, divided by attention on the object's positions taken from other frames. A preference for a fixed spot gives exactly 1, so position alone cannot produce it. Former lost lines are measured where the requested view has the tower, which the output no longer draws there.</p>
+    </div>
+  </article>
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">2.5</div>
+      <h2>Many heads follow the object in kept, none in former lost</h2>
+      <p>Strongest: block 18 heads 5, 8, 10 and 11, and block 22 head 4. The former lost heads that land on the tower hold one spot (following score about 1).</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">F12</span><h3>Following, by head</h3></div>
+      <div class="grid2">
+        <div class="panel"><h3><span class="swatch" style="background:var(--kept)"></span> Kept</h3><div id="fh-kept"></div></div>
+        <div class="panel"><h3><span class="swatch" style="background:var(--lost)"></span> Former lost</h3><div id="fh-lost"></div></div>
+      </div>
+      <div class="scale" id="fh-scale"></div>
+      <div class="readout" id="fh-readout"></div>
+    </div>
+  </article>
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">2.6</div>
+      <h2>Block 18 pushes the hidden region toward the input's object</h2>
+      <p>Cosine 0.81–0.90 at steps 0–20 in the hidden frames, above the visible frames (0.61–0.80). Former lost: 0.14–0.44 over the same steps, reaching the kept level only by steps 30–40.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">R8</span><h3>Block 18's output vs the input's object, by step</h3></div>
+      <div class="legend" id="r-legend-write"></div>
+      <div id="r-chart-write"></div>
+      <p class="note">Cosine between what block 18's attention adds to the generated object (object minus background) and the input object's direction in the same block. 1 means it pushes the generated object toward the input's object.</p>
+    </div>
+  </article>
+</main>
+
+<!-- ============================================================== 3. when and how much -->
+<main class="pg" id="p-when" hidden>
+  <header>
+    <div class="eyebrow">3 · when and how much</div>
+    <h1>When the hidden frames read the input, and how much</h1>
+    <p>Where in the video. With the blocks known, we followed the object through time: which input frames each generated frame reads (3.1), how firmly it holds on once the object is hidden and what else it reads (3.2–3.5), how this shifts during sampling (3.6), and why former lost differs (3.7). Block 18, step 10, unless a figure says otherwise.</p>
+  </header>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">3.1</div>
+      <h2>Visible frames read the present; hidden frames read the past</h2>
+      <p>Kept: while the input shows the object, each generated frame's object region reads the same-moment input frame and its neighbours; once hidden, it reads the frames where the object was last seen. The model's frame numbering (RoPE) favours earlier input frames for late generated frames, so the same-moment alignment is learned, not positional.</p>
+    </div>
+    <div class="figure">
+      <div class="controls">
+        <div class="ctl"><span class="name">Block</span><div class="seg" id="m-block"></div></div>
+        <div class="ctl"><span class="name">Step</span><div class="seg" id="m-step"></div></div>
+        <div class="ctl"><span class="name">Region</span><div class="seg" id="m-region"></div></div>
+      </div>
+      <p class="note">These selectors drive F6, F7 and F10.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">F6</span><h3>Which input frames each generated frame reads <small>rows: generated · columns: input</small></h3></div>
+      <div class="grid2">
+        <div class="panel"><h3><span class="swatch" style="background:var(--kept)"></span> Kept</h3><div id="matrix-kept"></div></div>
+        <div class="panel"><h3><span class="swatch" style="background:var(--lost)"></span> Former lost</h3><div id="matrix-lost"></div></div>
+      </div>
+      <div class="scale" id="scale-matrix"></div>
+      <div class="readout" id="matrix-readout"></div>
+      <p class="note">Each row is one generated frame's region (the tokens doing the reading); each column is one input frame (what they read); darker = a larger share of that row's attention on the input. The coloured bar above the columns marks the input frames that show the object; the amber line separates the hidden rows. The diagonal is the same moment: generated frame t reading input frame t.</p>
+    </div>
+  </article>
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">3.2</div>
+      <h2>Kept holds on to the object; former lost lets go early</h2>
+      <p>Kept: 34–43% of the object region's attention on the input's object through frame 13, 17–27% in the hidden frames (chance about 2%); its background stays near 1%. Former lost: 58% at frame 0, under 10% by frame 6, while the background region of the same frames picks the tower up.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">F7</span><h3>Attention on the input's object, by generated frame</h3></div>
+      <div class="legend" id="legend-onobj"></div>
+      <div id="chart-onobj"></div>
+      <div class="readout" id="onobj-readout"></div>
+      <p class="note">Chance (attention spread evenly) is about 2% in the kept case and 6% in the former lost case, whose tower is bigger. Shaded: hidden in former lost from frame 15, in kept from 16. The tracking on page 1 (F9) explains the former lost curve; 3.6 shows where its attention went instead.</p>
+    </div>
+  </article>
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">3.3</div>
+      <h2>Spread across frames, focused within each frame</h2>
+      <p>The object's share comes from many input frames, tilted toward the region's own moment, but within each frame most of what the region sends lands on the object.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">F10</span><h3>Where each frame's attention goes</h3></div>
+      <div class="legend" id="legend-parts"></div>
+      <div class="grid2">
+        <div class="panel"><h3><span class="swatch" style="background:var(--kept)"></span> Kept</h3><div id="bars-kept"></div></div>
+        <div class="panel"><h3><span class="swatch" style="background:var(--lost)"></span> Former lost</h3><div id="bars-lost"></div></div>
+      </div>
+      <p class="note">Each bar is one generated frame, split into: the input's object at the same moment, in the ±2 neighbouring frames, in frames further away; the rest of the input; the generated video itself.</p>
+    </div>
+  </article>
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">3.4</div>
+      <h2>Hidden frames read the object they already drew</h2>
+      <p>Median of blocks 15–25: 6.6× its share on the generated object in earlier frames, 4× on the input's object, about 3× on its own frames (local attention, the same in both cases). Former lost: 1.6× and 0.4×, consistent with its region no longer holding the tower.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">F11</span><h3>Where the hidden region's attention goes</h3></div>
+      <div class="legend" id="legend-dest"></div>
+      <div id="chart-dest"></div>
+    </div>
+  </article>
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">3.5</div>
+      <h2>In numbers: hidden frames keep a quarter of their attention on the object</h2>
+      <p>Kept: 38% of all its attention on the input's object while the input shows it, 24% once hidden (chance 2.2%); the same-moment share drops to 0 and the share from further back rises. Within an input frame it reads, the focus on the object barely changes (10× → 8.5× the object's size). Block by block the picture is the same: hidden frames lean on the input's object less than visible frames do, but far above its share (block 18: 10.7× against 17.3×).</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">F5</span><h3>Visible vs hidden frames</h3></div>
+      <div class="sbs"><table id="sbs"></table></div>
+      <p class="note">A: of all the region's attention (both videos together = 100%), the share on the input's object, split by where in time it comes from. B: within an input frame it reads, how concentrated its attention is on the object relative to the object's size. Kept frames 14–15 (object just gone from the input, not yet counted as hidden) sit in between, at 32% and 9.8×.</p>
+      <p class="note">* Former lost from frame 3 on: the region is where the requested view has the tower, and the output no longer draws the tower there. A drop to about chance is expected for that reason alone and is not evidence that the model forgot the tower.</p>
+    </div>
+      <div class="figure">
+      <div class="head"><span class="id">R6</span><h3>Hidden vs visible frames, by block</h3></div>
+      <div class="legend" id="r-legend-hv"></div>
+      <div class="grid2">
+        <div class="panel"><h3>Kept</h3><div id="r-hv-kept"></div></div>
+        <div class="panel"><h3>Former lost</h3><div id="r-hv-lost"></div></div>
+      </div>
+    </div>
+  </article>
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">3.6</div>
+      <h2>Over sampling, only the object-following blocks change</h2>
+      <p>Kept: each block's profile over input frames at step 0 against step 30 correlates at a median r of 0.83; the blocks below 0.5 are 16–18 and 21–25. Block 18 moves from the early input frames (where the object is) toward later ones: its share on frames 0–8 falls from 0.66 at step 0 to 0.30 at step 49, against 0.43 for an even spread. The object region also leans earlier than the background region of the same frames in 10–11 of blocks 15–25 at every step, which RoPE's frame numbering alone would not do (it favours early frames equally for both).</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">B2</span><h3>Same input frames as at step 0? <small>correlation, by block</small></h3></div>
+      <div class="controls"><div class="ctl"><span class="name">Step 0 against step</span><div class="seg" id="b2-step"></div></div></div>
+      <div class="legend" id="b2-legend"></div>
+      <div id="b2-corr"></div>
+      <div class="head"><h3>Share of the hidden frames' attention on the early input frames, over steps <small>kept, frames 0–8</small></h3></div>
+      <div class="legend" id="b2-legend2"></div>
+      <div id="b2-early"></div>
+      <p class="note">From the region-to-region attention (saved at 27 steps), not the maps. Input-side attention of the hidden frames' regions, split over the 21 input frames and averaged over heads; former lost early frames are 0–11 (even spread 0.57).</p>
+    </div>
+  </article>
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">3.7</div>
+      <h2>In former lost, the background looks at the tower</h2>
+      <p>The tower region looks away from the tower while the background region of the same frame reads it, the reverse of the kept case. The tracking (F9) shows why: by then the drawn tower sits in what counts as background.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">F13</span><h3>Former lost: tower region vs background region</h3></div>
+      <div class="controls"><div class="ctl"><span class="name">View</span><div class="seg" data-view-toggle role="group" aria-label="How attention is drawn"></div></div><div class="scale" id="scale-lost"></div></div>
+      <div class="strip" id="strip-lost"></div>
+    </div>
+  </article>
+</main>
+
+<!-- ============================================================== 4. flow -->
+<main class="pg" id="p-flow" hidden>
+  <header>
+    <div class="eyebrow">4 · flow</div>
+    <h1>How the input's object reaches the hidden frames</h1>
+    <p>First from the input object's side: which regions read it, block by block (4.1). Then paths through the network, built up block by block (a dynamic program over the 30 blocks): every path at once (4.2), the two-step route for every pair of blocks (4.3), and the single-block edges those routes are made of (4.4).</p>
+  </header>
+
+  <article class="item" id="kv">
+    <div class="finding">
+      <div class="eyebrow">4.1</div>
+      <h2>Seen from the input object: its information stays in the input early on, and crosses into the generated video in the middle blocks</h2>
+      <p>Turn the attention around: take the input video's object as the key and ask which regions draw on it. At block 3, 84% of what it gives stays inside the input video, mostly the object reading itself in other frames (about 20× an average token). At block 18, more than half crosses into the generated video (kept 56%, former lost 50%), but it lands differently: in kept 30% goes to the generated object regions and the hidden frames' object reads it at 7.8× an average token; in former lost 10% and 0.3×.</p>
+    </div>
+    <dl class="defs">
+      <dt>What this view shows</dt>
+      <dd><b>Key:</b> the input video's object, all of its tokens in every input frame that shows it (outlined on the input tiles). <b>Queries:</b> every region of both videos, the object, near ring and background of each generated and each input frame. Each region is coloured by how much of its attention lands on the key, as a multiple of what an average token of the sequence gives it (1× = an average token). It is X1 turned around: X1 fixes one reading region and shows every token it reads; this view fixes what is read and shows every region that reads it.</dd>
+      <dt>Resolution</dt>
+      <dd>One value per region, not per token: every token of a region shows the region's average (over up to 256 sampled query tokens and the 12 heads). The run saved this direction region by region; a per-token version would need a new run.</dd>
+      <dt>Regions</dt>
+      <dd>As in X1: object (at least a quarter of a token's pixels on the object), near ring (within 2 tokens of it), background (the rest of the frame). Generated frames use the requested view's mask, input frames the input's own.</dd>
+    </dl>
+    <div class="xbar" role="group" aria-label="Key view controls">
+      <div class="ctl"><span class="name">Case</span><div class="seg" id="kv-case"></div></div>
+      <div class="ctl"><label class="name" for="kv-block">Block</label>
+        <button class="nudge" type="button" data-k="block" data-d="-1" aria-label="Previous block">−</button>
+        <input type="range" id="kv-block" min="0" max="29" step="1" value="18">
+        <button class="nudge" type="button" data-k="block" data-d="1" aria-label="Next block">+</button>
+        <output id="kv-blockval">18</output></div>
+      <div class="ctl"><label class="name" for="kv-step">Step</label>
+        <button class="nudge" type="button" data-k="step" data-d="-1" aria-label="Previous saved step">−</button>
+        <input type="range" id="kv-step" min="0" max="10" step="1" value="2">
+        <button class="nudge" type="button" data-k="step" data-d="1" aria-label="Next saved step">+</button>
+        <output id="kv-stepval">10</output></div>
+      <div class="ctl"><span class="name">View</span><div class="seg" data-view-toggle role="group" aria-label="How attention is drawn"></div></div>
+    </div>
+    <div class="xinfo"><div class="scale" id="kv-scale"></div><span class="status" id="kv-status" aria-live="polite"></span></div>
+    <div class="figure">
+      <div class="head"><span class="id">KV</span><span class="peak" id="kv-peak"></span></div>
+      <div class="readout" id="kv-readout"></div>
+      <h3>Input video <small>outline: the key, the input's object</small></h3><div class="xgrid" id="kv-in"></div>
+      <h3>Generated video <small>outline: where the object should be (the requested view's mask)</small></h3><div class="xgrid" id="kv-gen"></div>
+    </div>
+    <p class="note">Colour: how much more a region reads the input's object than an average token does; at or below 1× it is left clear. The input object's own tiles are the object reading itself across the input frames. View, colours and outlines as in X1; over the frame, generated tiles show the final frames for orientation, while the attention was computed on the partly denoised video at the chosen step. Values at the 11 steps the maps were saved at, block by block; colour on a log scale up to 40×. Hover a tile for the exact value and the region's share.</p>
+    <div class="figure">
+      <div class="head"><span class="id">KV-T</span><h3>The same numbers as a table <small>block and step as chosen above · both cases</small></h3></div>
+      <div class="controls">
+        <div class="ctl"><span class="name">Show</span><div class="seg" id="kv-metric"></div></div>
+      </div>
+      <div class="sbs kv"><table id="kv-table"></table></div>
+      <p class="note">× an average token: as in the viewer. Share: the region's part of all the attention the input's object receives (it grows with the region's size, so the large background regions take a lot of it). Colour is capped at 10× (or at the largest share).</p>
+      <div class="head"><h3>Where its information goes, block by block <small>share of all it receives, at the chosen step</small></h3></div>
+      <div class="legend" id="kv-legend"></div>
+      <div id="kv-chart"></div>
+    </div>
+  </article>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">4.2</div>
+      <h2>Taken over all 30 blocks at once, the two cases look the same</h2>
+      <p>Every path from the input's object to the hidden frames' object region, built up block by block. The flow that arrives is 0.65× the object's share of tokens in kept and 0.56× in former lost. Split by the block where each path first enters the generated video, the object's flow enters at the same blocks as the input background's (about half in blocks 0–9), and in both cases most of it arrives through background regions (69% and 63%): only 4–5% goes straight into the hidden object, 14–20% through the object in earlier frames. At this level the broad attention of the early blocks swamps everything else, so the routes have to be read block by block (4.3).</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">FL1</span><h3>Where the flow ends up <small>× each part's share of tokens</small></h3></div>
+      <div class="legend" id="fl-legend"></div>
+      <div id="fl-chart"></div>
+      <div class="readout" id="fl-readout"></div>
+      <p class="note">Rollout: each block's head-averaged attention between regions, half of it kept on the residual path, multiplied block by block from block 0 to 29 (a dynamic program over blocks). Region-level and attention-only (values ignored), so it can hide routes that a few blocks carry.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">FL2</span><h3>Where the flow first enters the generated video, by block</h3></div>
+      <div class="legend" id="fl2-legend"></div>
+      <div id="fl2-chart"></div>
+      <div class="sbs"><table id="fl3-table"></table></div>
+      <p class="note">A path enters the generated video at the first block where it moves from an input token to a generated one; the table splits the arriving flow by the generated region it entered. Step 10; steps 0 and 20 give the same picture. Region level and attention only: a region's tokens are treated as one, and half of every block's flow is kept on the residual path.</p>
+    </div>
+  </article>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">4.3</div>
+      <h2>Block by block, kept has a two-step route through block 18</h2>
+      <p>Input object → the object already drawn in earlier frames, at block 18 → the hidden frames, at a later block (19–26). The two steps together reach 112× an even share (block 18, then block 26), and the median over all block pairs is 11×. Former lost: no pair above 2.6×, median 0.9×. The direct route, input object → hidden frames in one step, also peaks at block 18 (10.7×).</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">FL4</span><h3>The two-step route, for every pair of blocks <small>first step × second step</small></h3></div>
+      <div class="grid2">
+        <div class="panel"><h3><span class="swatch" style="background:var(--kept)"></span> Kept</h3><div id="fl4-kept"></div></div>
+        <div class="panel"><h3><span class="swatch" style="background:var(--lost)"></span> Former lost</h3><div id="fl4-lost"></div></div>
+      </div>
+      <div class="scale" id="fl4-scale"></div>
+      <p class="note">First step: the object in earlier generated frames reading the input's object, at block b1. Second step: the hidden frames reading the object in those earlier frames, at a later block b2. The two are multiplied frame by frame and summed, against what an even spread at both steps would give. A product of two steps, so its scale is not that of a single step. Step 10.</p>
+    </div>
+  </article>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">4.4</div>
+      <h2>The edges: both routes run through the same middle blocks</h2>
+      <p>Direct (hidden region → input object) peaks at block 18 (10×), with a second peak at block 22 (7.5×). First hop (visible generated object → input object) peaks at the same blocks (16× and 12×); second hop (hidden region → visible generated object) 4–9× across blocks 13–25. Strongest single heads on the direct route: block 18 heads 5, 11 and 8 (15–18×). Former lost at block 18: direct 0.4×, hops 2.5× and 1.8×.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">R7</span><h3>The routes, by block</h3></div>
+      <div class="legend" id="r-legend-paths"></div>
+      <div class="grid3">
+        <div class="panel"><h3>Direct <small>input → hidden</small></h3><div id="r-path-direct"></div></div>
+        <div class="panel"><h3>First hop <small>input → visible generated</small></h3><div id="r-path-hop1"></div></div>
+        <div class="panel"><h3>Second hop <small>visible → hidden, generated</small></h3><div id="r-path-hop2"></div></div>
+      </div>
+      <div class="grid2">
+        <div class="panel"><h3>Direct path by head, kept</h3><div id="r-heads-kept"></div></div>
+        <div class="panel"><h3>Direct path by head, former lost</h3><div id="r-heads-lost"></div></div>
+      </div>
+      <div class="scale" id="r-scale-heads"></div>
+    </div>
+  </article>
+</main>
+
+<!-- ============================================================== 5. causal test -->
+<main class="pg" id="p-causal" hidden>
+  <header>
+    <div class="eyebrow">5 · causal test · kept case</div>
+    <h1>Cutting the link to the input's object</h1>
+    <p>For every generated token in the hidden frames, the input's object tokens are removed from the keys of self-attention, at every step and in both guidance passes: at block 18, at blocks 15–25, or, as a control, as many random input tokens at blocks 15–25. Generation is deterministic (the baseline is byte-identical to E3M's kept clip), so any change comes from the cut.</p>
+    <div class="facts"><span><b>run</b> E3K, 29 Oct</span><span><b>config</b> configs/e3k_knockout.yaml</span><span><b>repo</b> 431e300</span><span><b>ReCamMaster</b> fcf98bc</span><span><b>seed</b> 0, 50 steps, CFG 5</span><span><b>GPU</b> L4, 33–34 min per clip</span><span><b>baseline</b> E3K baseline (= E3M kept)</span><span><b>tracked with</b> SAM2</span></div>
+  </header>
+
+  <article class="item">
+    <div class="finding" id="k-finding">
+      <div class="eyebrow">5.1</div>
+      <h2>The object survives the cut</h2>
+      <p>In the hidden frames the object's tracked size stays at 98% of the baseline after cutting block 18 or blocks 15–25, and at 100% after the random cut. By eye, the building is there in every hidden frame of every run (K2).</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">K1</span><h3>Object size in each output, by frame</h3></div>
+      <div class="legend" id="k-legend"></div>
+      <div id="k-area"></div>
+      <div class="sbs"><table id="k-table"></table></div>
+      <p class="note">Size: the object's area tracked by SAM2 (started from the input's mask at frame 0), summed over the hidden frames (latent 16–20) or the visible ones (0–13), as a share of the baseline's.</p>
+    </div>
+  </article>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">5.2</div>
+      <h2>But the cut changes how the object looks</h2>
+      <p>Inside the baseline's object in the hidden frames, similarity to the baseline (SSIM) is 0.70 after the blocks 15–25 cut, 0.88 after the block 18 cut and 0.94 after the random cut (PSNR 17, 23 and 28 dB). Over whole frames the three differ much less (28–31 dB), and every run moves a little from frame 0 on, visible frames included (about 32 dB): the hidden frames feed back into every frame through attention over 50 steps.</p>
+      <p class="note">One reading, not tested: page 4 found a second route, the hidden frames reading the building already drawn in earlier generated frames, which themselves read the input. The cut leaves that route open, which would let the object survive with its details redrawn. Cutting that route as well is the test.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">K2</span><h3>The frames, and what changed <small>yellow: tracked object · orange: change</small></h3></div>
+      <div class="tiles" id="k-tiles"></div>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">K3</span><h3>How much each frame changed <small>PSNR vs baseline · higher = closer</small></h3></div>
+      <div class="legend" id="k-legend2"></div>
+      <div id="k-psnr"></div>
+      <p class="note">Identical frames (infinite PSNR) are drawn at the top of the axis. Shaded: hidden frames 64–80.</p>
+    </div>
+  </article>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">5.3</div>
+      <h2>The four clips</h2>
+      <p>Play them together to judge by eye what the measurements above summarise.</p>
+    </div>
+    <div id="v-e3k"></div>
+  </article>
+</main>
+
+<!-- ============================================================== 6. early blocks -->
+<main class="pg" id="p-early" hidden>
+  <header>
+    <div class="eyebrow">6 · early blocks · a hypothesis</div>
+    <h1>Do early blocks decide whether things stay put?</h1>
+    <p>Seen in the maps: at blocks 3 and 4, the hidden object's region reads the input at its own spot on screen, mostly in the first input frames. If early blocks anchor each region to the start of the input, they would hold the layout still while the input camera moves. First the raw maps (6.1), then two measurements: how that reading is spread over the input frames (6.2), and whether it holds for every generated frame (6.3).</p>
+  </header>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">6.1</div>
+      <h2>The raw maps: in kept, early blocks read the region's own spot, most at the start</h2>
+      <p>Each row is one block, each column one input frame; every tile is where the chosen region's attention lands in that input frame. In kept, blocks 1–8 light up the dashed spot (the same place on screen as the region) in the first input frames: blocks 3, 4 and 6 give it about 7.6× an even share in frames 0–2, against 1.5–3.7× in frames 8–12. Block 18 reads it only while the object is beside it, then follows the object. Former lost shows no such start peak in any early block (1.0–2.3× throughout).</p>
+    </div>
+    <div class="figure" id="eg">
+      <div class="controls">
+        <div class="ctl"><span class="name">Case</span><div class="seg" id="eg-case"></div></div>
+        <div class="ctl"><label class="name" for="eg-region">Region</label><select id="eg-region"></select></div>
+        <div class="ctl"><span class="name">Step</span><div class="seg" id="eg-step"></div></div>
+        <div class="ctl"><span class="name">View</span><div class="seg" data-view-toggle role="group" aria-label="How attention is drawn"></div></div>
+      </div>
+      <div class="xinfo"><div class="scale" id="eg-scale"></div><span class="status" id="eg-status" aria-live="polite"></span></div>
+      <div class="egrid-wrap"><div class="egrid" id="eg-grid"></div></div>
+      <p class="note">Rows: blocks 0–9 and, for reference, block 18. Columns: input frames 0–20 (latent frames). Dashed amber: the region's own spot. Solid outline: the input's object in that frame. Colour: attention above an even share, the same scale for every tile. Hover a tile for its values.</p>
+    </div>
+  </article>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">6.2</div>
+      <h2>Kept's own-spot reading is strongest at the start; former lost's is not</h2>
+      <p>Hidden frame 18's object region, block 3, step 10: in kept its own spot gets 9.2× an even share in input frame 0 and about 2× by frame 8. In former lost it stays around 2× throughout, with a bump near the frame's own moment (4.3× at input frame 17).</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">H1</span><h3>Hidden frame 18's object region: attention per input frame <small>× an even share, for the tokens' area</small></h3></div>
+      <div class="controls">
+        <div class="ctl"><label class="name" for="h-block">Block</label><select id="h-block"></select></div>
+        <div class="ctl"><span class="name">Step</span><div class="seg" id="h-step"></div></div>
+      </div>
+      <div class="legend" id="h1-legend"></div>
+      <div id="h1-chart"></div>
+    </div>
+  </article>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">6.3</div>
+      <h2>For every generated frame, kept's early blocks stay on the start; former lost's move forward</h2>
+      <p>Where in the input the own-spot reading is centred, for each generated frame. At block 3 kept stays near input frame 3 for every hidden frame, a flat line; former lost moves forward with the frame, to around input frame 11. The background regions do the same in each case, so this concerns the whole layout. It is there at step 0, before the output has any content.</p>
+    </div>
+    <div class="figure">
+      <div class="head"><span class="id">H2</span><h3>Centre of the own-spot reading over the input frames, by generated frame <small>block and step as above</small></h3></div>
+      <div class="legend" id="h2-legend"></div>
+      <div id="h2-chart"></div>
+      <p class="note">Per token, so the spot's changing size (the object moving through it) does not weigh in. A flat line near 0 = anchored to the start; the grey diagonal = reading the same moment. Every generated frame is equally close to input frame 0 in the model's frame numbering, and the background region has the same distances, so it is the control for that.</p>
+    </div>
+  </article>
+
+  <article class="item">
+    <div class="finding">
+      <div class="eyebrow">6.4</div>
+      <h2>What would test it directly</h2>
+      <p>Cut each generated token's view of the input at its own spot on screen, in the first input frames, at blocks 0–8, and as a control cut as many tokens elsewhere; the cut is defined by position alone, with no object mask. If the early blocks decide that things stay put, kept's output should stop holding still and turn with the input camera, like former lost. One run per condition, about 35 minutes each on the L4; not run yet.</p>
+      <p class="note">Already in hand: cutting the middle blocks (page 5) moved the building's centre by only 2.5 px in the hidden frames (a token is 16 px; random cut 0.7 px), so its position is set outside the middle blocks' reading of the object. Limits: two cases, whose input cameras differ in timing (kept's pans from the start, former lost's is still until about latent frame 6); former lost's output starts turning at latent frames 1–4, while its input camera is still, which this reading does not explain.</p>
+    </div>
+  </article>
+</main>
+
+<!-- ============================================================== appendix -->
+<main class="pg" id="p-appendix" hidden>
+  <header>
+    <div class="eyebrow">Appendix</div>
+    <h1>More runs, methods and limits</h1>
+  </header>
+  <article class="item">
+    <div class="finding">
+      <h2>E3S: two candidate failure cases</h2>
+      <p>Screening for a case whose output follows the requested camera but still loses or changes the object, to log like E3M. Not yet screened with the camera check and tracking.</p>
+    </div>
+    <div id="v-e3s" style="display:grid; gap:24px"></div>
+  </article>
+  <section>
+    <div class="head"><span class="id">M1</span><h2>Methods and checks</h2></div>
+    <dl class="defs">
+      <dt>E3M run</dt>
+      <dd>28 Oct, GCP NVIDIA L4, repo 8863939, ReCamMaster fcf98bc, seed 0 (the same starting noise for both clips), 50 steps, CFG 5. Kept clip 76 min, former lost 93 min, peak 17.1 GB.</dd>
+      <dt>What was saved</dt>
+      <dd>configs/e3_maps.yaml. 126 regions (object, near ring, background in every latent frame of both videos). Region-to-region attention for every head at 27 steps (every step to 20, then every 5th); head-averaged maps of the 63 generated-side regions over both videos at 11 steps; single-head maps of the hidden frames' object regions at 6 steps; hidden-state means; clean-video estimates. Text-conditioned pass only: the unconditional (guidance) pass was not logged.</dd>
+      <dt>Data checks</dt>
+      <dd>Regions rebuilt from the case masks equal the run's; hidden frames match the case table. Attention rows sum to 1 (error ≤ 4e-6). The three saved arrays agree: summed maps reproduce the region-to-region attention within 2e-5, single-head maps match within 1.4e-5. R and P were recomputed by separate code. An independent code review found one bug (value-weighted rollout not normalised; no claim rested on it), fixed. The map viewer's files match the saved arrays within the encoding's 1.4% rounding (checked 29 Oct).</dd>
+      <dt>Model facts</dt>
+      <dd>ReCamMaster numbers the generated frames 0–20 and the input frames 21–41 for its rotary position code, so for a late generated frame the earliest input frames are the nearest in position. The camera embedding is one vector per frame, the same for generated frame j and input frame j: input tokens carry the target camera, never their own.</dd>
+      <dt>Corrections</dt>
+      <dd>Logged with dates in docs/e3m_notes.md. The main ones: the former lost case is a camera-following failure, not a memory failure (its attention numbers after frame ~2 describe regions without the tower); the lost case does lock on at frames 0–2 before letting go; "reaches back in time" holds only as object against background, because of the frame numbering above; step-0 retrieval does not rule out appearance matching (earlier blocks have already copied input content); the following fades over the last 15 steps; "11× on the object" is focus within a frame, not where across frames. On 29 Oct: the map viewer showed values at half their true size (fixed), and the blocks reading their own position are blocks 0–9, not only 3, 8 and 28.</dd>
+      <dt>Where it lives</dt>
+      <dd>Clips and saved arrays: gs://persistbench-e3m-outputs/vmem-e3m/outputs/; analysis tables, figures, tracked masks: …/vmem-e3m/analysis/. Code: branch model/e3m-attention-maps (vmem/analysis/e3m.py, scripts/e3m/). Notes: docs/e3m_notes.md.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <div class="head"><span class="id">M2</span><h2>Next steps</h2></div>
+    <ul class="plain">
+      <li><strong>Cut the second route.</strong> Also drop the object already drawn in earlier generated frames from the hidden frames' keys (page 4's second hop), at blocks 15–25, with a random control: does the object then disappear?</li>
+      <li><strong>Find a genuine memory failure.</strong> Screen the E3S candidates with the camera check and tracking; keep one whose output follows the requested camera but still loses or changes the object, and log it like E3M.</li>
+      <li><strong>Former lost camera convention.</strong> Generate it once with poses relative to the target's own first pose, to see whether the drift is ours.</li>
+      <li><strong>Regions from the output itself.</strong> Re-log with the object region taken from where the output draws it (SAM2), so the query side no longer depends on the requested view.</li>
+      <li><strong>Score E3K with PersistBench</strong> once the metric stack is set up; score camera following for every output.</li>
+      <li><strong>More pairs</strong>, matched for object size and camera path, and the second-pass measures moved into the tested module.</li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="head"><span class="id">M3</span><h2>Related work</h2></div>
+    <p class="note">From a literature search. Only MVTrack4Gen and DiffTrack were read by us; the rest are as reported in abstracts or partial text.</p>
+    <ul class="plain">
+      <li><strong>Correspondence scoring.</strong> MVTrack4Gen (Lee et al., arXiv 2606.26087): analyses ReCamMaster, correspondence peaks around layer 18. DiffTrack (Nam et al., NeurIPS 2025, arXiv 2506.17220): matching strengthens over denoising. Both score tracking accuracy on saved attention; runs on our saved maps.</li>
+      <li><strong>Separate position, camera and content.</strong> Barbero et al., "Round and Round We Go!" (ICLR 2025, arXiv 2410.06205): high rotary frequencies make positional heads, low ones carry content.</li>
+      <li><strong>Careful knockout.</strong> Windowed attention knockout (Geva et al., EMNLP 2023, arXiv 2304.14767); Esmati et al. (arXiv 2606.05328) on Wan-1.3B: probes peak at block 22 but the output is most sensitive to blocks 0–8.</li>
+      <li><strong>Activation patching within one case.</strong> Causal tracing (Meng et al., NeurIPS 2022, arXiv 2202.05262); Zhang &amp; Nanda (ICLR 2024, arXiv 2309.16042) on realistic corruptions.</li>
+      <li><strong>When is the object decided?</strong> Critical windows (Li &amp; Chen, ICML 2024, arXiv 2403.01633): re-noise at step k and resample.</li>
+      <li><strong>Input-frame knockout with random controls.</strong> Dua, "How and What Does a World Model Remember?" (NeurIPS 2026 workshop).</li>
+      <li><strong>From two cases to a predictor.</strong> PersistBench (arXiv 2609.20819): ReCamMaster's out-of-view permanence 70.1% static, 45.0% dynamic; Echo-Memory (arXiv 2606.09803).</li>
+      <li><strong>Residual against attention flow.</strong> Kobayashi et al. (EMNLP 2021, arXiv 2109.07152). <strong>Per-block readout:</strong> Diffusion Lens (Toker et al., ACL 2024). <strong>Head ranking:</strong> HALO (arXiv 2607.11081); Wen et al. (arXiv 2504.10317) on attention sinks in Wan2.1-1.3B.</li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="head"><span class="id">F15</span><h2>How far this goes</h2></div>
+    <ul class="plain">
+      <li>Two cases, which also differ in scene, camera path and object size. Patterns already present at step 0 belong partly to the case, not only to what happens during denoising.</li>
+      <li>Attention shows where the model looks; E3K (page 5) tests whether the output needs it, on one case and one seed.</li>
+      <li>"Where the object should be" comes from the requested camera. The former lost output does not follow that camera, so its object region is not where the model put the tower.</li>
+      <li>All numbers were recomputed from the saved arrays with separate code; the notes (docs/e3m_notes.md) list each check.</li>
+    </ul>
+  </section>
+</main>
+<div class="tooltip" id="tip" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+const SITE = __DATA__;
+const LABEL = {kept: "Kept", lost: "Former lost"};
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = v => v == null || !isFinite(v) ? "–" : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+const decodeB64 = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+const unbits = s => { const b = decodeB64(s), out = new Uint8Array(1560); for (let i = 0; i < 1560; i++) out[i] = (b[i >> 3] >> (7 - (i & 7))) & 1; return out; };
+const tip = document.getElementById("tip");
+function showTip(ev, html) {
+  tip.innerHTML = html; tip.hidden = false;
+  const r = tip.getBoundingClientRect(); let x = ev.clientX + 12, y = ev.clientY + 12;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 12;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 12;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+// One resize observer per chart; redraw when a visible chart's width changes (drawing changes the height).
+function mount(el, draw) {
+  el._draw = draw;
+  if (!el._obs) {
+    el._w = el.clientWidth;
+    el._obs = new ResizeObserver(() => { const w = el.clientWidth; if (w && w !== el._w) { el._w = w; el._draw(); } });
+    el._obs.observe(el);
+  }
+  draw();
+}
+function legend(id, items) {
+  const el = document.getElementById(id); el.innerHTML = "";
+  for (const it of items) { const s = document.createElement("span");
+    s.innerHTML = `<span class="line" style="border-color:${it.color};opacity:${it.opacity ?? 1}"></span>`; s.append(it.label); el.appendChild(s); }
+}
+function outline(ctx, mask, color, width, cw, ch, dash) {
+  ctx.setLineDash(dash || []);
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+  const on = (r, c) => r >= 0 && r < 30 && c >= 0 && c < 52 && mask[r * 52 + c];
+  for (let r = 0; r < 30; r++) for (let c = 0; c < 52; c++) {
+    if (!on(r, c)) continue;
+    const x0 = c * cw, y0 = r * ch;
+    if (!on(r - 1, c)) { ctx.moveTo(x0, y0); ctx.lineTo(x0 + cw, y0); }
+    if (!on(r + 1, c)) { ctx.moveTo(x0, y0 + ch); ctx.lineTo(x0 + cw, y0 + ch); }
+    if (!on(r, c - 1)) { ctx.moveTo(x0, y0); ctx.lineTo(x0, y0 + ch); }
+    if (!on(r, c + 1)) { ctx.moveTo(x0 + cw, y0); ctx.lineTo(x0 + cw, y0 + ch); }
+  }
+  ctx.stroke();  ctx.setLineDash([]);
+}
+
+// Two ways to draw attention: the map alone on a plain background, or over the frame turned grey, where a warm ramp reads.
+let VIEW = "map";
+try { VIEW = localStorage.getItem("e3m-view") === "frame" ? "frame" : "map"; } catch (e) {}
+function painter() {
+  const map = VIEW === "map", bg = css("--map-bg");
+  const ramp = map ? d3.interpolateLab(css("--map-lo"), css("--map-hi")) : t => d3.interpolateInferno(0.45 + 0.55 * t);
+  return {
+    objectColor: map ? css("--ink") : "#ffffff", queryColor: map ? css("--query") : "#4fd0ff",
+    base(ctx, img, W, H) {
+      ctx.clearRect(0, 0, W, H);
+      if (map) { ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); return; }
+      ctx.drawImage(img, 0, 0, W, H);
+      ctx.globalCompositeOperation = "saturation"; ctx.fillStyle = "#808080"; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(0, 0, W, H);
+    },
+    cells(ctx, cells, value, vmax, W, H) {
+      if (!cells) return;
+      const cw = W / 52, ch = H / 30;
+      for (let i = 0; i < 1560; i++) {
+        const v = value(cells[i]); if (v <= 1) continue;
+        const a = Math.min(1, Math.log10(v) / Math.log10(vmax));
+        ctx.globalAlpha = map ? 1 : 0.4 + 0.6 * a;
+        ctx.fillStyle = ramp(a); ctx.fillRect((i % 52) * cw, Math.floor(i / 52) * ch, cw, ch);
+      }
+      ctx.globalAlpha = 1;
+    },
+    gradient: () => `linear-gradient(90deg, ${d3.range(0, 1.0001, 0.1).map(t => ramp(t)).join(", ")})`,
+  };
+}
+function viewToggles() {
+  for (const el of document.querySelectorAll("[data-view-toggle]")) {
+    for (const [v, label] of [["map", "Map only"], ["frame", "Over the frame"]]) {
+      const b = Object.assign(document.createElement("button"), {type: "button", textContent: label}); b.dataset.v = v;
+      b.addEventListener("click", () => {
+        if (VIEW === v) return;
+        VIEW = v; try { localStorage.setItem("e3m-view", v); } catch (e) {}
+        syncToggles(); redrawAll();
+      });
+      el.appendChild(b);
+    }
+  }
+  syncToggles();
+}
+function syncToggles() { document.querySelectorAll("[data-view-toggle] button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === VIEW)); }
+
+// ================================================================ synced video groups
+const Clips = (() => {
+  const FPS = 30, FRAMES = 81;
+  const frameOf = v => Math.min(FRAMES - 1, Math.round(v.currentTime * FPS));
+  function group(g) {
+    const sec = document.createElement("section");
+    sec.innerHTML = `<div class="head">${g.id ? `<span class="id">${g.id}</span>` : ""}<h3>${g.title}</h3></div>${g.note ? `<p class="note">${g.note}</p>` : ""}`;
+    const box = document.createElement("div"); box.className = "vgroup";
+    const bar = document.createElement("div"); bar.className = "vbar"; bar.tabIndex = 0;
+    bar.setAttribute("aria-label", `Controls for ${g.title.replace(/<[^>]+>/g, "")}`);
+    const btn = (text, title) => Object.assign(document.createElement("button"), {type: "button", textContent: text, title: title || ""});
+    const play = btn("Play"), prev = btn("‹", "Previous frame"), next = btn("›", "Next frame");
+    const speed = document.createElement("select");
+    speed.innerHTML = `<option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option><option value="1">1×</option>`;
+    speed.setAttribute("aria-label", "Speed");
+    const scrub = document.createElement("div"); scrub.className = "scrub";
+    const hid = document.createElement("div"); hid.className = "hid";
+    hid.style.left = `${100 * g.hidden[0] / (FRAMES - 1)}%`; hid.style.width = `${100 * (g.hidden[1] - g.hidden[0]) / (FRAMES - 1)}%`;
+    const range = Object.assign(document.createElement("input"), {type: "range", min: 0, max: FRAMES - 1, step: 1, value: 0});
+    range.setAttribute("aria-label", "Frame");
+    scrub.append(hid, range);
+    const label = document.createElement("span"); label.className = "fno";
+    bar.append(play, prev, next, speed, scrub, label);
+    const clips = document.createElement("div"); clips.className = "clips";
+    const videos = g.clips.map(([file, name, sub]) => {
+      const c = document.createElement("div"); c.className = "clip";
+      const n = document.createElement("div"); n.className = "name"; n.innerHTML = `${name}<small>${sub}</small>`;
+      const v = document.createElement("video");
+      Object.assign(v, {src: `videos/${file}`, muted: true, playsInline: true, preload: "auto", loop: false});
+      v.setAttribute("aria-label", name);
+      c.append(n, v); clips.appendChild(c);
+      return v;
+    });
+    box.append(bar, clips); sec.appendChild(box);
+    const master = videos[0];
+    const show = f => {
+      range.value = f;
+      label.innerHTML = `frame <b>${String(f).padStart(2, "0")}</b>${f >= g.hidden[0] ? ' <span class="tag">hidden</span>' : ""}`;
+    };
+    const seek = f => { for (const v of videos) v.currentTime = Math.min(f, FRAMES - 1) / FPS + 0.5 / FPS; show(f); };
+    let playing = false, raf = 0;
+    function tick() {
+      show(frameOf(master));
+      for (const v of videos.slice(1)) if (Math.abs(v.currentTime - master.currentTime) > 1.5 / FPS) v.currentTime = master.currentTime;
+      if (master.ended || master.currentTime >= (FRAMES - 0.5) / FPS) { seek(0); for (const v of videos) v.play().catch(() => {}); }
+      raf = requestAnimationFrame(tick);
+    }
+    function start() { playing = true; play.textContent = "Pause"; for (const v of videos) { v.playbackRate = +speed.value; v.play().catch(() => {}); } raf = requestAnimationFrame(tick); }
+    function stop() { playing = false; play.textContent = "Play"; for (const v of videos) v.pause(); cancelAnimationFrame(raf); show(frameOf(master)); }
+    play.addEventListener("click", () => (playing ? stop() : start()));
+    prev.addEventListener("click", () => { stop(); seek(Math.max(0, frameOf(master) - 1)); });
+    next.addEventListener("click", () => { stop(); seek(Math.min(FRAMES - 1, frameOf(master) + 1)); });
+    range.addEventListener("input", () => { stop(); seek(+range.value); });
+    speed.addEventListener("change", () => { for (const v of videos) v.playbackRate = +speed.value; });
+    bar.addEventListener("keydown", e => {
+      if (e.target !== bar) return;
+      if (e.key === "ArrowLeft") { e.preventDefault(); prev.click(); }
+      if (e.key === "ArrowRight") { e.preventDefault(); next.click(); }
+      if (e.key === " ") { e.preventDefault(); play.click(); }
+    });
+    for (const v of videos) v.addEventListener("loadedmetadata", () => { v.playbackRate = +speed.value; });
+    sec.stop = () => { if (playing) stop(); };
+    show(0);
+    return sec;
+  }
+  const made = [];
+  function into(id, groups) { const root = document.getElementById(id); for (const g of groups) { const s = group(g); made.push(s); root.appendChild(s); } }
+  return {into, stopAll: () => made.forEach(s => s.stop())};
+})();
+
+// ================================================================ readout figures (R1 cards, R3, R4, R6, R7, R8)
+const Readout = (() => {
+  const DATA = SITE.readout, BLOCKS = d3.range(30);
+  const CASES = ["kept", "lost"].map(key => ({key, label: LABEL[key], color: () => css(`--${key}`)}));
+  const $ = id => document.getElementById(id);
+  function cards() {
+    const what = {kept: "a building by a snowy path", lost: "a dam's intake tower; the output turns away from the requested camera"};
+    for (const c of CASES) {
+      const d = DATA.cases[c.key], h = d.hidden, el = document.createElement("div"); el.className = "card";
+      el.innerHTML = `<span class="tag"><span class="swatch" style="background:var(--${c.key})"></span>${c.label}</span><code></code>
+        <span class="meta">${what[c.key]} · hidden latent frames ${h[0]}–${h[h.length - 1]}</span>`;
+      el.querySelector("code").textContent = d.uid;
+      $("r-cases").appendChild(el);
+    }
+  }
+  function blockChart(id, series, opts = {}) {
+    const el = $(id);
+    mount(el, () => {
+      el.innerHTML = "";
+      const width = Math.max(260, el.clientWidth), height = opts.height || 220, m = {top: 10, right: 12, bottom: 30, left: 40};
+      const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`).attr("role", "img").attr("aria-label", opts.aria || "");
+      const x = d3.scaleLinear().domain(opts.xDomain || [0, 29]).range([m.left, width - m.right]);
+      const xs = opts.xValues || BLOCKS;
+      const all = series.flatMap(s => s.values).filter(v => v != null && isFinite(v));
+      const yDomain = opts.yDomain || [Math.min(0, ...all), Math.max(...all, 2) * 1.05];
+      const y = d3.scaleLinear().domain(yDomain).range([height - m.bottom, m.top]).nice();
+      const ticks = y.ticks(5);
+      svg.append("g").attr("class", "grid").attr("transform", `translate(${m.left},0)`).call(d3.axisLeft(y).tickValues(ticks).tickSize(-(width - m.left - m.right)).tickFormat(""));
+      if (opts.band != null) {
+        svg.append("rect").attr("class", "band").attr("x", x(opts.band - 0.5)).attr("width", x(1) - x(0)).attr("y", m.top).attr("height", height - m.top - m.bottom);
+        svg.append("text").attr("class", "bandlabel").attr("x", x(opts.band)).attr("y", m.top + 10).attr("text-anchor", "middle").text(`b${opts.band}`);
+      }
+      for (const r of opts.refs || []) {
+        if (r.y < y.domain()[0] || r.y > y.domain()[1]) continue;
+        svg.append("line").attr("class", "ref").attr("x1", m.left).attr("x2", width - m.right).attr("y1", y(r.y)).attr("y2", y(r.y));
+        svg.append("text").attr("x", width - m.right - 2).attr("y", y(r.y) - 4).attr("text-anchor", "end").text(r.label);
+      }
+      svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - m.bottom})`).call(d3.axisBottom(x).tickValues(opts.xTicks || [0, 5, 10, 15, 20, 25, 29]).tickSizeOuter(0));
+      svg.append("g").attr("class", "axis").attr("transform", `translate(${m.left},0)`).call(d3.axisLeft(y).tickValues(ticks).tickFormat(d3.format("~g")).tickSizeOuter(0));
+      svg.append("text").attr("x", width - m.right).attr("y", height - 2).attr("text-anchor", "end").text(opts.xLabel || "block");
+      const line = d3.line().defined(d => d[1] != null && isFinite(d[1])).x(d => x(d[0])).y(d => y(d[1]));
+      for (const s of series) {
+        svg.append("path").attr("fill", "none").attr("stroke", s.color).attr("stroke-width", 2).attr("stroke-opacity", s.opacity ?? 1).attr("stroke-linejoin", "round")
+          .attr("d", line(xs.map((b, i) => [b, s.values[i]])));
+        svg.append("g").selectAll("circle").data(xs.map((b, i) => [b, s.values[i]]).filter(d => d[1] != null && isFinite(d[1]))).join("circle")
+          .attr("cx", d => x(d[0])).attr("cy", d => y(d[1])).attr("r", 2.4).attr("fill", s.color).attr("fill-opacity", s.opacity ?? 1);
+      }
+      const hover = svg.append("line").attr("class", "ref").attr("y1", m.top).attr("y2", height - m.bottom).attr("visibility", "hidden");
+      svg.append("rect").attr("x", m.left).attr("y", m.top).attr("width", width - m.left - m.right).attr("height", height - m.top - m.bottom).attr("fill", "transparent")
+        .on("pointermove", ev => { const [px] = d3.pointer(ev); const i = d3.leastIndex(xs, b => Math.abs(x(b) - px));
+          hover.attr("x1", x(xs[i])).attr("x2", x(xs[i])).attr("visibility", "visible");
+          showTip(ev, `<b>${opts.xLabel === "step" ? "step" : "block"} ${xs[i]}</b><br>` +
+            series.map(s => `<span class="swatch" style="background:${s.color};opacity:${s.opacity ?? 1}"></span> ${s.name}: ${fmt(s.values[i])}`).join("<br>")); })
+        .on("pointerleave", () => { hover.attr("visibility", "hidden"); hideTip(); });
+    });
+  }
+  function rColor(v) {
+    const t = Math.max(-1, Math.min(1, Math.log10(v) / Math.log10(30)));      // log R, saturates at 30x and 1/30x
+    return t >= 0 ? d3.interpolateRgb(css("--mid"), css("--hi"))(t) : d3.interpolateRgb(css("--mid"), css("--lo"))(-t);
+  }
+  function heat(id, key) {
+    const el = $(id), d = DATA.cases[key];
+    mount(el, () => {
+      el.innerHTML = "";
+      const width = Math.max(260, el.clientWidth), m = {top: 6, right: 6, bottom: 28, left: 34};
+      const cw = (width - m.left - m.right) / 30, ch = 7, height = m.top + m.bottom + ch * d.Rsteps.length;
+      const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`).attr("role", "img").attr("aria-label", `R by step and block, ${LABEL[key]}`);
+      d.Rgrid.forEach((row, si) => row.forEach((v, b) => {
+        svg.append("rect").attr("x", m.left + b * cw).attr("y", m.top + si * ch).attr("width", cw - 1).attr("height", ch - 1).attr("fill", rColor(v))
+          .on("pointermove", ev => showTip(ev, `<b>${LABEL[key]}, step ${d.Rsteps[si]}, block ${b}</b><br>R = ${fmt(v)}`)).on("pointerleave", hideTip);
+      }));
+      const x = d3.scaleLinear().domain([0, 30]).range([m.left, width - m.right]);
+      svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - m.bottom + 2})`)
+        .call(d3.axisBottom(x).tickValues([0.5, 5.5, 10.5, 15.5, 18.5, 20.5, 25.5, 29.5]).tickFormat(t => Math.floor(t)).tickSizeOuter(0));
+      for (const s of [0, 10, 20, 30, 40, 49]) { const si = d.Rsteps.indexOf(s); if (si >= 0) svg.append("text").attr("x", m.left - 6).attr("y", m.top + si * ch + ch - 1).attr("text-anchor", "end").text(s); }
+      svg.append("text").attr("x", 0).attr("y", m.top + 8).text("step");
+      svg.append("text").attr("x", width - m.right).attr("y", height - 2).attr("text-anchor", "end").text("block");
+    });
+  }
+  function headHeat(id, key) {
+    const el = $(id), d = DATA.cases[key].directHeads;
+    const color = v => `rgba(${css("--heat")},${Math.max(0, Math.min(1, Math.log10(Math.max(v, 1)) / Math.log10(20)))})`;
+    mount(el, () => {
+      el.innerHTML = "";
+      const width = Math.max(260, el.clientWidth), m = {top: 6, right: 6, bottom: 28, left: 40};
+      const cw = (width - m.left - m.right) / 30, ch = 11, height = m.top + m.bottom + 12 * ch;
+      const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`).attr("role", "img").attr("aria-label", `direct path by block and head, ${LABEL[key]}`);
+      svg.append("rect").attr("x", m.left).attr("y", m.top).attr("width", width - m.left - m.right).attr("height", 12 * ch).attr("fill", css("--bg"));
+      d.forEach((row, b) => row.forEach((v, h) => {
+        svg.append("rect").attr("x", m.left + b * cw).attr("y", m.top + h * ch).attr("width", cw - 1).attr("height", ch - 1).attr("fill", color(v))
+          .on("pointermove", ev => showTip(ev, `<b>${LABEL[key]}, block ${b}, head ${h}</b><br>${fmt(v)}× uniform`)).on("pointerleave", hideTip);
+      }));
+      const x = d3.scaleLinear().domain([0, 30]).range([m.left, width - m.right]);
+      svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - m.bottom + 2})`)
+        .call(d3.axisBottom(x).tickValues([0.5, 5.5, 10.5, 15.5, 18.5, 20.5, 25.5, 29.5]).tickFormat(t => Math.floor(t)).tickSizeOuter(0));
+      for (const h of [0, 5, 8, 11]) svg.append("text").attr("x", m.left - 6).attr("y", m.top + h * ch + ch - 2).attr("text-anchor", "end").text(`h${h}`);
+      svg.append("text").attr("x", width - m.right).attr("y", height - 2).attr("text-anchor", "end").text("block");
+    });
+  }
+  function measures() {
+    legend("r-legend-cases", CASES.map(c => ({label: c.label, color: c.color()})));
+    const caseSeries = field => CASES.map(c => ({name: c.label, color: c.color(), values: DATA.cases[c.key][field]}));
+    blockChart("r-chart-r", caseSeries("R10"), {refs: [{y: 1, label: "1, no preference"}, {y: 2, label: "2, threshold"}], band: 18, aria: "R by block"});
+    blockChart("r-chart-p", caseSeries("P10"), {refs: [{y: 1, label: "1, no preference"}], band: 18, aria: "P by block"});
+    const stops = d3.range(0, 1.0001, 0.1).map(t => rColor(Math.pow(30, 2 * t - 1)));
+    $("r-scale-r").innerHTML = `<span>R ≤ 1/30</span><span class="bar" style="background:linear-gradient(90deg, ${stops.join(",")})"></span><span>R ≥ 30 · gray = 1, no preference</span>`;
+    heat("r-heat-kept", "kept"); heat("r-heat-lost", "lost");
+  }
+  function hv() {
+    legend("r-legend-hv", [{label: "visible frames", color: css("--ink-2"), opacity: 0.45}, {label: "hidden frames", color: css("--ink-2")}]);
+    const top = d3.max(CASES.flatMap(c => [...DATA.cases[c.key].enrich.visible, ...DATA.cases[c.key].enrich.hidden]));
+    for (const c of CASES) {
+      const e = DATA.cases[c.key].enrich;
+      blockChart(`r-hv-${c.key}`, [{name: "visible frames", color: c.color(), values: e.visible, opacity: 0.45}, {name: "hidden frames", color: c.color(), values: e.hidden}],
+                 {refs: [{y: 1, label: "1, an even share"}], band: 18, yDomain: [0, top * 1.05], aria: `${c.label}: hidden vs visible frames`});
+    }
+  }
+  function flow() {
+    legend("r-legend-paths", CASES.map(c => ({label: c.label, color: c.color()})));
+    for (const p of ["direct", "hop1", "hop2"])
+      blockChart(`r-path-${p}`, CASES.map(c => ({name: c.label, color: c.color(), values: DATA.cases[c.key].paths[p]})),
+                 {refs: [{y: 1, label: "1, an even share"}], band: 18, height: 200, aria: `${p} path by block`});
+    headHeat("r-heads-kept", "kept"); headHeat("r-heads-lost", "lost");
+    $("r-scale-heads").innerHTML = `<span>1× (uniform) or less</span><span class="bar" style="background:linear-gradient(90deg, rgba(${css("--heat")},0), rgba(${css("--heat")},1))"></span><span>≥ 20×</span>`;
+  }
+  function write() {
+    const w = DATA.cases.kept.write18;
+    legend("r-legend-write", CASES.flatMap(c => [{label: `${c.label}, hidden frames`, color: c.color()}, {label: `${c.label}, visible frames`, color: c.color(), opacity: 0.45}]));
+    blockChart("r-chart-write", CASES.flatMap(c => [{name: `${c.label}, hidden`, color: c.color(), values: DATA.cases[c.key].write18.hidden},
+                                                   {name: `${c.label}, visible`, color: c.color(), values: DATA.cases[c.key].write18.visible, opacity: 0.45}]),
+      {linear: true, yDomain: [-0.2, 1], xValues: w.steps, xDomain: [0, 49], xTicks: w.steps, xLabel: "step", refs: [{y: 0, label: "0, unrelated"}], aria: "block 18 write alignment by step"});
+  }
+  return {cards, measures, hv, flow, write};
+})();
+
+// ================================================================ findings figures (F2–F7, F10–F13)
+const Findings = (() => {
+  const DATA = SITE.findings, F = 21;
+  const $ = id => document.getElementById(id);
+  function lineChart(id, series, o = {}) {
+    const el = $(id);
+    mount(el, () => {
+      el.innerHTML = "";
+      const width = Math.max(260, el.clientWidth), height = o.height || 230, m = {top: 10, right: 12, bottom: 30, left: 42};
+      const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`).attr("role", "img").attr("aria-label", o.aria || "");
+      const xs = o.x;
+      const x = d3.scaleLinear().domain([xs[0], xs[xs.length - 1]]).range([m.left, width - m.right]);
+      const vals = series.flatMap(s => s.values).filter(v => v != null && isFinite(v));
+      const y = d3.scaleLinear().domain(o.y || [Math.min(0, ...vals), Math.max(...vals) * 1.05]).range([height - m.bottom, m.top]).clamp(true);
+      if (!o.y) y.nice();
+      const ticks = y.ticks(5);
+      if (o.band) svg.append("rect").attr("class", "band").attr("x", x(o.band[0])).attr("width", x(o.band[1]) - x(o.band[0])).attr("y", m.top).attr("height", height - m.top - m.bottom);
+      svg.append("g").attr("class", "grid").attr("transform", `translate(${m.left},0)`).call(d3.axisLeft(y).tickValues(ticks).tickSize(-(width - m.left - m.right)).tickFormat(""));
+      if (o.ref != null) {
+        svg.append("line").attr("class", "ref").attr("x1", m.left).attr("x2", width - m.right).attr("y1", y(o.ref)).attr("y2", y(o.ref));
+        svg.append("text").attr("x", width - m.right - 2).attr("y", y(o.ref) - 4).attr("text-anchor", "end").text(o.refLabel || "1, no preference");
+      }
+      svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - m.bottom})`).call(d3.axisBottom(x).tickValues(o.xTicks || xs).tickSizeOuter(0));
+      svg.append("g").attr("class", "axis").attr("transform", `translate(${m.left},0)`).call(d3.axisLeft(y).tickValues(ticks).tickFormat(o.yFormat || d3.format("~g")).tickSizeOuter(0));
+      svg.append("text").attr("x", width - m.right).attr("y", height - 2).attr("text-anchor", "end").text(o.xLabel);
+      const line = d3.line().defined(d => d[1] != null && isFinite(d[1])).x(d => x(d[0])).y(d => y(d[1]));
+      for (const s of series) {
+        const pts = xs.map((v, i) => [v, s.values[i]]);
+        svg.append("path").attr("fill", "none").attr("stroke", s.color).attr("stroke-width", 2).attr("stroke-opacity", s.opacity ?? 1).attr("d", line(pts));
+        svg.append("g").selectAll("circle").data(pts.filter(d => d[1] != null && isFinite(d[1]))).join("circle")
+          .attr("cx", d => x(d[0])).attr("cy", d => y(d[1])).attr("r", 2.4).attr("fill", s.color).attr("fill-opacity", s.opacity ?? 1);
+      }
+      const hover = svg.append("line").attr("class", "ref").attr("y1", m.top).attr("y2", height - m.bottom).attr("visibility", "hidden");
+      svg.append("rect").attr("x", m.left).attr("y", m.top).attr("width", width - m.left - m.right).attr("height", height - m.top - m.bottom).attr("fill", "transparent")
+        .on("pointermove", ev => { const [px] = d3.pointer(ev); const i = d3.leastIndex(xs, v => Math.abs(x(v) - px));
+          hover.attr("x1", x(xs[i])).attr("x2", x(xs[i])).attr("visibility", "visible");
+          const show = o.tipFormat || fmt;
+          showTip(ev, `<b>${o.xLabel} ${xs[i]}</b><br>` + series.map(s => `<span class="swatch" style="background:${s.color};opacity:${s.opacity ?? 1}"></span> ${s.name}: ${show(s.values[i])}`).join("<br>")); })
+        .on("pointerleave", () => { hover.attr("visibility", "hidden"); hideTip(); });
+    });
+  }
+  // ---------------------------------------------------------------- strips (F2 kept, F13 former lost)
+  const val = b => 2 * Math.pow(10, (b - 100) / 40);       // saved as x keys of one video; x2 = x an even share over both
+  function drawTile(cv, src, cells, mask, peak, vmax) {
+    const W = 416, H = 240; cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d"), img = new Image();
+    const P = painter();
+    img.onload = () => {
+      const cw = W / 52, ch = H / 30;
+      P.base(ctx, img, W, H);
+      P.cells(ctx, cells, val, vmax, W, H);
+      outline(ctx, mask, P.objectColor, 2, cw, ch);
+      if (peak != null) { ctx.strokeStyle = css("--query"); ctx.lineWidth = 3; ctx.beginPath();
+        ctx.arc(((peak % 52) + 0.5) * cw, (Math.floor(peak / 52) + 0.5) * ch, 9, 0, 2 * Math.PI); ctx.stroke(); }
+    };
+    img.src = src;
+  }
+  function strip(key, rows) {
+    const el = $(`strip-${key}`), d = DATA.cases[key], frames = DATA.strip[key];
+    el.innerHTML = "";
+    const vmax = 2 * Math.max(d.strip.objectMax, d.strip.backgroundMax);
+    $(`scale-${key}`).innerHTML = `<span>× an even share: 1</span><span class="bar" style="background:${painter().gradient()}"></span><span>${Math.round(vmax)} (log) · outline: the object · ring: the peak in each frame</span>`;
+    el.appendChild(Object.assign(document.createElement("span"), {className: "colhead", textContent: ""}));
+    frames.forEach(t => el.appendChild(Object.assign(document.createElement("span"), {className: "colhead", textContent: `input frame ${t}${d.inputVisible.includes(t) ? "" : " · no object"}`})));
+    for (const [region, label] of rows) {
+      const lab = document.createElement("div"); lab.className = "lab"; lab.innerHTML = label; el.appendChild(lab);
+      frames.forEach((t, k) => {
+        const f = document.createElement("figure"), cv = document.createElement("canvas");
+        cv.setAttribute("aria-label", `${LABEL[key]}, ${region} region, input frame ${t}`);
+        drawTile(cv, d.stripFrames[k], decodeB64(d.strip[region][k]), unbits(d.stripObject[k]), d.strip[region + "Peak"][k], vmax);
+        f.appendChild(cv); el.appendChild(f);
+      });
+    }
+  }
+  // ---------------------------------------------------------------- F5, the side-by-side table
+  function sideBySide() {
+    const pick = (c, f) => DATA.sideBySide.find(r => r.case === c && r.frames.startsWith(f));
+    const cols = [[pick("kept", "input shows"), "Kept: input shows the object (frames 0–13)", "k"], [pick("kept", "hidden"), "Kept: hidden (16–20)", "k"],
+                  [pick("lost", "input shows the tower, frames 0-2"), "Former lost: tower in view, frames 0–2", "l"],
+                  [pick("lost", "input shows the tower, frames 3-14"), "Former lost: frames 3–14 *", "l"], [pick("lost", "hidden"), "Former lost: hidden (15–20) *", "l"]];
+    const pct = v => `${v < 1 ? v.toFixed(1) : Math.round(v)}%`;
+    const rows = [["A. On the input's object, % of all attention", c => pct(c.onObject), "main"], ["at the same moment", c => pct(c.same), "sub"],
+                  ["in the ±2 neighbouring frames", c => pct(c.near), "sub"], ["in frames further away", c => pct(c.further), "sub"],
+                  ["Rest of the input", c => pct(c.restInput), ""], ["Its own generated video", c => pct(c.generated), ""],
+                  ["B. Focus within a frame, × the object's size", c => `${c.focus.toFixed(1)}×`, "main"], ["Chance level for A", c => pct(c.chance), ""]];
+    $("sbs").innerHTML = `<thead><tr><th></th>${cols.map(c => `<th class="${c[2]}">${c[1]}</th>`).join("")}</tr></thead><tbody>${
+      rows.map(([label, f, cls]) => `<tr class="${cls === "main" ? "main" : ""}"><td class="${cls === "sub" ? "sub" : ""}">${cls === "sub" ? "…" + label : label}</td>${cols.map(c => `<td>${f(c[0])}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  }
+  // ---------------------------------------------------------------- F6 frame matrices, F7 share on the object, F10 bars
+  const mstate = {block: 18, step: 10, region: "object"};
+  function segs(id, options, key) {
+    const el = $(id); el.innerHTML = "";
+    for (const [v, label] of options) { const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      b.setAttribute("aria-pressed", mstate[key] === v); b.addEventListener("click", () => { mstate[key] = v; matrices(); segs(id, options, key); }); el.appendChild(b); }
+  }
+  function matrix(key) {
+    const el = $(`matrix-${key}`), d = DATA.cases[key];
+    const si = DATA.matrixSteps.indexOf(mstate.step), bi = DATA.matrixBlocks.indexOf(mstate.block);
+    const M = d.matrix.frame[mstate.region][si][bi];
+    mount(el, () => {
+      el.innerHTML = "";
+      const width = Math.max(260, el.clientWidth), m = {top: 28, right: 6, bottom: 34, left: 84};
+      const cell = (width - m.left - m.right) / F, height = m.top + m.bottom + cell * F;
+      const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`).attr("role", "img")
+        .attr("aria-label", `${LABEL[key]}: share of each generated frame's attention per input frame`);
+      const heat = css("--heat");
+      svg.append("rect").attr("x", m.left).attr("y", m.top).attr("width", cell * F).attr("height", cell * F).attr("fill", css("--cell-lo"));
+      for (const t of d.inputVisible) svg.append("rect").attr("x", m.left + t * cell + 1).attr("y", 14).attr("width", cell - 2).attr("height", 6).attr("fill", css(`--${key}`));
+      svg.append("text").attr("x", m.left - 4).attr("y", 20).attr("text-anchor", "end").text("input shows it");
+      M.forEach((row, f) => { if (!row) return; row.forEach((v, t) => {
+        const e = v * F, a = e <= 1 ? 0.06 * e : Math.min(1, 0.06 + Math.log2(e) / 3.2);
+        svg.append("rect").attr("x", m.left + t * cell + 0.5).attr("y", m.top + f * cell + 0.5).attr("width", cell - 1).attr("height", cell - 1)
+          .attr("fill", `rgba(${heat},${a})`)
+          .on("pointermove", ev => showTip(ev, `<b>${LABEL[key]}: generated frame ${f} → input frame ${t}</b><br>${(100 * v).toFixed(1)}% of the row's input attention (${fmt(e)}× an even share)${d.hidden.includes(f) ? "<br>hidden frame" : ""}`))
+          .on("pointerleave", hideTip);
+      }); });
+      svg.append("line").attr("x1", m.left).attr("y1", m.top).attr("x2", m.left + cell * F).attr("y2", m.top + cell * F).attr("stroke", css("--axis")).attr("stroke-width", 1);
+      const top = Math.min(...d.hidden);
+      svg.append("line").attr("x1", 4).attr("x2", m.left + cell * F).attr("y1", m.top + top * cell).attr("y2", m.top + top * cell).attr("stroke", css("--query")).attr("stroke-width", 1.5);
+      svg.append("text").attr("x", 22).attr("y", m.top + (top + 2.6) * cell).text("hidden");
+      svg.append("text").attr("x", 22).attr("y", m.top + 3 * cell).text("visible");
+      for (const t of [0, 5, 10, 15, 20]) {
+        svg.append("text").attr("x", m.left + (t + 0.5) * cell).attr("y", height - 18).attr("text-anchor", "middle").text(t);
+        svg.append("text").attr("x", m.left - 4).attr("y", m.top + (t + 0.75) * cell).attr("text-anchor", "end").text(t);
+      }
+      svg.append("text").attr("x", m.left + cell * F / 2).attr("y", height - 2).attr("text-anchor", "middle").style("fill", css("--ink-2")).text("input frame (being read)");
+      svg.append("text").attr("transform", `translate(11, ${m.top + cell * F / 2}) rotate(-90)`).attr("text-anchor", "middle").style("fill", css("--ink-2")).text("generated frame (the region reading)");
+    });
+    const vis = d.inputVisible.filter(f => !d.hidden.includes(f));
+    const same = d3.mean(vis, f => M[f] ? M[f][f] : null);
+    const off = rows => d3.mean(rows, f => M[f] ? d3.sum(M[f], (v, t) => v * (t - f)) : null);
+    return {same, offVis: off(vis), offHid: off(d.hidden)};
+  }
+  function matrices() {
+    const k = matrix("kept"), l = matrix("lost");
+    $("scale-matrix").innerHTML = `<span>an even share or less</span><span class="bar" style="background:linear-gradient(90deg, rgba(${css("--heat")},0.06), rgba(${css("--heat")},1))"></span><span>9× an even share or more · coloured bar: input frames that show the object · line: same moment</span>`;
+    perFrame();
+    $("matrix-readout").textContent =
+      `${mstate.region === "object" ? "Object" : "Background"} region, block ${mstate.block}, step ${mstate.step}. Visible rows: ${fmt(100 * k.same)}% (kept) and ${fmt(100 * l.same)}% (former lost) of input attention lands on the same-moment frame (even: 4.8%); average offset ${k.offVis.toFixed(1)} and ${l.offVis.toFixed(1)} frames. Hidden rows: average offset ${k.offHid.toFixed(1)} frames (kept) and ${l.offHid.toFixed(1)} (former lost); negative means earlier input frames.`;
+  }
+  const PART_COLORS = ["--s1", "--s2", "--s3", "--s4", "--s5"];
+  function perFrame() {
+    const si = DATA.matrixSteps.indexOf(mstate.step), bi = DATA.matrixBlocks.indexOf(mstate.block);
+    const kc = css("--kept"), lc = css("--lost");
+    const onObj = (key, region) => DATA.cases[key].breakdown[region][si][bi].map(r => r ? r[0] + r[1] + r[2] : null);
+    legend("legend-onobj", [{label: "Kept, object region", color: kc}, {label: "Kept, background region", color: kc, opacity: 0.4},
+                            {label: "Former lost, tower region", color: lc}, {label: "Former lost, background region", color: lc, opacity: 0.4}]);
+    const series = [{name: "Kept, object", color: kc, values: onObj("kept", "object")}, {name: "Kept, background", color: kc, opacity: 0.4, values: onObj("kept", "background")},
+                    {name: "Former lost, tower", color: lc, values: onObj("lost", "object")}, {name: "Former lost, background", color: lc, opacity: 0.4, values: onObj("lost", "background")}];
+    const top = Math.max(0.1, ...series.flatMap(s => s.values.filter(v => v != null)));
+    lineChart("chart-onobj", series, {x: d3.range(F), xTicks: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20], y: [0, Math.ceil(top * 10) / 10], linear: true,
+      band: [Math.min(...DATA.cases.lost.hidden) - 0.5, 20], xLabel: "generated frame", yFormat: d3.format(".0%"), tipFormat: v => v == null ? "–" : `${(100 * v).toFixed(1)}%`,
+      aria: "share of attention on the input object by generated frame"});
+    const lo = series[2].values, lb = series[3].values, ko = series[0].values;
+    const drop = lo.findIndex(v => v != null && v < 0.1);
+    $("onobj-readout").textContent =
+      `Block ${mstate.block}, step ${mstate.step}. Former lost tower region: ${(100 * lo[0]).toFixed(0)}% on the tower at frame 0, ${(100 * lo[2]).toFixed(0)}% at frame 2, under 10% from frame ${drop}; its background region peaks at ${(100 * Math.max(...lb.filter(v => v != null))).toFixed(0)}%. Kept object region: ${(100 * d3.min(ko.slice(0, 14))).toFixed(0)}–${(100 * d3.max(ko.slice(0, 14))).toFixed(0)}% through frame 13, ${(100 * d3.min(ko.slice(16))).toFixed(0)}–${(100 * d3.max(ko.slice(16))).toFixed(0)}% in the hidden frames.`;
+    const el = $("legend-parts"); el.innerHTML = "";
+    DATA.parts.forEach((p, i) => { const sp = document.createElement("span"); sp.innerHTML = `<span class="chip" style="background:var(${PART_COLORS[i]})"></span>`; sp.append(p === "generated video" ? "the generated video" : p.startsWith("object") ? `input's object, ${p.slice(8)}` : p); el.appendChild(sp); });
+    for (const key of ["kept", "lost"]) bars(key, si, bi);
+  }
+  function bars(key, si, bi) {
+    const el = $(`bars-${key}`), d = DATA.cases[key], rows = d.breakdown[mstate.region][si][bi];
+    mount(el, () => {
+      el.innerHTML = "";
+      const width = Math.max(260, el.clientWidth), m = {top: 4, right: 8, bottom: 24, left: 64}, rh = 13, height = m.top + m.bottom + rh * F;
+      const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`).attr("role", "img")
+        .attr("aria-label", `${LABEL[key]}: where each generated frame's ${mstate.region} region sends its attention`);
+      const x = d3.scaleLinear().domain([0, 1]).range([m.left, width - m.right]);
+      rows.forEach((r, f) => {
+        const y = m.top + f * rh;
+        svg.append("text").attr("x", m.left - 6).attr("y", y + rh - 3).attr("text-anchor", "end").text(`${f}${d.hidden.includes(f) ? " hidden" : ""}`);
+        if (!r) return;
+        let acc = 0;
+        r.forEach((v, i) => {
+          const w = Math.max(0, x(acc + v) - x(acc) - 2);
+          svg.append("rect").attr("x", x(acc)).attr("y", y + 1).attr("width", w).attr("height", rh - 2).attr("rx", 1.5).attr("fill", css(PART_COLORS[i]))
+            .on("pointermove", ev => showTip(ev, `<b>${LABEL[key]}, generated frame ${f}${d.hidden.includes(f) ? " (hidden)" : ""}</b><br>` +
+              DATA.parts.map((p, k) => `<span class="chip" style="background:var(${PART_COLORS[k]})"></span>${p}: ${(100 * r[k]).toFixed(1)}%`).join("<br>")))
+            .on("pointerleave", hideTip);
+          acc += v;
+        });
+      });
+      svg.append("g").attr("class", "axis").attr("transform", `translate(0,${m.top + rh * F + 2})`).call(d3.axisBottom(x).tickValues([0, 0.25, 0.5, 0.75, 1]).tickFormat(d3.format(".0%")).tickSizeOuter(0));
+    });
+  }
+  // ---------------------------------------------------------------- F12 heads, F11 destinations
+  function headMap(key) {
+    const el = $(`fh-${key}`), d = DATA.cases[key].heads;
+    mount(el, () => {
+      el.innerHTML = "";
+      const width = Math.max(260, el.clientWidth), m = {top: 6, right: 6, bottom: 28, left: 40}, cw = (width - m.left - m.right) / 30, ch = 11, height = m.top + m.bottom + 12 * ch;
+      const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`).attr("role", "img").attr("aria-label", `${LABEL[key]}: following score per head`);
+      svg.append("rect").attr("x", m.left).attr("y", m.top).attr("width", 30 * cw).attr("height", 12 * ch).attr("fill", css("--cell-lo"));
+      const heat = css("--heat");
+      d.follow.forEach((row, b) => row.forEach((v, h) => {
+        const on = d.onObject[b][h], strong = v > 2 && on > 2;
+        const a = v <= 1 ? 0 : Math.min(1, Math.log10(v) / Math.log10(15));
+        svg.append("rect").attr("x", m.left + b * cw + 0.5).attr("y", m.top + h * ch + 0.5).attr("width", cw - 1).attr("height", ch - 1)
+          .attr("fill", `rgba(${heat},${on > 2 ? a : a * 0.25})`)
+          .on("pointermove", ev => showTip(ev, `<b>${LABEL[key]}, block ${b}, head ${h}</b><br>following score ${v < 0 ? "–" : fmt(v)}<br>on the object ${fmt(on)}× its area${strong ? "<br>looks at and follows the object" : ""}`))
+          .on("pointerleave", hideTip);
+      }));
+      for (const b of [0, 5, 10, 15, 18, 20, 25, 29]) svg.append("text").attr("x", m.left + (b + 0.5) * cw).attr("y", height - 12).attr("text-anchor", "middle").text(b);
+      for (const h of [0, 5, 11]) svg.append("text").attr("x", m.left - 6).attr("y", m.top + (h + 0.8) * ch).attr("text-anchor", "end").text(`h${h}`);
+      svg.append("text").attr("x", width - m.right).attr("y", height - 1).attr("text-anchor", "end").text("block →");
+    });
+    return d.follow.flat().filter((v, i) => v > 2 && d.onObject.flat()[i] > 2).length;
+  }
+  function destChart() {
+    const el = $("chart-dest"), names = DATA.cases.kept.destinations.names;
+    const med = (arr, k) => d3.median(arr.slice(15, 26), r => r[k]);
+    const rows = names.map((n, k) => ({n, kept: med(DATA.cases.kept.destinations.object, k) / DATA.cases.kept.destinations.uniform[k],
+                                            lost: med(DATA.cases.lost.destinations.object, k) / DATA.cases.lost.destinations.uniform[k]}));
+    mount(el, () => {
+      el.innerHTML = "";
+      const width = Math.max(300, el.clientWidth), narrow = width < 560, m = {top: 8, right: 16, bottom: 28, left: narrow ? 12 : 270};
+      const rowH = narrow ? 46 : 28, height = m.top + m.bottom + rowH * rows.length;
+      const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`).attr("role", "img").attr("aria-label", "where the hidden-frame object region's attention goes");
+      const x = d3.scaleLinear().domain([0, 1.05 * d3.max(rows, r => Math.max(r.kept, r.lost))]).range([m.left, width - m.right]).nice();
+      svg.append("g").attr("class", "grid").attr("transform", `translate(0,${m.top})`).call(d3.axisTop(x).ticks(6).tickSize(-(rowH * rows.length)).tickFormat(""));
+      svg.append("line").attr("class", "ref").attr("x1", x(1)).attr("x2", x(1)).attr("y1", m.top).attr("y2", m.top + rowH * rows.length);
+      svg.append("g").attr("class", "axis").attr("transform", `translate(0,${m.top + rowH * rows.length})`).call(d3.axisBottom(x).ticks(6).tickFormat(d => d + "×").tickSizeOuter(0));
+      rows.forEach((r, i) => {
+        const y = m.top + i * rowH + (narrow ? 30 : rowH / 2);
+        svg.append("text").attr("x", narrow ? m.left : m.left - 10).attr("y", narrow ? m.top + i * rowH + 13 : y + 4).attr("text-anchor", narrow ? "start" : "end").style("fill", css("--ink-2")).text(r.n);
+        svg.append("line").attr("x1", x(Math.min(r.kept, r.lost))).attr("x2", x(Math.max(r.kept, r.lost))).attr("y1", y).attr("y2", y).attr("stroke", css("--axis")).attr("stroke-width", 2);
+        for (const k of ["kept", "lost"])
+          svg.append("circle").attr("cx", x(r[k])).attr("cy", y).attr("r", 6).attr("fill", css(`--${k}`)).attr("stroke", css("--surface")).attr("stroke-width", 2)
+            .on("pointermove", ev => showTip(ev, `<b>${r.n}</b><br>${LABEL[k]}: ${fmt(r[k])}× an even share`)).on("pointerleave", hideTip);
+      });
+    });
+  }
+  // ---------------------------------------------------------------- the two pages
+  function following() {
+    const kc = css("--kept"), lc = css("--lost"), k = DATA.cases.kept, l = DATA.cases.lost;
+    strip("kept", [["object", "<b>Object region</b><br>hidden frame 18"], ["background", "Background region<br>same frame (control)"]]);
+    legend("legend-follow", [{label: "Kept, object region", color: kc}, {label: "Kept, background (control)", color: kc, opacity: 0.4},
+                             {label: "Former lost, object region", color: lc}, {label: "Former lost, background", color: lc, opacity: 0.4}]);
+    lineChart("chart-follow-block", [{name: "Kept, object", color: kc, values: k.followByBlock.object}, {name: "Kept, background", color: kc, opacity: 0.4, values: k.followByBlock.background},
+      {name: "Former lost, object", color: lc, values: l.followByBlock.object}, {name: "Former lost, background", color: lc, opacity: 0.4, values: l.followByBlock.background}],
+      {x: d3.range(30), xTicks: [0, 5, 10, 15, 18, 20, 25, 29], ref: 1, band: [14.5, 25.5], xLabel: "block", aria: "following score by block"});
+    lineChart("chart-follow-step", [{name: "Kept, block 18", color: kc, values: k.followByStep.object18}, {name: "Kept, blocks 15–25 (median)", color: kc, opacity: 0.55, values: k.followByStep.objectMid},
+      {name: "Former lost, block 18", color: lc, values: l.followByStep.object18}, {name: "Former lost, background, block 18", color: lc, opacity: 0.4, values: l.followByStep.background18}],
+      {x: k.steps, ref: 1, xLabel: "step", aria: "following score over steps"});
+  }
+  function destinations() {
+    legend("legend-dest", [{label: "Kept", color: css("--kept")}, {label: "Former lost", color: css("--lost")}]);
+    destChart();
+  }
+  function frames() {
+    segs("m-block", DATA.matrixBlocks.map(b => [b, String(b)]), "block");
+    segs("m-step", DATA.matrixSteps.map(s => [s, String(s)]), "step");
+    segs("m-region", [["object", "Object"], ["background", "Background"]], "region");
+    matrices();
+    strip("lost", [["object", "<b>Tower region</b><br>hidden frame 18"], ["background", "Background region<br>same frame"]]);
+  }
+  function heads() {
+    const nk = headMap("kept"), nl = headMap("lost");
+    $("fh-scale").innerHTML = `<span>1 or less</span><span class="bar" style="background:linear-gradient(90deg, rgba(${css("--heat")},0), rgba(${css("--heat")},1))"></span><span>15 or more · faint: the head barely looks at the object (≤ 2× its area)</span>`;
+    $("fh-readout").textContent = `Heads that both look at the object (more than 2× its area) and follow it (score above 2): ${nk} of 360 in the kept case, ${nl} of 360 in the former lost case.`;
+  }
+  return {following, frames, heads, destinations, sideBySide, lineChart};
+})();
+
+// ================================================================ X1, the map explorer
+const Explorer = (() => {
+  const META = SITE.explorer, F = 21, CELLS = 1560, QN = META.queries.length, VMAX = 200;
+  const KIND = {object: "Object", near: "Near ring", background: "Background"};
+  const value = k => k === 0 ? 0 : Math.pow(10, META.decades * (k - 1) / 254);   // x an even share; 0 = at or below
+  const $ = id => document.getElementById(id);
+  const state = {key: "kept", query: 0, step: 10, block: 18};
+  const masks = {}, images = {}, cache = new Map();
+  let tiles = null, current = null, token = 0;
+  function prepare(key) {
+    if (masks[key]) return;
+    const c = META.cases[key];
+    masks[key] = {input: c.inputObject.map(unbits), generated: c.generatedObject.map(unbits), query: c.queryRegion.map(unbits)};
+    images[key] = {input: c.inputFrames.map(src => Object.assign(new Image(), {src})), generated: c.generatedFrames.map(src => Object.assign(new Image(), {src}))};
+  }
+  async function load(name) {
+    if (cache.has(name)) return cache.get(name);
+    const p = (async () => {
+      const res = await fetch(`maps/${name}.txt`);                // base64 of gzip bytes (binary files are not served)
+      if (!res.ok) throw new Error(`${name}: ${res.status}`);
+      const packed = decodeB64((await res.text()).trim());
+      const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    })();
+    cache.set(name, p);
+    if (cache.size > 6) cache.delete(cache.keys().next().value);
+    p.catch(() => cache.delete(name));
+    return p;
+  }
+  function init() {
+    const caseEl = $("x-case");
+    for (const key of ["kept", "lost"]) {
+      const b = Object.assign(document.createElement("button"), {type: "button", textContent: LABEL[key]}); b.dataset.key = key;
+      b.addEventListener("click", () => { state.key = key; sync(); });
+      caseEl.appendChild(b);
+    }
+    const regionEl = $("x-region");
+    const order = META.queries.map((q, i) => ({q, i})).sort((a, b) => a.q.frame - b.q.frame || (a.q.kind === "object" ? -1 : 0));
+    for (const {q, i} of order) regionEl.add(new Option(`${KIND[q.kind]} · ${META.cases.kept.hidden.includes(q.frame) ? "hidden" : "visible"} frame ${q.frame}`, i));
+    regionEl.addEventListener("change", () => { state.query = +regionEl.value; sync(); });
+    $("x-block").addEventListener("input", e => { state.block = +e.target.value; sync(); });
+    $("x-step").addEventListener("input", e => { state.step = META.steps[+e.target.value]; sync(); });
+    document.querySelectorAll("#x .nudge").forEach(b => b.addEventListener("click", () => {
+      const d = +b.dataset.d;
+      if (b.dataset.k === "block") state.block = Math.max(0, Math.min(29, state.block + d));
+      else { const i = META.steps.indexOf(state.step) + d; state.step = META.steps[Math.max(0, Math.min(META.steps.length - 1, i))]; }
+      sync();
+    }));
+    tiles = {input: [], generated: []};
+    for (const side of ["input", "generated"]) {
+      const grid = $(side === "input" ? "x-in" : "x-gen");
+      for (let t = 0; t < F; t++) {
+        const fig = document.createElement("figure"), cv = document.createElement("canvas"), cap = document.createElement("figcaption");
+        cv.width = 416; cv.height = 240;
+        fig.append(cv, cap); grid.appendChild(fig);
+        tiles[side].push({fig, cv, cap});
+        cv.addEventListener("pointermove", ev => hover(ev, side, t, cv));
+        cv.addEventListener("pointerleave", hideTip);
+      }
+    }
+    sync();
+  }
+  function sync() {
+    $("x-case").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.key === state.key));
+    $("x-region").value = state.query;
+    const stepEl = $("x-step"); stepEl.max = META.steps.length - 1; stepEl.value = META.steps.indexOf(state.step); $("x-stepval").textContent = state.step;
+    $("x-block").value = state.block; $("x-blockval").textContent = state.block;
+    render();
+  }
+  function draw(cv, img, cells, mask, query, P) {
+    const ctx = cv.getContext("2d"), W = cv.width, H = cv.height, cw = W / 52, ch = H / 30;
+    const paint = () => {
+      P.base(ctx, img, W, H);
+      P.cells(ctx, cells, value, VMAX, W, H);
+      if (mask) outline(ctx, mask, P.objectColor, 2, cw, ch);
+      if (query) outline(ctx, query, P.queryColor, 3, cw, ch);
+    };
+    if (img.complete) paint(); else img.onload = paint;
+  }
+  async function render() {
+    const my = ++token, key = state.key, c = META.cases[key], q = META.queries[state.query];
+    prepare(key);
+    const status = $("x-status");
+    status.textContent = "Loading…";
+    let bytes;
+    try { bytes = await load(`${key}_s${String(state.step).padStart(2, "0")}`); }
+    catch (e) { status.textContent = `Could not load the maps (${e.message}). Reload the page to try again.`; return; }
+    if (my !== token) return;
+    const cur = {input: [], generated: []}, base = ((state.block * QN + state.query) * 2 * F) * CELLS;
+    for (let t = 0; t < F; t++) {
+      cur.generated.push(bytes.subarray(base + t * CELLS, base + (t + 1) * CELLS));
+      cur.input.push(bytes.subarray(base + (F + t) * CELLS, base + (F + t + 1) * CELLS));
+    }
+    current = cur;
+    let best = {k: 0};
+    const P = painter();
+    for (const side of ["input", "generated"]) for (let t = 0; t < F; t++) {
+      const {fig, cv, cap} = tiles[side][t], cells = cur[side][t];
+      const gone = side === "input" ? !c.inputVisible.includes(t) : c.hidden.includes(t);
+      cap.textContent = `f${t}` + (gone ? (side === "input" ? " · no object" : " · hidden") : "");
+      fig.classList.toggle("gone", gone);
+      cv.setAttribute("aria-label", `${LABEL[key]}, ${side} video, latent frame ${t}`);
+      for (let i = 0; i < CELLS; i++) if (cells[i] > best.k) best = {k: cells[i], side, t, i};
+      const isQuery = side === "generated" && t === q.frame;
+      fig.classList.toggle("query", isQuery);
+      draw(cv, images[key][side][t], cells, masks[key][side][t], isQuery ? masks[key].query[state.query] : null, P);
+    }
+    $("x-peak").textContent = best.k
+      ? `${LABEL[key]} · peak ${value(best.k).toFixed(1)}× an even share at ${best.side} frame ${best.t} (row ${Math.floor(best.i / 52)}, column ${best.i % 52}) · region: ${KIND[q.kind].toLowerCase()} of generated frame ${q.frame}, ${c.queryTokens[state.query]} tokens`
+      : "No token above an even share in this view.";
+    status.textContent = `step ${state.step} · block ${state.block}`;
+    $("x-scale").innerHTML = `<span>1×</span><span class="bar" style="background:${P.gradient()}"></span><span>${VMAX}× an even share (log)</span>`;
+  }
+  function hover(ev, side, t, cv) {
+    const cells = current && current[side][t];
+    if (!cells) return;
+    const r = cv.getBoundingClientRect();
+    const col = Math.min(51, Math.floor((ev.clientX - r.left) / r.width * 52)), row = Math.min(29, Math.floor((ev.clientY - r.top) / r.height * 30));
+    const v = value(cells[row * 52 + col]), onObj = masks[state.key][side][t][row * 52 + col];
+    showTip(ev, `<b>${LABEL[state.key]}, ${side} frame ${t}</b><br>row ${row}, column ${col}${onObj ? " · on the object" : ""}<br>${v ? v.toFixed(2) + "× an even share" : "at or below an even share"}`);
+  }
+  return {init, render: () => tiles && render(), load, images: key => { prepare(key); return images[key].input; },
+          frames: key => { prepare(key); return images[key]; }, masks: key => { prepare(key); return masks[key]; }};
+})();
+
+// ================================================================ B1 and B2, block by block (verify_pass2.py)
+const Blocks = (() => {
+  const D = SITE.blocks, $ = id => document.getElementById(id), med = a => d3.median(a);
+  const st = {b1: "10", b2: "30"};
+  function seg(id, options, key, redraw) {
+    const el = $(id); el.innerHTML = "";
+    for (const v of options) { const b = Object.assign(document.createElement("button"), {type: "button", textContent: v});
+      b.setAttribute("aria-pressed", st[key] === v); b.addEventListener("click", () => { st[key] = v; seg(id, options, key, redraw); redraw(); }); el.appendChild(b); }
+  }
+  function own() {
+    seg("b1-step", Object.keys(D.kept.spot), "b1", own);
+    legend("b1-legend", [{label: "on the object", color: css("--ink-2")}, {label: "on its own position (object excluded)", color: css("--ink-2"), opacity: 0.4}]);
+    const top = 1.05 * d3.max(["kept", "lost"].flatMap(key => [...D[key].onObject[st.b1], ...D[key].spot[st.b1]]));
+    for (const key of ["kept", "lost"]) {
+      const c = css(`--${key}`);
+      Findings.lineChart(`b1-${key}`, [{name: "on the object", color: c, values: D[key].onObject[st.b1]},
+                                       {name: "on its own position", color: c, opacity: 0.4, values: D[key].spot[st.b1]}],
+        {x: d3.range(30), xTicks: [0, 5, 10, 15, 18, 20, 25, 29], y: [0, top], ref: 1, refLabel: "1, an even share", band: [14.5, 25.5], xLabel: "block", aria: `${LABEL[key]}: own position against object, by block`});
+    }
+  }
+  function stability() {
+    seg("b2-step", Object.keys(D.kept.profileCorr), "b2", stability);
+    legend("b2-legend", [{label: LABEL.kept, color: css("--kept")}, {label: LABEL.lost, color: css("--lost")}]);
+    Findings.lineChart("b2-corr", ["kept", "lost"].map(key => ({name: LABEL[key], color: css(`--${key}`), values: D[key].profileCorr[st.b2]})),
+      {x: d3.range(30), xTicks: [0, 5, 10, 15, 18, 20, 25, 29], y: [-0.4, 1], linear: true, band: [14.5, 25.5], xLabel: "block",
+       tipFormat: v => `r = ${v.toFixed(2)}`, aria: "per-block correlation of the input-frame profile with step 0"});
+    const k = D.kept, steps = k.earlySteps, col = (rows, b) => rows.map(r => r[b]);
+    const mid = rows => rows.map(r => med(r.slice(15, 26)));
+    const series = [{name: "block 18, object region", color: css("--kept"), values: col(k.early.object, 18)},
+                    {name: "blocks 15–25 median, object region", color: css("--kept"), opacity: 0.5, values: mid(k.early.object)},
+                    {name: "blocks 15–25 median, background region", color: css("--ink-2"), opacity: 0.45, values: mid(k.early.background)},
+                    {name: "even spread", color: css("--axis"), values: steps.map(() => k.early.uniform)}];
+    legend("b2-legend2", series.map(s => ({label: s.name, color: s.color, opacity: s.opacity})));
+    Findings.lineChart("b2-early", series, {x: steps, xTicks: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 49], y: [0.2, 0.9], linear: true, xLabel: "step",
+      tipFormat: v => v.toFixed(2), aria: "share on the early input frames over steps"});
+  }
+  return {own, stability};
+})();
+
+// ================================================================ 4.1, from the key side (key_view.py)
+// The input's object as the key; every region of both videos painted with how much it reads it (one value per region).
+const KeyView = (() => {
+  const D = SITE.keyView, $ = id => document.getElementById(id), F = 21, G = 6 * F, CELLS = 1560, VMAX = 40;
+  const KIND = ["object", "near ring", "background"];
+  const st = {key: "kept", block: 18, step: 10, metric: "enrichment"};
+  const gid = (video, f, kind) => (video * F + f) * 3 + kind;
+  const at = (key, b, g, metric = st.metric) => D.cases[key][metric][st.step][b * G + g];
+  const sum = (key, b, pick) => d3.sum(d3.range(G).filter(pick), g => D.cases[key].share[st.step][b * G + g] || 0);
+  const kinds = {};
+  let tiles = null, current = null;
+  // per case, for each of the 42 frames (generated 0-20, then input 0-20): the region of every token, 0 object, 1 near, 2 background
+  function regions(key) {
+    if (kinds[key]) return kinds[key];
+    const m = Explorer.masks(key), near = D.cases[key].near.map(unbits);
+    return kinds[key] = d3.range(2 * F).map(i => {
+      const obj = i < F ? m.generated[i] : m.input[i - F], out = new Uint8Array(CELLS);
+      for (let j = 0; j < CELLS; j++) out[j] = obj[j] ? 0 : near[i][j] ? 1 : 2;
+      return out;
+    });
+  }
+  function init() {
+    if (tiles) return;
+    const caseEl = $("kv-case");
+    for (const key of ["kept", "lost"]) {
+      const b = Object.assign(document.createElement("button"), {type: "button", textContent: LABEL[key]}); b.dataset.key = key;
+      b.addEventListener("click", () => { st.key = key; render(); });
+      caseEl.appendChild(b);
+    }
+    $("kv-step").max = D.steps.length - 1;
+    $("kv-block").addEventListener("input", e => { st.block = +e.target.value; render(); });
+    $("kv-step").addEventListener("input", e => { st.step = D.steps[+e.target.value]; render(); });
+    document.querySelectorAll("#kv .nudge").forEach(b => b.addEventListener("click", () => {
+      const d = +b.dataset.d;
+      if (b.dataset.k === "block") st.block = Math.max(0, Math.min(29, st.block + d));
+      else { const i = D.steps.indexOf(st.step) + d; st.step = D.steps[Math.max(0, Math.min(D.steps.length - 1, i))]; }
+      render();
+    }));
+    tiles = {input: [], generated: []};
+    for (const side of ["input", "generated"]) {
+      const grid = $(side === "input" ? "kv-in" : "kv-gen");
+      for (let t = 0; t < F; t++) {
+        const fig = document.createElement("figure"), cv = document.createElement("canvas"), cap = document.createElement("figcaption");
+        cv.width = 416; cv.height = 240;
+        fig.append(cv, cap); grid.appendChild(fig);
+        tiles[side].push({fig, cv, cap});
+        cv.addEventListener("pointermove", ev => hover(ev, side, t, cv));
+        cv.addEventListener("pointerleave", hideTip);
+      }
+    }
+  }
+  function paintTile(cv, img, cells, mask, P) {
+    const ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+    const paint = () => { P.base(ctx, img, W, H); P.cells(ctx, cells, v => v, VMAX, W, H); if (mask) outline(ctx, mask, P.objectColor, 2, W / 52, H / 30); };
+    if (img.complete) paint(); else img.addEventListener("load", paint, {once: true});   // the images are shared with X1
+  }
+  function render() {
+    init();
+    $("kv-case").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.key === st.key));
+    $("kv-block").value = st.block; $("kv-blockval").textContent = st.block;
+    $("kv-step").value = D.steps.indexOf(st.step); $("kv-stepval").textContent = st.step;
+    const key = st.key, c = D.cases[key], R = regions(key), P = painter(), imgs = Explorer.frames(key), masks = Explorer.masks(key);
+    const best = {};
+    current = {key, input: [], generated: []};
+    for (const [side, video] of [["input", 1], ["generated", 0]]) for (let t = 0; t < F; t++) {
+      const {fig, cv, cap} = tiles[side][t], kind = R[video * F + t];
+      const rv = [0, 1, 2].map(k => at(key, st.block, gid(video, t, k), "enrichment"));
+      const cells = new Float32Array(CELLS);
+      for (let j = 0; j < CELLS; j++) cells[j] = rv[kind[j]] ?? 0;
+      rv.forEach((v, k) => { const which = side === "generated" ? "gen" : k === 0 ? "self" : "inp";
+        if (v != null && (!best[which] || v > best[which].v)) best[which] = {v, t, k}; });
+      current[side].push({kind, rv, video});
+      const gone = side === "input" ? !c.inputVisible.includes(t) : c.hidden.includes(t);
+      cap.textContent = `f${t}` + (gone ? (side === "input" ? " · no object" : " · hidden") : "");
+      fig.classList.toggle("gone", gone);
+      cv.setAttribute("aria-label", `${LABEL[key]}, ${side} video, latent frame ${t}: how much each region reads the input's object`);
+      paintTile(cv, imgs[side][t], cells, masks[side][t], P);
+    }
+    const name = (x, side) => x ? `${x.v.toFixed(1)}× (${KIND[x.k]}, ${side} frame ${x.t})` : "–";
+    $("kv-peak").textContent = `${LABEL[key]} · strongest reader in the generated video ${name(best.gen, "generated")} · elsewhere in the input ${name(best.inp, "input")} · the object itself up to ${name(best.self, "input")}`;
+    $("kv-status").textContent = `step ${st.step} · block ${st.block}`;
+    $("kv-scale").innerHTML = `<span>1×</span><span class="bar" style="background:${P.gradient()}"></span><span>${VMAX}× an average token (log)</span>`;
+    const b = st.block, hidden = k => D.cases[k].hidden.map(f => gid(0, f, 0));
+    $("kv-readout").textContent = `Block ${b}, step ${st.step}. ` + ["kept", "lost"].map(k => `${LABEL[k]}: ${Math.round(100 * sum(k, b, g => g >= 3 * F))}% stays in the input video, ${Math.round(100 * sum(k, b, g => g < 3 * F))}% goes to the generated video (${Math.round(100 * sum(k, b, g => g < 3 * F && g % 3 === 0))}% to its object regions, ${(100 * sum(k, b, g => hidden(k).includes(g))).toFixed(1)}% to the hidden frames' object)`).join(" · ");
+    table(); chart();
+  }
+  function hover(ev, side, t, cv) {
+    const cur = current && current[side][t];
+    if (!cur) return;
+    const r = cv.getBoundingClientRect();
+    const col = Math.min(51, Math.floor((ev.clientX - r.left) / r.width * 52)), row = Math.min(29, Math.floor((ev.clientY - r.top) / r.height * 30));
+    const k = cur.kind[row * 52 + col], g = gid(cur.video, t, k), v = cur.rv[k], sh = at(current.key, st.block, g, "share");
+    const self = side === "input" && k === 0;
+    showTip(ev, `<b>${LABEL[current.key]}, ${side} frame ${t} · ${KIND[k]}</b>${self ? " (part of the key)" : ""}<br>${D.cases[current.key].sizes[g]} tokens<br>` +
+      (v == null ? "no tokens" : `reads the input's object at ${v.toFixed(2)}× an average token<br>${(100 * sh).toFixed(sh < 0.001 ? 2 : 1)}% of all the attention the object receives`));
+  }
+  function seg(id, options, k) {
+    const el = $(id); el.innerHTML = "";
+    for (const [v, label] of options) { const b = Object.assign(document.createElement("button"), {type: "button", textContent: label});
+      b.setAttribute("aria-pressed", String(st[k]) === String(v)); b.addEventListener("click", () => { st[k] = v; table(); }); el.appendChild(b); }
+  }
+  function table() {
+    seg("kv-metric", [["enrichment", "× an average token"], ["share", "share of all"]], "metric");
+    const b = st.block, cases = ["kept", "lost"];
+    const vals = cases.flatMap(key => d3.range(G).map(g => at(key, b, g))).filter(v => v != null);
+    const cap = st.metric === "enrichment" ? 10 : Math.max(...vals);
+    const cell = (key, g) => {
+      const v = at(key, b, g);
+      if (v == null) return `<td class="na">–</td>`;
+      const a = Math.min(1, v / cap), txt = st.metric === "enrichment" ? (v >= 10 ? v.toFixed(0) : v.toFixed(1)) : `${(100 * v).toFixed(v < 0.001 ? 2 : 1)}%`;
+      return `<td style="background:rgba(${css("--heat")},${(0.85 * a).toFixed(3)});color:${a > 0.55 ? "#fff" : "inherit"}">${txt}</td>`;
+    };
+    const rows = [];
+    for (const [video, title] of [[0, "Generated video"], [1, "Input video"]]) {
+      rows.push(`<tr class="grp"><td colspan="7">${title}</td></tr>`);
+      for (let f = 0; f < F; f++) {
+        const hid = cases.map(key => D.cases[key].hidden.includes(f)), gone = cases.map(key => !D.cases[key].inputVisible.includes(f));
+        const note = video === 0 ? (hid[0] && hid[1] ? " · hidden" : hid[1] ? " · hidden (former lost)" : "") : (gone[0] && gone[1] ? " · no object" : gone[0] ? " · no object (kept)" : "");
+        rows.push(`<tr><td>frame ${f}${note}</td>${cases.map(key => [0, 1, 2].map(k => cell(key, gid(video, f, k))).join("")).join("")}</tr>`);
+      }
+    }
+    $("kv-table").innerHTML = `<thead><tr><th rowspan="2">reading region</th><th colspan="3" class="k">Kept</th><th colspan="3" class="l">Former lost</th></tr><tr>${cases.map(() => KIND.map(k => `<th>${k}</th>`).join("")).join("")}</tr></thead><tbody>${rows.join("")}</tbody>`;
+  }
+  function chart() {
+    const by = (key, pick) => d3.range(30).map(bb => sum(key, bb, pick));
+    const series = [{name: "Kept, to the generated video", color: css("--kept"), values: by("kept", g => g < 3 * F)},
+                    {name: "Kept, to its object regions", color: css("--kept"), opacity: 0.45, values: by("kept", g => g < 3 * F && g % 3 === 0)},
+                    {name: "Former lost, to the generated video", color: css("--lost"), values: by("lost", g => g < 3 * F)},
+                    {name: "Former lost, to its object regions", color: css("--lost"), opacity: 0.45, values: by("lost", g => g < 3 * F && g % 3 === 0)}];
+    legend("kv-legend", series.map(s => ({label: s.name, color: s.color, opacity: s.opacity})));
+    Findings.lineChart("kv-chart", series, {x: d3.range(30), xTicks: [0, 3, 5, 10, 15, 18, 20, 25, 29], y: [0, 1], band: [14.5, 25.5], xLabel: "block",
+      yFormat: d3.format(".0%"), tipFormat: v => `${(100 * v).toFixed(0)}%`, aria: "where the input object's information goes, by block"});
+  }
+  return {draw: render};
+})();
+
+// ================================================================ 4.2, rollout through all 30 blocks
+function dotChart(el, rows, o) {
+  mount(el, () => {
+    el.innerHTML = "";
+    const width = Math.max(300, el.clientWidth), narrow = width < 560, m = {top: 8, right: 16, bottom: 28, left: narrow ? 12 : 300};
+    const rowH = narrow ? 46 : 28, height = m.top + m.bottom + rowH * rows.length;
+    const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`).attr("role", "img").attr("aria-label", o.aria);
+    const x = d3.scaleLinear().domain([0, 1.05 * d3.max(rows, r => Math.max(r.kept, r.lost))]).range([m.left, width - m.right]).nice();
+    svg.append("g").attr("class", "grid").attr("transform", `translate(0,${m.top})`).call(d3.axisTop(x).ticks(6).tickSize(-(rowH * rows.length)).tickFormat(""));
+    svg.append("line").attr("class", "ref").attr("x1", x(1)).attr("x2", x(1)).attr("y1", m.top).attr("y2", m.top + rowH * rows.length);
+    svg.append("g").attr("class", "axis").attr("transform", `translate(0,${m.top + rowH * rows.length})`).call(d3.axisBottom(x).ticks(6).tickFormat(d => d + "×").tickSizeOuter(0));
+    rows.forEach((r, i) => {
+      const y = m.top + i * rowH + (narrow ? 30 : rowH / 2);
+      svg.append("text").attr("x", narrow ? m.left : m.left - 10).attr("y", narrow ? m.top + i * rowH + 13 : y + 4).attr("text-anchor", narrow ? "start" : "end").style("fill", css("--ink-2")).text(r.n);
+      svg.append("line").attr("x1", x(Math.min(r.kept, r.lost))).attr("x2", x(Math.max(r.kept, r.lost))).attr("y1", y).attr("y2", y).attr("stroke", css("--axis")).attr("stroke-width", 2);
+      for (const k of ["kept", "lost"])
+        svg.append("circle").attr("cx", x(r[k])).attr("cy", y).attr("r", 6).attr("fill", css(`--${k}`)).attr("stroke", css("--surface")).attr("stroke-width", 2)
+          .on("pointermove", ev => showTip(ev, `<b>${r.n}</b><br>${LABEL[k]}: ${fmt(r[k])}× its token share`)).on("pointerleave", hideTip);
+    });
+  });
+}
+const Flow = (() => {
+  const DATA = SITE.flow, $ = id => document.getElementById(id);
+  const NAMES = {input_object: "the input's object", input_near: "a ring around the input's object", input_background: "the rest of the input",
+                 generated_visible_object: "generated object, frames the input shows", generated_hidden_object: "generated object, hidden frames",
+                 generated_other: "the rest of the generated video"};
+  function draw() {
+    legend("fl-legend", [{label: LABEL.kept, color: css("--kept")}, {label: LABEL.lost, color: css("--lost")}]);
+    const at = (key, set) => { const c = DATA.cases[key]; return c.enrichment[set][c.steps.indexOf(10)]; };
+    dotChart($("fl-chart"), DATA.sets.map(s => ({n: NAMES[s], kept: at("kept", s), lost: at("lost", s)})),
+             {aria: "where the hidden region's rollout ends up, both cases"});
+    const range = (key, set) => { const v = DATA.cases[key].enrichment[set]; return `${d3.min(v).toFixed(2)}–${d3.max(v).toFixed(2)}×`; };
+    $("fl-readout").textContent = `Over all ${DATA.cases.kept.steps.length} saved steps (0–49): the input's object ${range("kept", "input_object")} (kept) and ${range("lost", "input_object")} (former lost); the generated object in frames the input shows ${range("kept", "generated_visible_object")} and ${range("lost", "generated_visible_object")}.`;
+  }
+  function paths() {
+    const P = SITE.flowPaths, at = key => P.cases[key].byStep["10"];
+    const series = [{name: "Kept, from the input's object", color: css("--kept"), values: at("kept").object.byBlock},
+                    {name: "Kept, from the input's background", color: css("--kept"), opacity: 0.4, values: at("kept").background.byBlock},
+                    {name: "Former lost, from the input's object", color: css("--lost"), values: at("lost").object.byBlock}];
+    legend("fl2-legend", series.map(s => ({label: s.name, color: s.color, opacity: s.opacity})));
+    Findings.lineChart("fl2-chart", series, {x: d3.range(30), xTicks: [0, 5, 10, 15, 18, 20, 25, 29], y: [0, 0.2], linear: true, xLabel: "block",
+      yFormat: d3.format(".0%"), tipFormat: v => `${(100 * v).toFixed(1)}% of the arriving flow`, aria: "where the flow first enters the generated video, by block"});
+    const cols = [["Kept, input's object", at("kept").object], ["Former lost, input's object", at("lost").object], ["Kept, input's background (control)", at("kept").background]];
+    $("fl3-table").innerHTML = `<thead><tr><th>enters the generated video at</th>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${
+      P.routes.map((r, i) => `<tr><td>${r}</td>${cols.map(c => `<td>${(100 * c[1].byRoute[i]).toFixed(c[1].byRoute[i] < 0.01 ? 1 : 0)}%</td>`).join("")}</tr>`).join("")}</tbody>`;
+    const color = v => `rgba(${css("--heat")},${v == null || v <= 1 ? 0 : Math.min(1, Math.log10(v) / 2)})`;
+    for (const key of ["kept", "lost"]) {
+      const el = document.getElementById(`fl4-${key}`), M = at(key).pairs;
+      mount(el, () => {
+        el.innerHTML = "";
+        const width = Math.max(260, el.clientWidth), m = {top: 6, right: 6, bottom: 34, left: 40}, cell = (width - m.left - m.right) / 30, height = m.top + m.bottom + cell * 30;
+        const svg = d3.select(el).append("svg").attr("width", "100%").attr("viewBox", `0 0 ${width} ${height}`).attr("role", "img").attr("aria-label", `${LABEL[key]}: two-step route strength for every pair of blocks`);
+        svg.append("rect").attr("x", m.left).attr("y", m.top).attr("width", cell * 30).attr("height", cell * 30).attr("fill", css("--cell-lo"));
+        M.forEach((row, b2) => row.forEach((v, b1) => {
+          if (v == null) return;
+          svg.append("rect").attr("x", m.left + b1 * cell + 0.25).attr("y", m.top + (29 - b2) * cell + 0.25).attr("width", cell - 0.5).attr("height", cell - 0.5).attr("fill", color(v))
+            .on("pointermove", ev => showTip(ev, `<b>${LABEL[key]}</b><br>first step at block ${b1}, second at block ${b2}<br>${fmt(v)}× an even spread`)).on("pointerleave", hideTip);
+        }));
+        for (const b of [0, 10, 18, 29]) {
+          svg.append("text").attr("x", m.left + (b + 0.5) * cell).attr("y", m.top + 30 * cell + 12).attr("text-anchor", "middle").text(b);
+          svg.append("text").attr("x", m.left - 4).attr("y", m.top + (29 - b + 0.75) * cell).attr("text-anchor", "end").text(b);
+        }
+        svg.append("text").attr("x", m.left + 15 * cell).attr("y", height - 2).attr("text-anchor", "middle").style("fill", css("--ink-2")).text("first step: block b1");
+        svg.append("text").attr("transform", `translate(11, ${m.top + 15 * cell}) rotate(-90)`).attr("text-anchor", "middle").style("fill", css("--ink-2")).text("second step: block b2");
+      });
+    }
+    $("fl4-scale").innerHTML = `<span>1× or less</span><span class="bar" style="background:linear-gradient(90deg, rgba(${css("--heat")},0), rgba(${css("--heat")},1))"></span><span>100× or more (log) · blank: the second step must come after the first</span>`;
+  }
+  return {draw, paths};
+})();
+
+// ================================================================ 5, the causal test (E3K)
+const Causal = (() => {
+  const D = SITE.e3k, $ = id => document.getElementById(id), PX = 480 * 832;
+  const COND = {baseline: ["Baseline", "--c-base", "no cut"], cut_b18: ["Cut at block 18", "--c-b18", "hidden frames cannot attend to the input's object"],
+                cut_b15_25: ["Cut at blocks 15–25", "--c-b1525", "the same cut, eleven blocks"],
+                random_b15_25: ["Random control", "--c-rand", "as many random input tokens cut, blocks 15–25"]};
+  const pct = v => `${Math.round(100 * v)}%`;
+  function draw() {
+    const series = cs => cs.map(c => ({name: COND[c][0], color: css(COND[c][1]), values: null}));
+    legend("k-legend", D.conditions.map(c => ({label: COND[c][0], color: css(COND[c][1])})));
+    const area = series(D.conditions).map((s, i) => ({...s, values: D.cond[D.conditions[i]].area.map(a => a / PX)}));
+    const top = Math.max(...area.flatMap(s => s.values));
+    Findings.lineChart("k-area", area, {x: d3.range(21), xTicks: d3.range(0, 21, 2), y: [0, Math.ceil(top * 50) / 50], linear: true, band: [15.5, 20],
+      xLabel: "latent frame", yFormat: d3.format(".0%"), tipFormat: v => `${(100 * v).toFixed(2)}% of the frame`, aria: "tracked object area by latent frame, four conditions"});
+    const S = D.summary;
+    $("k-table").innerHTML = `<thead><tr><th>condition</th><th>hidden-frame area<br>vs baseline</th><th>visible-frame area<br>vs baseline</th><th>PSNR, hidden / visible<br>whole frame, dB</th><th>SSIM inside the baseline's<br>object, hidden frames</th></tr></thead><tbody>${
+      D.conditions.map(c => `<tr class="${c === "baseline" ? "" : "main"}"><td><span class="chip" style="background:var(${COND[c][1]})"></span>${COND[c][0]}</td><td>${pct(S[c].hiddenArea)}</td><td>${pct(S[c].visibleArea)}</td><td>${c === "baseline" ? "identical" : `${S[c].psnrHidden.toFixed(1)} / ${S[c].psnrVisible >= 99 ? "identical" : S[c].psnrVisible.toFixed(1)}`}</td><td>${c === "baseline" ? "1" : S[c].insideSsimHidden.toFixed(2)}</td></tr>`).join("")}</tbody>`;
+    const cuts = D.conditions.slice(1);
+    legend("k-legend2", cuts.map(c => ({label: COND[c][0], color: css(COND[c][1])})));
+    Findings.lineChart("k-psnr", cuts.map(c => ({name: COND[c][0], color: css(COND[c][1]), values: D.cond[c].psnr})),
+      {x: d3.range(81), xTicks: [0, 16, 32, 48, 64, 80], y: [10, 50], linear: true, band: [64, 80], xLabel: "video frame",
+       tipFormat: v => v >= 99 ? "identical" : `${v.toFixed(1)} dB`, aria: "PSNR against the baseline by video frame"});
+    const el = $("k-tiles"); el.innerHTML = "";
+    const add = (cls, html) => { const s = document.createElement("div"); s.className = cls; s.innerHTML = html; el.appendChild(s); };
+    add("colhead", "");
+    D.tiles.forEach(t => add(`colhead${D.hidden.includes(t) ? " hid" : ""}`, `latent ${t} · frame ${4 * t}${D.hidden.includes(t) ? " · hidden" : ""}`));
+    const row = (label, srcs, alt) => {
+      add("lab", label);
+      srcs.forEach((src, k) => { const img = new Image(); img.src = src; img.alt = `${alt}, latent frame ${D.tiles[k]}`; el.appendChild(img); });
+    };
+    D.conditions.forEach(c => row(`<b>${COND[c][0]}</b>`, D.cond[c].tiles, COND[c][0]));
+    add("sep", "");
+    cuts.forEach(c => row(`Change vs baseline<br>${COND[c][0].toLowerCase()}`, D.cond[c].changeTiles, `${COND[c][0]}, change against the baseline`));
+  }
+  return {draw, COND};
+})();
+
+// ================================================================ 6, early blocks (early_blocks.py; raw maps from the viewer's files)
+const Early = (() => {
+  const D = SITE.early, X = SITE.explorer, $ = id => document.getElementById(id), F = 21, CELLS = 1560;
+  const QN = X.queries.length, KIND = {object: "Object", near: "Near ring", background: "Background"}, VMAX = 100;
+  const ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 18];
+  const value = k => k === 0 ? 0 : Math.pow(10, X.decades * (k - 1) / 254);
+  const g = {key: "kept", query: 0, step: 10}, h = {block: 3, step: "10"};
+  let tiles = null, current = null, token = 0;
+  function initGrid() {
+    const caseEl = $("eg-case");
+    for (const key of ["kept", "lost"]) {
+      const b = Object.assign(document.createElement("button"), {type: "button", textContent: LABEL[key]}); b.dataset.key = key;
+      b.addEventListener("click", () => { g.key = key; syncGrid(); }); caseEl.appendChild(b);
+    }
+    const reg = $("eg-region");
+    X.queries.map((q, i) => ({q, i})).sort((a, b) => a.q.frame - b.q.frame || (a.q.kind === "object" ? -1 : 0))
+      .forEach(({q, i}) => reg.add(new Option(`${KIND[q.kind]} · ${X.cases.kept.hidden.includes(q.frame) ? "hidden" : "visible"} frame ${q.frame}`, i)));
+    reg.addEventListener("change", () => { g.query = +reg.value; syncGrid(); });
+    const stepEl = $("eg-step");
+    for (const s of X.steps) {
+      const b = Object.assign(document.createElement("button"), {type: "button", textContent: s}); b.dataset.s = s;
+      b.addEventListener("click", () => { g.step = s; syncGrid(); }); stepEl.appendChild(b);
+    }
+    const el = $("eg-grid");
+    el.appendChild(Object.assign(document.createElement("span"), {className: "colhead", textContent: ""}));
+    for (let t = 0; t < F; t++) el.appendChild(Object.assign(document.createElement("span"), {className: "colhead", textContent: t}));
+    tiles = {};
+    for (const b of ROWS) {
+      el.appendChild(Object.assign(document.createElement("span"), {className: "lab", textContent: `block ${b}`}));
+      tiles[b] = [];
+      for (let t = 0; t < F; t++) {
+        const cv = document.createElement("canvas"); cv.width = 208; cv.height = 120;
+        cv.setAttribute("aria-label", `block ${b}, input frame ${t}`);
+        cv.addEventListener("pointermove", ev => hover(ev, b, t, cv)); cv.addEventListener("pointerleave", hideTip);
+        el.appendChild(cv); tiles[b].push(cv);
+      }
+    }
+    syncGrid();
+  }
+  function syncGrid() {
+    $("eg-case").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.key === g.key));
+    $("eg-region").value = g.query;
+    $("eg-step").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.s === g.step));
+    renderGrid();
+  }
+  async function renderGrid() {
+    const my = ++token, key = g.key, ex = X.cases[key];
+    $("eg-status").textContent = "Loading…";
+    let bytes;
+    try { bytes = await Explorer.load(`${key}_s${String(g.step).padStart(2, "0")}`); }
+    catch (e) { $("eg-status").textContent = `Could not load the maps (${e.message}).`; return; }
+    if (my !== token) return;
+    const P = painter(), foot = unbits(ex.queryRegion[g.query]), imgs = Explorer.images(key);
+    current = {};
+    for (const b of ROWS) {
+      current[b] = [];
+      for (let t = 0; t < F; t++) {
+        const off = ((b * QN + g.query) * 2 * F + F + t) * CELLS, cells = bytes.subarray(off, off + CELLS);
+        current[b].push(cells);
+        const cv = tiles[b][t], ctx = cv.getContext("2d"), obj = unbits(ex.inputObject[t]), img = imgs[t];
+        const paint = () => {
+          P.base(ctx, img, 208, 120); P.cells(ctx, cells, value, VMAX, 208, 120);
+          outline(ctx, obj, P.objectColor, 1.5, 4, 4);
+          outline(ctx, foot, css("--query"), 2, 4, 4, [4, 3]);
+        };
+        if (img.complete) paint(); else img.addEventListener("load", paint, {once: true});
+      }
+    }
+    const q = X.queries[g.query];
+    $("eg-status").textContent = `${LABEL[key]} · ${KIND[q.kind].toLowerCase()} region of generated frame ${q.frame} · step ${g.step}`;
+    $("eg-scale").innerHTML = `<span>1×</span><span class="bar" style="background:${P.gradient()}"></span><span>${VMAX}× an even share (log colour)</span>`;
+  }
+  function hover(ev, b, t, cv) {
+    const cells = current && current[b] && current[b][t];
+    if (!cells) return;
+    const r = cv.getBoundingClientRect();
+    const col = Math.min(51, Math.floor((ev.clientX - r.left) / r.width * 52)), row = Math.min(29, Math.floor((ev.clientY - r.top) / r.height * 30));
+    const v = value(cells[row * 52 + col]), ex = X.cases[g.key], i = row * 52 + col;
+    const where = unbits(ex.inputObject[t])[i] ? " · on the object" : unbits(ex.queryRegion[g.query])[i] ? " · on its own spot" : "";
+    showTip(ev, `<b>block ${b}, input frame ${t}</b><br>row ${row}, column ${col}${where}<br>${v ? v.toFixed(2) + "× an even share" : "at or below an even share"}`);
+  }
+  function charts() {
+    const bel = $("h-block");
+    if (!bel.options.length) {
+      for (let b = 0; b < 30; b++) bel.add(new Option(`${b}`, b));
+      bel.addEventListener("change", () => { h.block = +bel.value; charts(); });
+    }
+    bel.value = h.block;
+    const sel = $("h-step"); sel.innerHTML = "";
+    for (const s of D.steps.map(String)) { const b = Object.assign(document.createElement("button"), {type: "button", textContent: s});
+      b.setAttribute("aria-pressed", h.step === s); b.addEventListener("click", () => { h.step = s; charts(); }); sel.appendChild(b); }
+    const S = key => D.cases[key].byStep[h.step];
+    const s1 = [{name: "Kept, on its own spot", color: css("--kept"), values: S("kept").frame18.own[h.block]},
+                {name: "Kept, on the object", color: css("--kept"), opacity: 0.4, values: S("kept").frame18.object[h.block]},
+                {name: "Former lost, on its own spot", color: css("--lost"), values: S("lost").frame18.own[h.block]},
+                {name: "Former lost, on the object", color: css("--lost"), opacity: 0.4, values: S("lost").frame18.object[h.block]}];
+    legend("h1-legend", s1.map(s => ({label: s.name, color: s.color, opacity: s.opacity})));
+    Findings.lineChart("h1-chart", s1, {x: d3.range(F), xTicks: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20], ref: 1, refLabel: "1, an even share",
+      xLabel: "input frame", tipFormat: v => v == null ? "–" : `${v.toFixed(1)}×`, aria: "hidden frame 18's attention per input frame"});
+    const s2 = [{name: "Kept, object region", color: css("--kept"), values: S("kept").object.com[h.block]},
+                {name: "Kept, background region", color: css("--kept"), opacity: 0.4, values: S("kept").background.com[h.block]},
+                {name: "Former lost, object region", color: css("--lost"), values: S("lost").object.com[h.block]},
+                {name: "Former lost, background region", color: css("--lost"), opacity: 0.4, values: S("lost").background.com[h.block]},
+                {name: "same moment", color: css("--axis"), values: d3.range(F)}];
+    legend("h2-legend", s2.map(s => ({label: s.name, color: s.color, opacity: s.opacity})));
+    Findings.lineChart("h2-chart", s2, {x: d3.range(F), xTicks: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20], y: [0, 20], band: [15.5, 20],
+      xLabel: "generated frame", tipFormat: v => v == null ? "–" : `input frame ${v.toFixed(1)}`, aria: "where the own-spot reading comes from, by generated frame"});
+  }
+  return {draw() { if (!tiles) initGrid(); else renderGrid(); charts(); }};
+})();
+
+// ================================================================ pages
+const PAGES = {
+  outputs: {el: "p-outputs", draw() {
+    Readout.cards();
+    Clips.into("v-e3m", [
+      {title: `<span class="swatch" style="background:var(--kept)"></span> Kept`, hidden: [64, 80], note: "Hidden: latent frames 16–20, video frames 64–80.",
+       clips: [["input_kept.mp4", "Input", "what the model is given"], ["e3m_kept.mp4", "Generated", "E3M run, seed 0"], ["requested_kept.mp4", "Requested view", "the dataset's video from the target camera"]]},
+      {title: `<span class="swatch" style="background:var(--lost)"></span> Former lost`, hidden: [60, 80], note: "Hidden: latent frames 15–20, video frames 60–80.",
+       clips: [["input_lost.mp4", "Input", "what the model is given"], ["e3m_lost.mp4", "Generated", "E3M run, seed 0"], ["requested_lost.mp4", "Requested view", "the dataset's video from the target camera"]]}]);
+    Clips.into("v-est", ["kept", "lost"].map(key => ({title: `<span class="swatch" style="background:var(--${key})"></span> ${LABEL[key]}`, hidden: key === "kept" ? [64, 80] : [60, 80],
+      clips: [[`e3m_${key}_estimate_s10.mp4`, "Step 10", "the model's estimate of the finished clip"], [`e3m_${key}_estimate_s25.mp4`, "Step 25", ""],
+              [`e3m_${key}_estimate_s40.mp4`, "Step 40", ""], [`e3m_${key}.mp4`, "Final output", "step 50"]]})));
+    Explorer.init();
+  }, redraw() { Explorer.render(); }},
+  blocks: {el: "p-blocks", draw() { Readout.measures(); Blocks.own(); Findings.following(); Findings.heads(); Readout.write(); }, redraw() { Readout.measures(); Blocks.own(); Findings.following(); Findings.heads(); Readout.write(); }},
+  when: {el: "p-when", draw() { Findings.frames(); Findings.destinations(); Findings.sideBySide(); Readout.hv(); Blocks.stability(); }, redraw() { Findings.frames(); Findings.destinations(); Readout.hv(); Blocks.stability(); }},
+  flow: {el: "p-flow", draw() { KeyView.draw(); Flow.draw(); Flow.paths(); Readout.flow(); }, redraw() { KeyView.draw(); Flow.draw(); Flow.paths(); Readout.flow(); }},
+  causal: {el: "p-causal", draw() {
+    Causal.draw();
+    Clips.into("v-e3k", [{id: "V1", title: "E3K · baseline and the three cuts", hidden: [64, 80],
+      note: "The baseline is byte-identical to E3M's kept clip.",
+      clips: ["baseline", "cut_b18", "cut_b15_25", "random_b15_25"].map(c => [`e3k_${c}.mp4`, Causal.COND[c][0], Causal.COND[c][2]])}]);
+  }, redraw() { Causal.draw(); }},
+  early: {el: "p-early", draw() { Early.draw(); }, redraw() { Early.draw(); }},
+  appendix: {el: "p-appendix", draw() {
+    Clips.into("v-e3s", [
+      {id: "V2", title: "Candidate 1 · Entertainment_Ll9U_MyJ-fw_0000007_obj_0002", hidden: [63, 80], note: "Hidden: video frames 63–80.",
+       clips: [["input_ll9u.mp4", "Input", "what the model is given"], ["e3s_ll9u.mp4", "Generated", "E3S run, seed 0"], ["requested_ll9u.mp4", "Requested view", "the dataset's video from the target camera"]]},
+      {id: "V3", title: "Candidate 2 · Howto_Style_YMZwrwxbEsA_0000002_obj_0001", hidden: [57, 80], note: "Hidden: video frames 57–80.",
+       clips: [["input_ymz.mp4", "Input", "what the model is given"], ["e3s_ymz.mp4", "Generated", "E3S run, seed 0"], ["requested_ymz.mp4", "Requested view", "the dataset's video from the target camera"]]}]);
+  }},
+};
+const drawn = new Set();
+function route() {
+  const name = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : "outputs";
+  Clips.stopAll(); hideTip();
+  for (const [key, p] of Object.entries(PAGES)) document.getElementById(p.el).hidden = key !== name;
+  document.querySelectorAll(".nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === `#${name}`));
+  document.querySelectorAll(".nav a[aria-current]").forEach(a => a.setAttribute("aria-current", "page"));
+  if (!drawn.has(name)) { drawn.add(name); PAGES[name].draw(); }
+  window.scrollTo(0, 0);
+}
+viewToggles();
+addEventListener("hashchange", route);
+route();
+function redrawAll() { for (const name of drawn) if (PAGES[name].redraw) PAGES[name].redraw(); }
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redrawAll);
+new MutationObserver(redrawAll).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+</script>
+</body>
+</html>

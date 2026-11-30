@@ -1,0 +1,34 @@
+# E3I amendment 10b - E3I's method finished on the high-rise: inject10_rotonly, all 50 steps.
+# Pre-registration: prereg/E3I.md (amendment 10). Target: the 7b target already in the case's media folder
+# (e3i_target.mp4, e3i_mask.npz; hashes c4b07e48c08733eb / 0a571089746fd71d).
+#
+#   inject10_rotonly_full   7b's inject10_rotonly (same target, same rotation-only camera), not stopped; as 7a's
+#                           configs/e3i_full.yaml on the kept/lost pair
+# Clean-video estimates are decoded at steps 10, 25 and 40, as 7a.
+inherit: base.yaml
+experiment: E3I
+
+cases:
+  table: data/cases/dev.csv
+  uids:
+    - Travel_Events_yd5rmt7dn0s_0000035_obj_0001         # Dev static negative, rank 6 (the high-rise, neg6)
+
+seeds: [0]
+
+conditions:
+  - name: inject10_rotonly_full
+    override:
+      sampling: {camera_rotation_only: true}
+      hooks: {inject: {video: e3i_target.mp4, mask: e3i_mask.npz, until_step: 10}}
+
+hooks:
+  tweedie:
+    steps: [10, 25, 40]
+    decode: [10, 25, 40]
+
+compute:
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 0.90

@@ -1,0 +1,1685 @@
+<title>ReCamMaster Camera Thread</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a lab-notebook column; the sweep table is the page's spine, each row carrying its own frame strip. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #15181c; --muted: #58616c; --faint: #8a929b; --rule: #dde1e6;
+  --cam10: #eb6834; --cam018: #1baf7a;                  /* the run's x1.0 camera / the patched x0.1794 camera */
+  --good: #0ca30c; --bad: #d03b3b; --warn: #fab219;
+  --good-ink: #0a6e0a; --bad-ink: #a32d2d; --warn-ink: #7a5600;
+  --q0: #eceff2; --q1: #cde2fb; --q2: #9ec5f4; --q3: #6da7ec; --q4: #3987e5; --q5: #256abf; --q6: #184f95;
+  --hidden: #fbe9c9;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a;          /* E3T/E3O series: validated slots 1-3 */
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121416; --surface: #1a1a19; --fg: #eceef0; --muted: #a2aab3; --faint: #737b85; --rule: #2c3137;
+    --cam10: #d95926; --cam018: #199e70;
+    --good-ink: #5fd35f; --bad-ink: #f08080; --warn-ink: #f2c45c;
+    --q0: #24282d; --q1: #104281; --q2: #1c5cab; --q3: #2a78d6; --q4: #5598e7; --q5: #86b6ef; --q6: #b7d3f6;
+    --hidden: #3a2f1a; --s1: #3987e5; --s2: #d95926; --s3: #199e70; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121416; --surface: #1a1a19; --fg: #eceef0; --muted: #a2aab3; --faint: #737b85; --rule: #2c3137;
+  --cam10: #d95926; --cam018: #199e70;
+  --good-ink: #5fd35f; --bad-ink: #f08080; --warn-ink: #f2c45c;
+  --q0: #24282d; --q1: #104281; --q2: #1c5cab; --q3: #2a78d6; --q4: #5598e7; --q5: #86b6ef; --q6: #b7d3f6;
+  --hidden: #3a2f1a; --s1: #3987e5; --s2: #d95926; --s3: #199e70; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.page { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 44px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(26px, 3.4vw, 36px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 21px; font-weight: 600; }
+h3 { font-size: 15px; font-weight: 600; }
+p { margin: 0; max-width: 72ch; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 17px; color: var(--fg); }
+.muted { color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+section { display: grid; gap: 14px; min-width: 0; }
+header { display: grid; gap: 12px; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--muted); }
+.facts b { color: var(--fg); font-weight: 500; }
+.verdicts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.verdict { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; }
+.verdict .k { font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.verdict .v { font-size: 18px; font-weight: 600; }
+.verdict p { font-size: 13.5px; color: var(--muted); }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 2px 9px 2px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.chip.good { color: var(--good-ink); } .chip.bad { color: var(--bad-ink); } .chip.warn { color: var(--warn-ink); }
+.chip.none { color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--muted); align-items: center; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; }
+.scroll { overflow-x: auto; min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; vertical-align: bottom; }
+td { padding: 9px 8px 6px; vertical-align: middle; white-space: nowrap; }
+td.num { text-align: right; font-family: var(--mono); font-size: 12.5px; }
+tr.data td { border-top: 1px solid var(--rule); }
+tr.data.group-start td { border-top: 2px solid var(--fg); }
+tr.strip td { padding: 0 8px 12px; }
+.cond { font-family: var(--mono); font-size: 13px; font-weight: 500; }
+.sub { display: block; font-family: var(--sans); font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.bar { display: grid; grid-template-columns: repeat(30, 6px); gap: 1px; }
+.bar i { height: 14px; border-radius: 1px; }
+.bar i.a { background: var(--cam10); } .bar i.b { background: var(--cam018); }
+.bar i.d { background: var(--bad); } .bar i.k { background: var(--q0); }   /* E3D: block removed / intact */
+.heat { display: grid; grid-template-columns: repeat(21, 12px); gap: 1px; }
+.heat i { height: 16px; border-radius: 1px; position: relative; }
+.heat i.h::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 2px; background: var(--warn); }
+.heathead { display: grid; grid-template-columns: repeat(21, 12px); gap: 1px; font-family: var(--mono); font-size: 9.5px; color: var(--faint); }
+.heathead span { text-align: center; }
+.stripwrap { display: grid; gap: 6px; }
+.stripwrap img { display: block; width: 100%; min-width: 720px; max-width: 1180px; border-radius: 4px; }
+.striphead { display: grid; grid-template-columns: repeat(7, 1fr); min-width: 720px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.striphead span.hid { color: var(--warn-ink); }
+.stripbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+button.play { font: inherit; font-size: 12.5px; color: var(--fg); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+button.play:hover { border-color: var(--muted); }
+button.play:focus-visible, a:focus-visible { outline: 2px solid var(--q4); outline-offset: 2px; }
+video { display: block; width: 100%; max-width: 640px; border-radius: 6px; background: #000; }
+.note { font-size: 13.5px; color: var(--muted); max-width: 80ch; }
+.eq { font-size: 16px; padding: 10px 0; overflow-x: auto; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px 28px; align-items: start; }
+.two > div { display: grid; gap: 8px; min-width: 0; }
+ul { margin: 0; padding-left: 20px; max-width: 76ch; display: grid; gap: 6px; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--fg); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 9px; font-size: 12px; font-family: var(--mono); box-shadow: 0 4px 14px rgba(0,0,0,.18); z-index: 20; }
+.top { display: grid; gap: 14px; }
+.tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.tab { font: inherit; text-align: left; color: var(--muted); background: transparent; border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px 11px; cursor: pointer; display: grid; gap: 2px; }
+.tab:hover { border-color: var(--muted); }
+.tab[aria-selected="true"] { color: var(--fg); background: var(--surface); border-color: var(--fg); box-shadow: inset 0 -3px 0 var(--fg); }
+.tab:focus-visible { outline: 2px solid var(--q4); outline-offset: 2px; }
+.tab .code { font-family: var(--mono); font-size: 13px; font-weight: 500; letter-spacing: 0.04em; }
+.tab .q { font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+.tab .when { font-size: 12px; color: var(--muted); }
+.panel { display: grid; gap: 44px; min-width: 0; }
+.chart { position: relative; width: 100%; min-width: 0; }
+.chart svg { display: block; overflow: visible; }
+.chart .axis line, .chart .grid line { stroke: var(--rule); }
+.chart .zero { stroke: var(--faint); }
+.chart text { fill: var(--muted); font-family: var(--mono); font-size: 11px; }
+.chart text.lbl { fill: var(--fg); font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.chart text.ref { fill: var(--muted); font-family: var(--sans); font-size: 11.5px; }
+.chart .cross { stroke: var(--faint); stroke-dasharray: 2 3; }
+.charts2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 22px 32px; align-items: start; }
+.charts2 > div { display: grid; gap: 8px; min-width: 0; }
+details summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+details[open] summary { margin-bottom: 8px; }
+.scenehead { display: grid; grid-template-columns: repeat(7, 1fr); min-width: 760px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.scenerow { display: grid; gap: 4px; }
+.scenerow img { display: block; width: 100%; min-width: 760px; border-radius: 4px; }
+.scenerow h3 { font-size: 13.5px; }
+td.dim { color: var(--faint); }
+.tag { font-family: var(--mono); font-size: 11px; color: var(--muted); border: 1px solid var(--rule); border-radius: 4px; padding: 0 5px; }
+.vidgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.vidgrid figure { margin: 0; display: grid; gap: 4px; min-width: 0; }
+.vidgrid figcaption { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.vidgrid figcaption b { color: var(--fg); font-weight: 500; }
+.vidgrid video { max-width: 100%; border-radius: 4px; }
+.vidgrid.wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+.scenes { display: grid; gap: 26px; min-width: 0; }
+.vidrow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 6px; align-items: center; }
+.minipath svg { display: block; width: 100%; height: auto; }
+.minipath .lab { fill: var(--muted); font-family: var(--mono); font-size: 9px; }
+@media (max-width: 520px) { .vidrow { grid-template-columns: 1fr; } }
+
+.pairgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 14px; }
+.pairgrid figure { margin: 0; display: grid; gap: 4px; min-width: 0; }
+.pairgrid figcaption { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.pairgrid figcaption b { color: var(--fg); font-weight: 500; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.pair video { max-width: 100%; border-radius: 4px; }
+.charts3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px 24px; }
+.charts3 > div { display: grid; gap: 6px; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+
+<div class="page">
+  <header class="top">
+    <div class="eyebrow">PersistBench · ReCamMaster · the camera thread · Jiwon</div>
+    <div class="tabs" role="tablist" aria-label="Experiment">
+      <button class="tab" role="tab" type="button" id="tab-e3p" aria-controls="e3p"><span class="code">E3P</span><span class="q">Which blocks turn the camera into the layout?</span><span class="when">17-18 Nov · 22 step-10 clips</span></button>
+      <button class="tab" role="tab" type="button" id="tab-e3d" aria-controls="e3d"><span class="code">E3D</span><span class="q">Which block groups does the placement need?</span><span class="when">16-17 Nov · 11 step-10 clips</span></button>
+      <button class="tab" role="tab" type="button" id="tab-e3t" aria-controls="e3t"><span class="code">E3T</span><span class="q">Does a parallax mismatch predict lost objects?</span><span class="when">19 Nov · archive scores, no clips</span></button>
+      <button class="tab" role="tab" type="button" id="tab-e3o" aria-controls="e3o"><span class="code">E3O</span><span class="q">Does ReCamMaster estimate depth?</span><span class="when">19 Nov · 18 step-10 clips</span></button>
+      <button class="tab" role="tab" type="button" id="tab-e3i" aria-controls="e3i"><span class="code">E3I</span><span class="q">Does an injected layout keep the object in place?</span><span class="when">27-28 Nov · 11 step-10 + 5 full clips</span></button>
+      <button class="tab" role="tab" type="button" id="tab-e3w" aria-controls="e3w"><span class="code">E3W</span><span class="q">The model turns, geometry slides: does the object land?</span><span class="when">28-29 Nov · no new clips</span></button>
+    </div>
+  </header>
+
+  <div class="panel" id="e3p" role="tabpanel" aria-labelledby="tab-e3p">
+  <header>
+    <div class="eyebrow">E3P · camera-prefix patch · run 17-18 Nov 2026</div>
+    <h1>Which blocks turn the camera into the layout?</h1>
+    <p class="lede">The former lost case at seed 1 is a minimal pair: with the requested camera as given (x1.0) the tower slides out of place; with the camera's translations scaled by 0.1794 it stays in place. Nothing else differs. E3P gives blocks 0 to <i>b</i> the x0.1794 camera and every later block the x1.0 camera, and asks for the smallest <i>b</i> that keeps the tower in place.</p>
+    <div class="facts">
+      <span>Case <b class="mono">Film_Animation_vwTFMeeFads_0000017_obj_0003</b> (static)</span>
+      <span>Seed <b>1</b> (seed 2: the pair's two ends)</span>
+      <span><b>14</b> step-10 previews, 8.7 min each</span>
+      <span>Commit <b class="mono">d61aebb</b></span>
+      <span>Pre-registration <b class="mono">prereg/E3P.md</b> + amendment 1</span>
+      <span>About <b>$1.80</b> on one L4</span>
+    </div>
+  </header>
+
+  <section id="verdict">
+    <h2>Result</h2>
+    <div class="verdicts" id="verdicts"></div>
+    <div class="two">
+      <div>
+        <h3>The camera becomes the layout in blocks 9-14</h3>
+        <p>Giving the x0.1794 camera to blocks 0-8 is not enough: the tower still slides out. Giving it to blocks 9-29 alone is enough, even though blocks 0-8 keep reading the x1.0 camera. Blocks 0-11 is the smallest prefix that keeps the tower in place; from 0-14 on, the clip looks like the x0.1794 run (29-33 dB over the first frames), while 0-11 holds the tower but fainter (0.41 of its footprint in the hidden frames). Starting at block 15 is too late.</p>
+        <p>So the reading that decides the layout sits in blocks 9-14 (the window test below: needed at both seeds, enough on its own at seed 1). The first nine blocks' reading of the camera is neither enough nor needed. The early-blocks hypothesis is not supported for the camera: both registered predictions fail (b* = 11, not &#x2264; 8; <span class="mono">suf_b09-29</span> is in place).</p>
+      </div>
+      <div>
+        <h3>Checks</h3>
+        <ul class="note">
+          <li>Gate 1: on this machine the pair holds at seed 1 and again at seed 2.</li>
+          <li>Gate 2: <span class="mono">pre_b00-29</span> wrote the same file as <span class="mono">units</span>.</li>
+          <li>No clip was flagged as a broken image. The eye check of the four swap clips that are not in place (amendment 1) found a coherent scene with the tower sliding off in each, so none was excluded.</li>
+          <li>Every prefix from 0-11 on is in place, so the switch is clean (monotone).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>The pair and the patch</h2>
+    <div class="two">
+      <div>
+        <h3>Where the camera enters</h3>
+        <p>In every ReCamMaster block the camera's pose for a latent frame (12 numbers) goes through the block's own camera encoder and is added to the self-attention input of every token of that frame, in the generated video and the input video alike. That is its only way in. A patch replaces that input, block by block:</p>
+        <div class="eq"><math display="block"><mrow><msub><mi>c</mi><mi>i</mi></msub><mo>=</mo><mrow><mo>{</mo><mtable columnalign="left"><mtr><mtd><msub><mi>E</mi><mi>i</mi></msub><mo>(</mo><mi>p</mi><mo>(</mo><mn>0.1794</mn><mo>)</mo><mo>)</mo></mtd><mtd><mtext>&#x2003;block </mtext><mi>i</mi><mo>&#x2264;</mo><mi>b</mi></mtd></mtr><mtr><mtd><msub><mi>E</mi><mi>i</mi></msub><mo>(</mo><mi>p</mi><mo>(</mo><mn>1.0</mn><mo>)</mo><mo>)</mo></mtd><mtd><mtext>&#x2003;block </mtext><mi>i</mi><mo>&gt;</mo><mi>b</mi></mtd></mtr></mtable></mrow></mrow></math></div>
+        <p class="note"><i>p</i>(<i>s</i>) is the requested camera relative to the input camera's first pose, translations times <i>s</i>, rotations unchanged; <i>E<sub>i</sub></i> is block <i>i</i>'s camera encoder. Applied at every denoising step the clip runs, in both guidance passes. Swapping every block (<span class="mono">pre_b00-29</span>) must reproduce the x0.1794 run exactly.</p>
+      </div>
+      <div>
+        <h3>How a clip is read</h3>
+        <p>Every clip stops after step 10 of 50; its video is the model's clean-video estimate at that step, which already shows where the tower goes. SAM2 tracks the tower from the input's frame-0 mask.</p>
+        <ul class="note">
+          <li><b>In place</b>: the tower is present in at least half of the hidden latent frames 15-20 and its mean IoU with the requested footprint there is at least 0.15 (Hans's E2 rule).</li>
+          <li><b>First off</b>: the first latent frame after 0 with IoU below 0.2.</li>
+          <li><b>Image broken</b>: flagged when the first frames look unlike both ends, or when a swap clip is not in place; excluded only if the frames confirm it by eye.</li>
+        </ul>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--cam10)"></span>block sees the x1.0 camera</span>
+          <span><span class="sw" style="background:var(--cam018)"></span>block sees the x0.1794 camera</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="given">
+    <h2>What the model received</h2>
+    <div class="two">
+      <div>
+        <h3>The same input video in every clip</h3>
+        <p>The case's input view (<span class="mono">source.mp4</span>), resized and centre-cropped to the model's 832 &#xD7; 480 frames, 81 frames. Its camera travels 23.25 units along the dam and turns away from the tower, so the tower leaves its view: those are the hidden frames. The generated video's frame 0 copies this video's frame 0. Seed 1 (seed 2 where marked); the prompt is the case's reviewed caption.</p>
+        <div class="stripbar"><button class="play" type="button" id="play-e3p-input">Play the input video</button></div>
+        <div id="e3p-input-holder"></div>
+        <h3>The requested camera</h3>
+        <p>The requested view's trajectory (<span class="mono">target_c2w.npy</span>): 21 poses, one per latent frame (every 4th video frame), each given as 12 numbers, a rotation and a translation relative to the input camera's first pose (<span class="mono">input_c2w.npy</span>, frame 0). The two cameras sit at the same point in every frame (two crops of one 360&#xB0; video): the requested one starts <span id="gap0"></span> from the input's direction and keeps facing the tower, while the input turns away (<span id="gap20"></span> apart by the last frame).</p>
+        <p>The scale changes the translation only. At &#xD7;1.0 the requested camera travels <span id="path10"></span> units; at &#xD7;0.1794, <span id="path018"></span>. Rotations are identical, at most <span id="rotmax"></span> from the input's first pose. Each clip row below says which blocks read which.</p>
+        <p class="note">This is the convention ReCamMaster was trained with (<span class="mono">train_recammaster.py</span>): each pose of the output camera relative to the input camera's first pose, never to the input camera at the same moment. The input camera's own motion is not given; the model has to infer it from the video.</p>
+      </div>
+      <div>
+        <h3>Top view of the requested camera</h3>
+        <p class="note">Camera positions at the 21 latent frames, seen from above, in the input camera's first-frame axes (x to its right, z straight ahead). Ticks every 5 latent frames show where each camera looks.</p>
+        <div class="legend" id="e3p-cam-legend"></div>
+        <div class="chart" id="e3p-cam-chart"></div>
+        <details><summary>The numbers</summary><div class="scroll"><table id="e3p-cam-table"></table></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="sweep">
+    <h2>The sweep, seed 1</h2>
+    <p class="note">One row per clip. The bar shows which of the 30 blocks saw which camera; the heat row is the tracked tower's IoU with the requested footprint in each latent frame (hidden frames 15-20 underlined). Under each row: video frames 0, 8, 16, 32, 48, 64, 80 with the requested footprint outlined in white and the tracked tower tinted magenta.</p>
+    <div class="legend" id="heatlegend"></div>
+    <div class="scroll"><table id="sweep-table"></table></div>
+  </section>
+
+  <section id="seed2">
+    <h2>Seed 2: does the pair hold there too?</h2>
+    <div class="scroll"><table id="seed2-table"></table></div>
+  </section>
+
+  <section id="window">
+    <h2>Blocks 9-14 on their own (amendment 2)</h2>
+    <p class="note">The sweep put the switch between blocks 8 and 11. Here the x0.1794 camera goes to a window only and every other block keeps the x1.0 camera: is the window enough on its own (<span class="mono">win_b09-14</span>), which half carries it, and is it needed (<span class="mono">ex_b09-14</span>: x0.1794 everywhere except 9-14)? Seeds 1 and 2; the pair's ends are the clips above.</p>
+    <div class="verdicts" id="window-verdicts"></div>
+    <div class="two">
+      <div>
+        <h3>Needed at both seeds, enough at one</h3>
+        <p>With blocks 9-14 kept at x1.0, giving the x0.1794 camera to every other block does not keep the tower in place, at either seed: the window is needed. On its own it is enough at seed 1, where <span class="mono">win_b09-14</span> matches the x0.1794 run (IoU 0.41 in the hidden frames, 0.76 in the visible ones). At seed 2 it does nothing visible: the tower leaves at latent 6, as in the baseline. Neither half, 9-11 or 12-14, is enough at either seed.</p>
+        <p>So blocks 9-14 are where the camera's reading is required; whether they also suffice depends on the seed, and at seed 2 they need help from blocks outside the window (which ones was not tested).</p>
+      </div>
+      <div>
+        <h3>Checks</h3>
+        <ul class="note">
+          <li>The pair holds at both seeds (the ends are the clips above).</li>
+          <li>No clip was flagged. The eye check of the seven window clips not in place found a coherent scene with the tower sliding off in each; none was excluded.</li>
+          <li>By eye, not in the calls: the seed-1 window clip, though in place, shows green and purple blotches at the tower in frames 64-80, as does <span class="mono">win_b12-14</span> at seed 1. Mixing the two cameras degrades the late frames even where the placement holds.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="scroll"><table id="window-table"></table></div>
+    <p class="note">E3D, which removed blocks instead of patching them, has its own tab: a removal mostly breaks the step-10 image, so its calls do not read like a patch's (docs/e3m_notes.md, finding 37).</p>
+  </section>
+
+  <section id="limits">
+    <h2>What this does and does not say</h2>
+    <ul>
+      <li>It is a conflict test: the blocks on the other side of the switch keep reading the other camera. It shows that blocks 9-14 are where the camera reading is required; it does not say when the layout first becomes readable in the model's state.</li>
+      <li>One case, one seed for the sweep (seed 2 checked only at the two ends), placement read at step 10 of 50. This is the camera thread: vwTFM at x1.0 is a camera-scale failure, not a memory failure.</li>
+      <li>It locates where the camera becomes a layout. It does not yet say what to boost. The registered next step patches only the attention routing at blocks 9-14: the x0.1794 run's queries and keys with this run's values. If that alone keeps the tower in place, the difference is in attention, and the x0.1794 run's attention pattern there is the target.</li>
+      <li>For the boost experiments so far (E3B at blocks 1-3) this explains the null result: those blocks are upstream of where the camera's reading turns into placement.</li>
+    </ul>
+  </section>
+  </div>
+
+  <div class="panel" id="e3d" role="tabpanel" aria-labelledby="tab-e3d" hidden>
+    <header>
+      <div class="eyebrow">E3D · block-group dropout · run 16-17 Nov 2026</div>
+      <h1>Which block groups does the placement need?</h1>
+      <p class="lede">The former lost case at x1.0. Each clip removes the self-attention branch (<span class="mono">zero_branch</span>) of three consecutive blocks at every step and in both guidance passes, and stops at step 10.</p>
+      <div class="facts" id="e3d-facts">
+        <span>Case <b class="mono">Film_Animation_vwTFMeeFads_0000017_obj_0003</b> (static)</span>
+        <span>Seed <b>0</b>, camera <b>x1.0</b></span>
+        <span><b>11</b> step-10 previews</span>
+        <span>Commit <b class="mono">565d008</b></span>
+        <span>Pre-registration <b class="mono">prereg/E3D.md</b> · finding <b>37</b></span>
+      </div>
+    </header>
+    <section>
+      <div class="legend" id="e3d-legend"></div>
+      <div class="scroll"><table id="e3d-table"></table></div>
+    </section>
+  </div>
+
+  <div class="panel" id="e3t" role="tabpanel" aria-labelledby="tab-e3t" hidden>
+    <header>
+      <div class="eyebrow">E3T · analysis of Guangzhao's archive scores · 19 Nov 2026</div>
+      <h1>Does a parallax mismatch predict where ReCamMaster loses objects?</h1>
+      <p class="lede">If ReCamMaster renders camera travel as if every scene sat at one fixed, close depth, a case should fail in proportion to the gap between the parallax it renders and the true one, more than in proportion to how far the camera travels. This pilot tests that on 22 static archive cases against Guangzhao's per-case permanence scores, before any clip.</p>
+      <div class="facts">
+        <span><b>22</b> static cases (our Dev/Test and human-check requests)</span>
+        <span>Outcome <b class="mono">rcm_inv</b>: ReCamMaster's hidden-frame permanence</span>
+        <span>Pre-registration <b class="mono">prereg/E3T.md</b> (<b class="mono">c694895</b>)</span>
+        <span>CPU only; only masks and cameras read</span>
+      </div>
+    </header>
+
+    <section>
+      <h2>Result</h2>
+      <div class="verdicts" id="e3t-verdicts"></div>
+      <div class="two">
+        <div>
+          <h3>Not supported at the registered depth; strong at 10-30</h3>
+          <p>At the registered depth of 5 units the mismatch predicts permanence worse than the camera's path alone, so by the registered rule the hypothesis is not supported at pilot scale. The true parallax alone also predicts worse than the path, as the hypothesis expects, and none of the measures predicts GEN3C, which handles translation differently.</p>
+          <p>Across the other depths the picture changes: rendering as if objects sat 10 to 30 units away gives correlations of -0.57 to -0.65, every one stronger than the path (-0.36). Leaving any one case out keeps the correlation at 15 units between -0.64 and -0.79 (the path: -0.28 to -0.47). These are exploratory: their gains over the path, +0.20 to +0.29, have intervals that include 0 (-0.05 to +0.71 at 15 units).</p>
+          <p>Reading: the mismatch form survives, with an assumed depth of roughly 10 to 30 units rather than 5. A confirmatory test on the full archive (about 945 static cases) needs the depth fixed in advance, at 15, and Hans's archive access.</p>
+        </div>
+        <div>
+          <h3>Checks and limits</h3>
+          <ul class="note">
+            <li>No case excluded. Visible-frame permanence (<span class="mono">rcm_vis</span>) is predicted by none of the measures: all near 0.</li>
+            <li>22 selected cases, not a random sample; intervals are wide, so the language is "suggests", never "significant".</li>
+            <li>A mask's centroid is not a fixed 3D point. Guangzhao's scores come from his runs (settings and seeds not ours). Static cases only.</li>
+            <li>The per-case scores stay on Jiwon's machine; this page shows only correlations.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Correlation with permanence, by the depth a renderer assumes</h2>
+      <p class="note">Spearman correlation across the 22 cases between the misplacement M(D) and the hidden-frame permanence score; more negative means that the larger the predicted misplacement, the more often the object is lost. Shaded: ReCamMaster's 95% bootstrap interval (2,000 resamples of cases).</p>
+      <div class="legend" id="e3t-legend"></div>
+      <div class="chart" id="e3t-chart"></div>
+      <details><summary>Table of every predictor</summary><div class="scroll"><table id="e3t-table"></table></div></details>
+    </section>
+
+    <section>
+      <h2>The three predictors</h2>
+      <div class="two">
+        <div>
+          <h3>Path and true parallax</h3>
+          <p><b>Path</b>: how far the requested camera travels over the 21 latent poses (Hans's predictor). <b>True parallax</b> <i>P</i>: the mean over the hidden frames of the angle between the object's ray in that frame and in frame 0, from the reference mask's centroid and the known camera rotation. It is measured from the footage, needs no depth model, and makes no assumption about the pose units.</p>
+        </div>
+        <div>
+          <h3>Misplacement at an assumed depth</h3>
+          <p>Put the object at depth <i>D</i> along its frame-0 ray, move the camera by the requested translation, and measure the angle between where the object would then appear and where it truly is, averaged over the hidden frames:</p>
+          <div class="eq"><math display="block"><mrow><mi>M</mi><mo>(</mo><mi>D</mi><mo>)</mo><mo>=</mo><msub><mtext>mean</mtext><mi>k</mi></msub><mo>&#x2220;</mo><mo>(</mo><msub><mi>C</mi><mn>0</mn></msub><mo>+</mo><mi>D</mi><msub><mi>r</mi><mn>0</mn></msub><mo>&#x2212;</mo><msub><mi>C</mi><mi>k</mi></msub><mo>,</mo><mspace width="0.3em"></mspace><msub><mi>r</mi><mi>k</mi></msub><mo>)</mo></mrow></math></div>
+          <p class="note">A renderer that ignores translation gives <i>M</i>(&#x221E;) = <i>P</i>. The former lost case: path 23.25, <i>P</i> = 0.88&#xB0;, <i>M</i>(5) = 114&#xB0;, <i>M</i>(100) = 6&#xB0;.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="panel" id="e3o" role="tabpanel" aria-labelledby="tab-e3o" hidden>
+    <header>
+      <div class="eyebrow">E3O · offset cameras · run 19 Nov 2026</div>
+      <h1>Does ReCamMaster estimate depth when its camera moves?</h1>
+      <p class="lede">Give ReCamMaster a scene's own footage and ask for that footage's own camera, shifted sideways or forward by a known amount. A renderer that knows depth moves near points a lot and far points little; one that assumes a single depth moves everything alike. Three static scenes at very different depths: a decorated Christmas tree, a park with oaks, and the dam towers of the former lost case.</p>
+      <div class="facts" id="e3o-facts">
+        <span><b>3</b> scenes &#xD7; <b>6</b> cameras (no shift; sideways 0.5, 1, 4; forward 1, 4)</span>
+        <span><b>18</b> step-10 previews, 9-11 min each</span>
+        <span>Commit <b class="mono">e764396</b></span>
+        <span>Pre-registration <b class="mono">prereg/E3O.md</b> + 2 amendments</span>
+        <span>About <b>$2.70</b> on one L4</span>
+      </div>
+    </header>
+
+    <section>
+      <h2>Result</h2>
+      <div class="verdicts" id="e3o-verdicts"></div>
+      <div class="two">
+        <div id="e3o-reading">
+          <h3>It does not move points by their depth</h3>
+          <p>Asked for its own footage's camera, ReCamMaster does not reproduce the footage. The no-shift clips are displaced 43 to 171 px from their input, the dam scene most: its camera travels 23 units, the over-moved camera of the former lost case. So the registered output measurement, which needed matches back to the input to give each point a true depth, is inconclusive.</p>
+          <p>Comparing each shifted clip with the no-shift clip instead (exploratory) shows no depth-correct response. Sideways shifts of 0.5 and 1 unit leave the tree scene almost unchanged, where geometry says its points should move 97 and 194 px; most matched points moved the wrong way or not at all. At 4 units the dam scene's picture moves about 200 px where geometry says 6, an implied depth of 16 against a true 620. Across sizes the response grows much faster than the shift itself (dam: 3, 5 and 199 px for 0.5, 1 and 4 units).</p>
+          <p>Inside, generated tokens look at the same moment of the input only from block 6 on. At 4 units, where they look moves by a similar amount in all three scenes, 4 to 11 tokens, although geometry asks for 29 in the tree scene and under 1 in the dam scene. That is the signature of one assumed depth for every scene, here about 20 to 55 units. At 1 unit the tree's attention hardly moves (geometry: 10 tokens) while the park's moves about half of geometry. The pooled depth-dependent part stays near 0 in every block; the park alone shows a partial one, 0.2 to 0.45, from block 13 on.</p>
+          <p>Depth cannot be read out of the input video's token states either: in no block does a linear probe predict true depth better than the token's position in the frame does (best mean gain +0.03; registered threshold +0.10). None of the three readings finds ReCamMaster using or representing scene depth. Small shifts are mostly ignored, and large ones move every scene by a similar amount, as if everything sat a few tens of units away. That fits the E3T pilot's assumed depth of 10 to 30 and the dam scene's failure at its full 23-unit camera path.</p>
+        </div>
+        <div>
+          <h3>Checks</h3>
+          <ul class="note">
+            <li>Every clip has the shift its condition names (read back from each clip's record) and finished without error.</li>
+            <li>True depth comes from plane-sweep stereo on the footage with its known cameras, checked against an independent structure-from-motion triangulation (ratio 0.95-0.98).</li>
+            <li>Every reading was checked first on fake clips with known answers: a renderer at one fixed depth reads "fixed scale" and "flat", a depth-correct one "depth-aware" and "used"; planted block onsets are recovered.</li>
+            <li>The attention test was amended after the identity check and before any attention or probe result was read (amendment 2): with the no-shift clip off its input, a token's shift is predicted from the depth of the input point it looks at.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>What the model received</h2>
+      <div class="two">
+        <div>
+          <h3>Input video</h3>
+          <p>Each scene's reference footage (<span class="mono">reference.mp4</span>, the view that keeps the objects in sight), resized and centre-cropped to the model's 832 &#xD7; 480 frames, 81 frames. All six clips of a scene get the same video, seed 0 and the same prompt; the clip grids below show it as "input footage". The generated video's frame 0 copies its frame 0.</p>
+        </div>
+        <div>
+          <h3>Camera</h3>
+          <p>That footage's own trajectory (<span class="mono">target_c2w.npy</span>): 21 poses, one per latent frame, each relative to the footage's first pose, translation scale &#xD7;1.0. Each shifted condition adds its offset along the first pose's right (x) or forward (z) axis, growing from 0 at latent 0 to full size at latent 5 (video frame 20) and constant after. Rotations are never changed.</p>
+          <p><b>No shift is not a still camera.</b> It is the footage's own path, so only latent 0 is all zeros. The right output is then the input itself.</p>
+          <p class="note">This is the convention ReCamMaster was trained with (<span class="mono">train_recammaster.py</span>): the output camera's poses relative to the input camera's first pose. The input camera's own motion is never given, so the model has to see from the video that the footage's camera already travels the path it is asked for. In training the output camera was always a different camera from the input's, so asking for the input's own path is a case it never saw.</p>
+        </div>
+      </div>
+      <p class="note">Top views of the cameras each scene's clips were given: positions at the 21 latent frames in the footage's first-frame axes (x right, z ahead). Shown: no shift, sideways 4 and forward 4; the smaller shifts lie between. Ticks every 5 latent frames show where the camera looks.</p>
+      <div class="legend" id="e3o-cam-legend"></div>
+      <div class="charts3" id="e3o-cam-charts"></div>
+      <details><summary>The numbers (no shift)</summary><div class="scroll"><table id="e3o-cam-table"></table></div></details>
+    </section>
+
+    <section>
+      <h2>The pictures</h2>
+      <p class="note">Video frame 28 (latent 7, after the shift has ramped in): each clip (top row) over its ground truth (bottom row), what a correct renderer shows from the requested camera. "Show the clips" plays the input and the six clips together from frame 0. The shift ramps in over video frames 0-20 and is full from frame 20. Clips stop at step 10 of 50, so they are blurry estimates; placement is settled by then.</p>
+      <p class="note"><b>How exact the truth is.</b> No shift: exact, the input footage itself. Shifted: no footage exists from those cameras, so each truth frame moves the input's pixels by their depth (plane-sweep stereo with the known cameras, smoothed over about 40 px). It is close where the scene is far (the dam), rougher where depth changes quickly (the tree), and grey where the shifted camera sees what the input never did: past the frame's edge or behind something nearer. Grey pixels are left out of every comparison.</p>
+      <div id="e3o-sheets" class="scenes"></div>
+    </section>
+
+    <section>
+      <h2>What the shifts did to the picture</h2>
+      <p class="note">SIFT matches between the no-shift clip and each shifted clip at video frames 20, 24, 28 and 32. The geometry column is what a depth-correct renderer would draw for a point at the scene's median true depth. Implied depth: the depth whose exact displacement under the known shift best fits each match, then the median and interquartile range over matches. &#x221E; means most matched points did not move the way any depth would: they stayed put or moved the wrong way. Exploratory (amendment 2): it uses every match, with no true depth needed.</p>
+      <div class="scroll"><table id="e3o-out-table"></table></div>
+    </section>
+
+    <section>
+      <h2>Inside: where generated tokens look in the input</h2>
+      <p class="note">For each generated token of latent frames 5-8, the attention-weighted position among the input tokens of the same moment, at denoising step 10, head-averaged. Plotted: how far that position moved sideways from the no-shift clip to the shifted clip, the median over a scene's tokens, in tokens of 16 px. In brackets beside each line: the move geometry predicts for that scene. Blocks where fewer than 30 of a scene's tokens put at least 5% of their attention on that moment are left out; blocks 0-5 have none in any scene.</p>
+      <div class="legend" id="e3o-corr-legend"></div>
+      <div class="charts2">
+        <div><h3>Sideways 1</h3><div class="chart" id="e3o-chart-m1"></div></div>
+        <div><h3>Sideways 4</h3><div class="chart" id="e3o-chart-m4"></div></div>
+      </div>
+      <div class="charts2">
+        <div>
+          <h3>The depth-dependent part <i>b</i>, all three scenes pooled</h3>
+          <p class="note">The registered fit (amended): each token's move = <i>a</i> + <i>b</i> &#xD7; the move its point's true depth predicts. <i>b</i> = 1 is depth-correct; <i>b</i> = 0 moves every point alike. Blocks with fewer than 100 tokens left out.</p>
+        </div>
+        <div><div class="legend" id="e3o-b-legend"></div><div class="chart" id="e3o-chart-b"></div></div>
+      </div>
+      <details><summary>Per scene, selected blocks</summary><div class="scroll"><table id="e3o-corr-table"></table></div></details>
+    </section>
+
+    <section>
+      <h2>Inside: where depth can be read out</h2>
+      <p class="note">A ridge regression from the input video's token states after each block (no-shift clip, step 10) to the token's log true depth, tested on each held-out frame of four. Plotted: its R&#xB2; minus the R&#xB2; of the same regression from the token's position alone, since depth also tracks height in the frame. Registered threshold: 0.1, mean over scenes.</p>
+      <div class="legend" id="e3o-probe-legend"></div>
+      <div class="chart" id="e3o-chart-p"></div>
+      <details><summary>Table</summary><div class="scroll"><table id="e3o-probe-table"></table></div></details>
+    </section>
+
+    <section>
+      <h2>What this does and does not say</h2>
+      <ul id="e3o-limits">
+        <li>The premise that the no-shift clip reproduces its input fails: ReCamMaster already misrenders each footage's own camera path. Every comparison is therefore between two of its own renderings.</li>
+        <li>Step-10 previews are blurry, so matches are scarce (the park scene keeps 2-64 per shift). One seed, three scenes.</li>
+        <li>The probe is linear and token-level, with about 3,000 to 4,000 tokens per scene from four frames, and the near scene's true depth is noisy at that scale (position alone explains 7%). It shows depth is not linearly readable beyond position; a nonlinear or longer-range reading was not tested.</li>
+        <li>Not a memory measurement: the objects stay in view throughout. It is the camera thread's question of how the model turns a camera translation into image motion.</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="panel" id="e3i" role="tabpanel" aria-labelledby="tab-e3i" hidden>
+    <header>
+      <div class="eyebrow">E3I · injected reprojection · runs 27-28 Nov 2026</div>
+      <h1>Does an injected layout keep the object in place?</h1>
+      <p class="lede">In PersistBench the input view and the requested view are two crops of one 360&#xB0; video, so in every frame the requested camera is the input camera turned. E3I turns each input frame into the requested view by that rotation, writes it into the latents during denoising steps 0-9 wherever the input saw it, and then lets ReCamMaster run free. Does the layout survive, and does the object stay in place in the hidden frames, where the input has nothing and the model must remember?</p>
+      <div class="facts" id="e3i-facts">
+        <span><b>4</b> static Dev cases, seed <b>0</b></span>
+        <span><b>11</b> step-10 previews and <b>5</b> full 50-step clips (3 injected, 2 camera only); the full baseline is E3M's, not rerun</span>
+        <span>Commits <b class="mono">8ebdb13</b> (step 10), <b class="mono">35833bb</b> (amendment 7), <b class="mono">da24897</b> (amendment 9), <b class="mono">4133fcc</b> (amendment 10)</span>
+        <span>Pre-registration <b class="mono">prereg/E3I.md</b> + 10 amendments (8 withdrawn)</span>
+      </div>
+    </header>
+
+    <section>
+      <h2>Result</h2>
+      <div class="verdicts" id="e3i-verdicts"></div>
+      <div class="two">
+        <div>
+          <h3>The camera keeps the dam tower in place; the injection sharpens it</h3>
+          <p>The lost tower is in place in the finished clip whenever the model is given the camera's rotations and no translation, <b>with or without the injection</b>: IoU in the hidden frames 0.86 with the rotation-only camera alone (<span class="mono">rotonly_full</span>, amendment 9b), 0.82 with the injection as well (<span class="mono">inject10_rotonly_full</span>), 0.00 for the baseline. So the rescue is the camera's, not the injection's. Geometry predicts it: a perfect rotation-only render of this view would score 0.84, because the tower is about 700 units away and the camera ends 16 units from its start.</p>
+          <p>The injection still adds layout beyond the camera. On the pixels the target knew, PSNR against the requested footage is 19.9 dB with it and 14.5 dB without (+5.4 dB), and it stays at 20.0 dB from step 10 to step 40, so it does not fade. It also holds the tower through the middle of the clip, where the camera alone lets it drift and come back (IoU 0.93-0.97 against 0.41-0.49 at latents 5-11). The registered rule reads only the hidden frames.</p>
+          <p>The injection also brings the input's people in. In the white-building clip the camera alone shows nobody in frames 16-48; with the injection, several distorted figures appear from frame 16. The input has two people at frames 40-48, and the requested footage has none.</p>
+          <p>With the dataset's camera (<span class="mono">inject10</span>) the tower is right only while the target still shows it, through latent 13. After that the camera's translation carries it out (step 10: IoU 0.18 in the hidden frames, present in 2 of 6). The white building stays in place in every condition.</p>
+          <p>Neither condition rescues the two further bad cases. Geometry says none could: their cameras end 91 and 47 units from their start, a large fraction of the objects' distance, so a perfect rotation-only render scores 0.00 in both (the tree ends up behind the turned camera). <span class="mono">free</span> washes out after frame 0. Turning in place keeps a coherent, blurry scene, but without the object. On the high-rise, though, ReCamMaster's own rotation-only clip does put it in place at step 10 (amendment 10, below): the model's turn already carries part of the camera's move, as it did for the dam tower.</p>
+          <p><b>So far, E3I has no case where the injection decides whether the object stays in place.</b> The camera input does, and geometry says where turning in place can work. The injection sharpens the layout where it holds, brings the input's people with it, and held a thin rim of filler (below).</p>
+        </div>
+        <div>
+          <h3>Checks</h3>
+          <ul class="note">
+            <li>Validity: every injected clip records steps 0-9 applied, <span class="mono">into_model_max_gap</span> 0 and its target hashes (table at the end). Every rotation-only clip records <span class="mono">camera_rotation_only</span>.</li>
+            <li>Gate, before any clip of a case: on its known pixels the target matches the requested footage at &#x2265; 30 dB over frames 20-80, and at least 10 dB above the same warp with the rotation inverted. All four cases pass (case table below).</li>
+            <li>The target is built from the input alone: input frames, input camera, requested camera (AGENTS.md rule 12). The requested footage and masks are used only to score.</li>
+            <li>Baseline reuse (amendment 7a): E3M's full seed-0 clips are byte-identical to E3K's and E3R's, and the camera input, source video, prompt, seed and sampling settings were checked identical. A stopped run's step-10 preview and a full run's stored step-10 estimate differ by 34-40 dB, so step-10 numbers are compared only within one path.</li>
+            <li>Tracker start: SAM2 always starts from the input's frame-0 object mask, as registered. ReCamMaster renders the input's frame 0 as the clip's frame 0 whatever the first pose's rotation (amendment 9e: all 10 clips from other experiments whose cameras differ by &#x2265; 3&#xB0; at frame 0, 17.5-22.3 dB closer to the input's). Amendment 8's turned start was wrong and is withdrawn (9a); no in-place call changes under it (table at the end).</li>
+            <li>Filler (amendment 9c): one cell of margin was not enough. In every case a rim of the target's filler, 1-3 cells past that margin, reached the held cells: 0.7-3.8% of them (section below).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>The target and the injection</h2>
+      <div class="two">
+        <div>
+          <h3>The target, from the input alone</h3>
+          <p>One camera-to-camera matrix per frame, <i>T<sub>f</sub></i> = inv(c2w<sub>requested, <i>f</i></sub>) &#xB7; c2w<sub>input, <i>f</i></sub>. The two cameras share their centre in every frame (largest gap 0 in all four cases), so <i>T<sub>f</sub></i> is a pure rotation, and the reprojection is the homography</p>
+          <div class="eq"><math display="block"><mrow><msub><mi>x</mi><mtext>req</mtext></msub><mo>&#x221D;</mo><mi>K</mi><mspace width="0.2em"></mspace><msubsup><mi>R</mi><mrow><mtext>req</mtext><mo>,</mo><mi>f</mi></mrow><mo>&#x22A4;</mo></msubsup><msub><mi>R</mi><mrow><mtext>in</mtext><mo>,</mo><mi>f</mi></mrow></msub><mspace width="0.2em"></mspace><msup><mi>K</mi><mrow><mo>&#x2212;</mo><mn>1</mn></mrow></msup><msub><mi>x</mi><mtext>in</mtext></msub></mrow></math></div>
+          <p>It is exact at any depth and needs no depth map. Each target frame comes from the input frame of the same moment. Pixels the input frame does not see are unknown, among them the object once it has left the input view. They are filled smoothly only so the VAE sees no hard edge, and never injected.</p>
+        </div>
+        <div>
+          <h3>The injection, steps 0-9</h3>
+          <p>The pipeline's own VAE encodes the target. A latent cell is known if every pixel it encodes is known, with one more cell taken off the edge as a margin. After each of steps 0-9, in known cells only:</p>
+          <div class="eq"><math display="block"><mrow><msub><mi>x</mi><mtext>next</mtext></msub><mo>=</mo><mo>(</mo><mn>1</mn><mo>&#x2212;</mo><msub><mi>&#x3C3;</mi><mtext>next</mtext></msub><mo>)</mo><mspace width="0.2em"></mspace><msub><mi>z</mi><mtext>target</mtext></msub><mo>+</mo><msub><mi>&#x3C3;</mi><mtext>next</mtext></msub><mspace width="0.2em"></mspace><mi>&#x3B5;</mi></mrow></math></div>
+          <p class="note">This is the scheduler's own noising, with &#x3B5; the clip's starting noise. With ReCamMaster's schedule (shift 5, 50 steps), the target's weight 1 &#x2212; &#x3C3;<sub>next</sub> is only 0.4% after step 0 and 4.8% after step 9. From step 10 the model runs free.</p>
+          <div class="scroll"><table>
+            <thead><tr><th>Condition</th><th>Camera given to the model</th><th>Injection</th></tr></thead>
+            <tbody>
+              <tr class="data"><td class="cond">free / baseline</td><td>the dataset's requested camera</td><td>none</td></tr>
+              <tr class="data"><td class="cond">inject10</td><td>the dataset's requested camera</td><td>steps 0-9</td></tr>
+              <tr class="data"><td class="cond">inject10_rotonly</td><td>its rotations; every translation 0</td><td>steps 0-9</td></tr>
+              <tr class="data"><td class="cond">rotonly_full</td><td>its rotations; every translation 0</td><td>none (amendment 9b)</td></tr>
+            </tbody>
+          </table></div>
+          <p class="note">In ReCamMaster's convention, translation 0 means "stay at the input camera's first position", which the moving input contradicts. That contradiction is part of what is tested.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>What the model received</h2>
+      <p class="note">Per case: the input video (<span class="mono">source.mp4</span>, at the model's 832 &#xD7; 480 frames), the requested camera (<span class="mono">target_c2w.npy</span>, relative to the input camera's first pose, as ReCamMaster was trained), and, in the injected conditions, the target for steps 0-9. The requested view's footage (<span class="mono">reference.mp4</span>) is never given to the model: it is the truth every reading is scored against. Prompt and seed as in E3M. "Ends from its start" is the straight-line distance from the camera's first to its last position. "Path" adds up the steps between latent frames.</p>
+      <div class="scroll"><table id="e3i-case-table"></table></div>
+      <div id="e3i-case-strips" class="scenes"></div>
+      <p class="note">Top views of each requested camera: its positions at the 21 latent frames, in the input camera's first-frame axes (x right, z ahead), with ticks every 5 latent frames for where it looks. The input camera stands at the same positions; its dashed ticks show where it looks. The rotation-only conditions keep the ticks and put every position at 0.</p>
+      <div class="legend" id="e3i-cam-legend"></div>
+      <div class="charts2" id="e3i-cam-charts"></div>
+    </section>
+
+    <section>
+      <h2>Step 10: the first pair</h2>
+      <p class="note">Each clip stops after step 10. Its video is the model's clean-video estimate at that step, the first after the injection ends. Each row gives:</p>
+      <ul class="note">
+        <li>the object's placement and IoU in the hidden frames (Hans's E2 rule: present in at least half of them, with mean IoU &#x2265; 0.15);</li>
+        <li>PSNR against the requested footage over frames 20-80, where the target was known (did the model keep the injected layout?) and where it was not (what the model supplied);</li>
+        <li>the IoU in each latent frame, with the hidden frames underlined.</li>
+      </ul>
+      <p class="note">Under each row: video frames 0, 16, 32, 48, 64, 72 and 80, with the requested view's object outlined white and the tracked object tinted magenta.</p>
+      <div class="legend" id="e3i-heatlegend"></div>
+      <div class="scroll"><table id="e3i-step10-table"></table></div>
+      <div id="e3i-step10-sbs"></div>
+    </section>
+
+    <section>
+      <h2>To 50 steps (amendment 7a)</h2>
+      <p class="note"><span class="mono">inject10_rotonly</span>, not stopped, against the E3M baseline's full seed-0 clips (byte-identical to E3K's and E3R's, so not rerun). Reading 2 compares with that baseline.</p>
+      <div class="scroll"><table id="e3i-full-table"></table></div>
+      <div id="e3i-full-sbs"></div>
+      <div class="charts2">
+        <div>
+          <h3>Does the injected layout fade?</h3>
+          <p class="note">PSNR against the requested footage on the pixels the target knew, frames 20-80: the clean-video estimates at steps 10, 25 and 40, then the finished clip (50). Solid: injected with the rotation-only camera; dotted: the same camera without the injection (amendment 9b); dashed: the baseline. All were decoded the same way, as stored estimates of a full run.</p>
+        </div>
+        <div><div class="legend" id="e3i-steps-legend"></div><div class="chart" id="e3i-steps-chart"></div></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>The camera without the injection (amendment 9b)</h2>
+      <p class="note">E3I had never run the rotation-only camera without the injection, so the rescue above could not be credited to the injection. <span class="mono">rotonly_full</span> is <span class="mono">inject10_rotonly_full</span> with <span class="mono">hooks.inject</span> removed: the same cases, seed, prompt, source video and camera, 50 steps. Registered decision for the dam tower: if it is in place, the rescue is the camera's, and the injection's own part is its known-pixel PSNR over <span class="mono">rotonly_full</span> (&#x2265; 3 dB adds layout, &#x2264; 1 dB nothing measurable). The white building is descriptive only.</p>
+      <div class="scroll"><table id="e3i-control-table"></table></div>
+      <div id="e3i-control-sbs"></div>
+      <h3>Where the people come from (white building, frames 16-48)</h3>
+      <p class="note">Rows, top to bottom: the input video, the requested footage (the truth), the E3M baseline (the dataset's camera), <span class="mono">rotonly_full</span>, <span class="mono">inject10_rotonly_full</span>. The camera alone shows nobody, so by the registered reading the injected clip's figures come with the injection. The baseline also shows one figure at frames 24-48.</p>
+      <div class="scroll"><img src="e3i/strips/control_kept_people.jpg" alt="White building, frames 16 to 48: input, requested footage, baseline, camera only and injected clips. Only the injected clip shows several distorted people; the camera-only clip shows none." loading="lazy" style="max-width:100%;min-width:720px"></div>
+    </section>
+
+    <section>
+      <h2>Two more bad cases at step 10 (amendment 7b)</h2>
+      <p class="note">The next static Dev negatives in rank order (rank 2 is the dam tower): rank 4, a snowy forest with one tree, and rank 6, a city park with a high-rise. Negative means ReCamMaster failed there in Guangzhao's scores. Both ran <span class="mono">free</span> and <span class="mono">inject10_rotonly</span>, stopped after step 10 as in the first run, and are tracked from the input's frame-0 mask, as registered (amendment 9a).</p>
+      <div class="scroll"><table id="e3i-more-table"></table></div>
+      <div id="e3i-more-sbs"></div>
+    </section>
+
+    <section>
+      <h2>The high-rise: the camera alone, and the injection finished (amendment 10)</h2>
+      <p class="note">The high-rise is the failing case where a camera that only turns can still see the object. 7b had no camera-only clip for it, and the injection only ran to step 10. Run 28 Nov (vmem <span class="mono">4133fcc</span>): <span class="mono">rotonly</span>, stopped after step 10, and <span class="mono">inject10_rotonly_full</span> to 50 steps. Shown beside 7b's two step-10 clips. 9d predicts IoU 0.00 for a perfect rotation-only render.</p>
+      <div class="scroll"><table id="e3i-highrise-table"></table></div>
+      <div id="e3i-highrise-sbs"></div>
+      <div class="scroll"><table id="e3i-highrise_full-table"></table></div>
+      <div id="e3i-highrise_full-sbs"></div>
+      <p class="note">Eye check (not registered): in the camera-only clip the track sits on a pale tower behind the tree, the input's high-rise, which the requested footprint reaches in frames 64-80. In the 50-step injected clip the footprint holds mostly tree branches and sky, and the clearest tower is drawn to its right, so its "in place" is doubtful.</p>
+    </section>
+
+    <section>
+      <h2>Where turning in place can work (amendment 9d) and frame 0 (9e)</h2>
+      <div style="min-width:0">
+        <div>
+          <h3>A perfect rotation-only render, per case</h3>
+          <p class="note">A rotation-only camera looks from the camera's first position, turned. It puts the object where its frame-0 direction lands, so its best possible IoU in the hidden frames can be computed from the requested footage's mask and the cameras alone, without generating anything. Registered: the explanation "turning in place works when the object is far compared with the camera's travel" holds if this is &lt; 0.15 where rotation-only failed and &#x2265; 0.15 where the object stayed in place.</p>
+          <div class="scroll"><table id="e3i-geo-table"></table></div>
+        </div>
+        <div>
+          <h3 style="margin-top:28px">Frame 0 is always the input's</h3>
+          <p class="note">PSNR of each clip's frame 0 against the input's frame 0 and against the requested footage's, over every clip on hand whose cameras differ by &#x2265; 3&#xB0; at frame 0. Registered: general if every counted clip is &#x2265; 5 dB closer to the input's. E3I's own clips prompted the question, so they are listed, not counted.</p>
+          <div class="scroll"><table id="e3i-frame0-table"></table></div>
+          <p class="note">So ReCamMaster ignores the first pose's rotation at frame 0: every case whose requested view starts turned begins wrong, in every condition. The tracker must start from the input's mask, and an injection at latent 0 is overridden.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Does the filler reach the held cells? (amendment 9c)</h2>
+      <p class="note">The target's unknown pixels are filled with streaky inpainting only so the VAE sees no hard edge. They are never meant to be held. But a latent cell depends on pixels beyond its own 8 &#xD7; 8 block, and the injection trimmed only one cell off the known region's edge. So each target was encoded again with its unknown pixels mid-grey and then noise. A held cell is contaminated if its latent moves by more than 0.1 of the latent's RMS. Registered: a margin of <i>e</i> cells is enough if, at every distance beyond <i>e</i>, at most 1% of the cells are contaminated. Encoding is deterministic: a second encode differs by 0 in every case.</p>
+      <div class="scroll"><table id="e3i-filler-table"></table></div>
+      <p class="note">Erode 1 is not enough in any case. Every injected clip held filler in a rim 1-3 cells wide past the margin. Later injections use 3 cells (dam tower, high-rise) or 4 (white building). In the snowy forest no margin tested is enough: about 5% of the cells are contaminated even 5-8 cells in, which a margin in space cannot remove (the causal VAE's time direction is the likely cause; not verified). Not measured: how much the held filler changed any reading.</p>
+    </section>
+
+    <section>
+      <h2>Validity and the tracker's start</h2>
+      <div style="min-width:0">
+        <div>
+          <h3>What each injected and camera-only clip recorded</h3>
+          <div class="scroll"><table id="e3i-valid-table"></table></div>
+        </div>
+        <div>
+          <h3 style="margin-top:28px">The withdrawn turned start (amendment 8)</h3>
+          <p class="note">Input start: SAM2 prompted with the input's frame-0 object mask, as registered, and used by every reading. Turned start: that mask turned into the requested view by the frame-0 rotation. It was withdrawn (amendment 9a) because every clip's frame 0 is the input's, so it starts SAM2 off the object. Each cell gives the call and the IoU in the hidden frames.</p>
+          <div class="scroll"><table id="e3i-prompt-table"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>What this does and does not say</h2>
+      <ul>
+        <li>One seed, and one rescue: the dam tower, which fails from camera scale at x1.0 (E3P) more than from memory. The rescue is the rotation-only camera's, not the injection's (9b). E3I so far shows what the injection adds to a scene the camera already places, not that it can place an object the camera loses.</li>
+        <li>Apart from the four 50-step clips, every clip is a step-10 preview: blurry, and an object present at step 10 can be lost by the end (E3M check).</li>
+        <li>"Turning in place works when the object is far compared with the camera's travel" is tested geometrically (9d), from the requested footage's masks and the cameras, and accounts for all four cases. A mask centroid is not a fixed 3D point (E3T), and the depths are rough.</li>
+        <li>Every injected clip held a thin rim of filler (9c). How much it changed any reading is not measured. The people in the injected building clip were read by eye.</li>
+        <li>PersistBench's two views share their centre, so only the turning part of the reprojection is exercised. Requested cameras that stand elsewhere need per-frame depth from the input (amendment 7c, parked).</li>
+        <li>PSNR is low overall because previews are blurry; every comparison is within one case.</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="panel" id="e3w" role="tabpanel" aria-labelledby="tab-e3w" hidden>
+    <header>
+      <div class="eyebrow">E3W · the model turns, geometry slides · 28-29 Nov 2026 · CPU, no new clips</div>
+      <h1>The model renders the turn; can geometry supply the camera's translation?</h1>
+      <p class="lede">Take ReCamMaster's rotation-only clip (from E3I), which looks from the camera's first position, and move its tracked object to where the requested camera stands, by geometry, at a depth measured from the input alone.</p>
+      <div class="facts">
+        <span>Clips: E3I's <span class="mono">rotonly_full</span> (white building, dam tower) and <span class="mono">rotonly</span> (high-rise, step 10)</span>
+        <span>Commits <b class="mono">7186c44</b> (first), <b class="mono">d7b3b74</b> (amendment 1), <b class="mono">d21bfc7</b> (amendment 2), <b class="mono">4133fcc</b> (amendment 3)</span>
+        <span>Pre-registration <b class="mono">prereg/E3W.md</b> + 3 amendments</span>
+      </div>
+    </header>
+    <section>
+      <h2>Every registered reading</h2>
+      <div class="scroll"><table id="e3w-readings"></table></div>
+    </section>
+    <section>
+      <div class="verdicts" id="e3w-verdicts"></div>
+      <div class="legend" id="e3w-legend"></div>
+      <div class="scroll"><table id="e3w-table"></table></div>
+      <div id="e3w-strips" class="scenes"></div>
+    </section>
+    <section>
+      <h2>Every slide: IoU with the requested view's object in the hidden frames</h2>
+      <p class="note">Each depth the slide was tried with. <b>Mask centroid</b> (the first result): one point triangulated from the input mask's centroids. <b>Tracked</b> (amendment 2): points tracked on the object in the input. <b>Oracle</b> (analysis only): 9d's depth from the requested view's masks (first result), or the requested view's own tracked points (amendment 2). <b>Turn + slide</b> (amendment 1): the clip moved from the H4 turn instead of the requested one, then slid.</p>
+      <div class="scroll"><table id="e3w-all-table"></table></div>
+    </section>
+    <section>
+      <h2>The depths, from every source</h2>
+      <div class="scroll"><table id="e3w-depth-table"></table></div>
+      <p class="note">The input-only tracked depths agree with the requested view's own tracks for the building and, one track short of 20, for the tower. The mask-centroid depth was close for both; 9d's 695 for the tower is the outlier. E3O's plane sweep (132) mixes surfaces inside the mask and is not used.</p>
+    </section>
+    <section>
+      <h2>Which turn does the clip render? (amendment 1, check A)</h2>
+      <p class="note">Per latent frame: how many dB closer the clip is to the input's frame 0 turned by H4 (the requested motion since frame 0, applied from the input's first view) than turned into the requested camera. Above 0, the clip follows H4; below, the requested camera. Registered on the hidden frames: H4 fails for the building (mean below 0); for the tower the 1.1&#xB0; gap between the two turns is too small to decide.</p>
+      <div class="legend" id="e3w-checkA-legend"></div>
+      <div class="chart" id="e3w-checkA-chart"></div>
+      <h3>Turn + slide against the slide alone</h3>
+      <p class="note">The requested footage at video frames 0, 32, 48, 64, 72, 80: its object (white), the clip slid from the requested turn (magenta) and from the H4 turn (green), both at the mask-centroid depth. H4 helps only early, where the frame-0 offset still shows (latents 0-9); in the hidden frames they are equal.</p>
+      <div class="scroll"><img src="e3w/turn.jpg" alt="White building and dam tower: slide alone against turn plus slide" loading="lazy" style="max-width:100%;min-width:720px"></div>
+    </section>
+    <section>
+      <h2>The first result: the mask-centroid depth</h2>
+      <p class="note">The requested footage at video frames 0, 32, 48, 64, 72, 80: its object (white), the clip's tracked object (magenta) and the same slid at the mask-centroid depth (green). The building moves toward its place in every frame from latent 2 on but ends 0.0001 short of the 0.50 bar; the tower is over-slid in the hidden frames (it sits right of the real one).</p>
+      <div class="scroll"><img src="e3w/first.jpg" alt="White building and dam tower: before and after the slide at the mask-centroid depth" loading="lazy" style="max-width:100%;min-width:720px"></div>
+    </section>
+    <section>
+      <h2>How much of the move the clip already makes (amendment 2, described)</h2>
+      <p class="note">Per latent frame, with the tracked depth: the slide a pure turn from the camera's first position would still need, and how much of it the clip has already made along that direction (0: a pure turn; 1: already where the requested camera sees the object). Computed from mask centroids, against a pure turn built from the requested view's mask (analysis only).</p>
+      <div class="scroll"><table id="e3w-carried-table"></table></div>
+    </section>
+    <section>
+      <h2>The failing cases: can a turn reach them? (reassessment)</h2>
+      <p class="note">Before amendment 3, the two failing Dev cases were checked by geometry (no clip read). From the requested view's own point (analysis only): is the object in front of, and in frame of, a pure turn from the camera's first position in the hidden frames, and how far must the camera move toward where it really stands before the object is in view? The tree is behind the pure turn in every hidden frame, and its input poses disagree with its footage, so it is left out; the high-rise is in front and in frame, 88-125 px off its place, which is why amendment 3 tried it.</p>
+      <div class="scroll"><table id="e3w-reassess-table"></table></div>
+      <p class="note">Per hidden frame: the requested footage with its object (white) and the input's points (green), then the pure turn from the first position (the input's frame 0 turned; black where frame 0 never looked) with where a perfect camera-only clip would draw those points (magenta). The tree has no input points; its pure-turn panels are black.</p>
+      <div class="scroll"><img src="e3w/reassess.jpg" alt="Tree and high-rise: requested view against the pure turn in three hidden frames" loading="lazy" style="max-width:100%;min-width:720px"></div>
+    </section>
+    <section>
+      <h2>Depth from the input: tracked points</h2>
+      <p class="note">Each valid track's point at the middle of the visible run, coloured by depth (log scale, 10 to about 3,000 units). The high-rise has too few valid tracks at every scale.</p>
+      <div class="scroll"><img src="e3w/tracks_kept_lost.jpg" alt="White building and dam tower: tracked input points coloured by depth" loading="lazy" style="max-width:100%;min-width:720px"></div>
+      <div class="scroll"><table id="e3w-scale-table"></table></div>
+    </section>
+    <section>
+      <h2>What this does and does not say</h2>
+      <ul>
+        <li>Three cases, one seed. The white building and the dam tower are kept cases (their camera-only clips are already in place), and the high-rise's camera-only clip is in place at step 10 too, so E3W has not yet met an object that is lost and that the slide could rescue.</li>
+        <li>Where it was tested, depth was not the bottleneck: with the right depth the slide still harms the tower, because its clip already carries the translation, and the building's remaining gap is the model's own drawing (its centre still about 27 px off after the slide).</li>
+        <li>The slide moves the tracked mask, not the frame; it says where the object would land, not what the picture would look like.</li>
+        <li>Step-10 previews (the high-rise) read placement, not hidden-frame presence. The share carried uses mask centroids and a pure turn built from the requested view's mask (analysis only).</li>
+      </ul>
+    </section>
+  </div>
+
+</div>
+<div id="tip" hidden></div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const fmt = (x, d = 2) => x == null ? "–" : Number(x).toFixed(d);
+const el = (tag, attrs = {}, html = "") => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (html) e.innerHTML = html; return e; };
+const BINS = [0, 0.1, 0.2, 0.3, 0.45, 0.6];
+const qclass = v => v <= 0 ? 0 : 1 + BINS.slice(1).filter(t => v > t).length;
+const HIDDEN = [15, 16, 17, 18, 19, 20];
+const tip = document.getElementById("tip");
+function showTip(ev, text) { tip.textContent = text; tip.hidden = false; const x = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8); tip.style.left = x + "px"; tip.style.top = (ev.clientY + 14) + "px"; }
+function hideTip() { tip.hidden = true; }
+
+function bar(blocks, label) {
+  const b = el("div", { class: "bar", role: "img", "aria-label": label });
+  for (let i = 0; i < 30; i++) { const c = el("i", { class: blocks.includes(i) ? "b" : "a" }); c.title = `block ${i}: ${blocks.includes(i) ? "x0.1794" : "x1.0"}`; b.append(c); }
+  return b;
+}
+function heat(iou, area, hidden = HIDDEN) {
+  const h = el("div", { class: "heat" });
+  iou.forEach((v, f) => {
+    const c = el("i", { class: hidden.includes(f) ? "h" : "" });
+    c.style.background = `var(--q${qclass(v)})`;
+    c.addEventListener("mousemove", ev => showTip(ev, `latent ${f}${hidden.includes(f) ? " (hidden)" : ""} · IoU ${fmt(v)}${area ? " · tracked " + area[f] + " tokens" : ""}`));
+    c.addEventListener("mouseleave", hideTip);
+    h.append(c);
+  });
+  return h;
+}
+function heatHead() { const h = el("div", { class: "heathead" }); for (let f = 0; f < 21; f++) h.append(el("span", {}, f % 5 === 0 ? String(f) : "")); return h; }
+function chip(kind, text) { return `<span class="chip ${kind}">${text}</span>`; }
+function placeChip(r) {
+  if (r.imageBroken) return chip("warn", "image broken");
+  return r.inPlace ? chip("good", "in place") : chip("bad", "not in place");
+}
+function stripRow(r, cols, extra) {
+  const L = r.latents || DATA.latentStrip, H = r.hidden || HIDDEN;
+  const play = r.playLabel || "Play preview", hide = play.replace("Play", "Hide");
+  const tr = el("tr", { class: "strip" }); const td = el("td", { colspan: cols });
+  const wrap = el("div", { class: "stripwrap" });
+  const sc = el("div", { class: "scroll" });
+  const head = el("div", { class: "striphead" });
+  L.forEach(k => head.append(el("span", { class: H.includes(k) ? "hid" : "" }, `frame ${4 * k}${H.includes(k) ? " · hidden" : ""}`)));
+  const img = el("img", { src: r.strip, alt: r.alt || `${r.label}: video frames 0 to 80 with the requested footprint and the tracked tower`, loading: "lazy" });
+  sc.append(head, img);
+  const sb = el("div", { class: "stripbar" });
+  const btn = el("button", { class: "play", type: "button", id: "play-" + r.id }, play);
+  const holder = el("div");
+  btn.addEventListener("click", () => {
+    if (holder.firstChild) { holder.innerHTML = ""; btn.textContent = play; return; }
+    const v = el("video", { src: r.video, controls: "", autoplay: "", muted: "", loop: "", playsinline: "" }); v.muted = true;
+    holder.append(v); btn.textContent = hide;
+  });
+  sb.append(btn);
+  if (extra) sb.append(el("span", {}, extra));
+  wrap.append(sc, sb, holder); td.append(wrap); tr.append(td); return tr;
+}
+
+function blockRanges(list) {
+  const out = []; let s = null, prev = null;
+  list.forEach(b => { if (s === null) { s = prev = b; } else if (b === prev + 1) { prev = b; } else { out.push(s === prev ? `${s}` : `${s}-${prev}`); s = prev = b; } });
+  if (s !== null) out.push(s === prev ? `${s}` : `${s}-${prev}`);
+  return out.join(", ");
+}
+function camText(r) {
+  const C = DATA.camera && DATA.camera.e3p; if (!C) return "";
+  const p10 = `the x1.0 camera (${fmt(C.path10)} units of travel)`, p018 = `the x0.1794 camera (${fmt(C.path018)} units)`;
+  if (r.condition === "baseline") return `Camera: ${p10} in every block`;
+  if (r.condition === "units") return `Camera: ${p018} in every block, given as the case's camera`;
+  const b = r.blocks || []; if (!b.length) return "";
+  const rest = [...Array(30).keys()].filter(i => !b.includes(i));
+  return `Camera: blocks ${blockRanges(b)} read ${p018}` + (rest.length ? `; blocks ${blockRanges(rest)} read ${p10}` : "");
+}
+
+function sweepTable(rows, tableId, withBars) {
+  const t = document.getElementById(tableId);
+  const cols = withBars ? 9 : 8;
+  const hr = el("tr");
+  const heads = ["Clip", ...(withBars ? ["Blocks given x0.1794"] : []), "Placement", "IoU hidden", "IoU visible", "First off", "Size", "PSNR 0-3 vs ends", "IoU by latent frame"];
+  heads.forEach((h, i) => { const th = el("th", i >= (withBars ? 3 : 2) && i <= (withBars ? 7 : 6) ? { style: "text-align:right" } : {}, h); if (h === "IoU by latent frame") { th.innerHTML = ""; th.append(el("div", {}, h), heatHead()); } hr.append(th); });
+  const thead = el("thead"); thead.append(hr); t.append(thead);
+  const tb = el("tbody");
+  rows.forEach(r => {
+    const tr = el("tr", { class: "data" + (r.groupStart ? " group-start" : "") });
+    tr.append(el("td", {}, `<span class="cond">${r.label}</span><span class="sub">${r.sub}</span>`));
+    if (withBars) { const td = el("td"); td.append(bar(r.blocks, r.sub)); tr.append(td); }
+    tr.append(el("td", {}, placeChip(r)));
+    tr.append(el("td", { class: "num" }, fmt(r.iouHidden)));
+    tr.append(el("td", { class: "num" }, fmt(r.iouVisible)));
+    tr.append(el("td", { class: "num" }, r.firstOff == null ? "never" : String(r.firstOff)));
+    tr.append(el("td", { class: "num" }, fmt(r.sizeRatioHidden) + "×"));
+    tr.append(el("td", { class: "num" }, r.psnrEarly && r.psnrEarly.length === 2 ? `${fmt(r.psnrEarly[0], 1)} / ${fmt(r.psnrEarly[1], 1)}` : "–"));
+    const td = el("td"); td.append(heat(r.iouPerFrame, r.areaPerFrame)); tr.append(td);
+    tb.append(tr, stripRow(r, cols, [camText(r), r.note].filter(Boolean).join(" · ")));
+  });
+  t.append(tb);
+}
+
+(function render() {
+  const R = DATA.e3p.reading;
+  const byKey = Object.fromEntries(DATA.e3p.rows.map(r => [r.key, r]));
+  const sub = r => r.condition === "baseline" ? "x1.0 in every block" : r.condition === "units" ? "x0.1794 via the data layer" :
+    r.condition.startsWith("pre") ? `x0.1794 in blocks 0-${r.blocks[r.blocks.length - 1]}` : `x0.1794 in blocks ${r.blocks[0]}-29`;
+  const order = ["baseline", "pre_b00-02", "pre_b00-05", "pre_b00-08", "pre_b00-11", "pre_b00-14", "pre_b00-17", "pre_b00-23", "pre_b00-29", "units", "suf_b09-29", "suf_b15-29"];
+  const s1 = order.map(c => byKey[c + "_s1"]).filter(Boolean).map(r => ({ ...r, id: r.key, label: r.condition, sub: sub(r),
+    groupStart: ["pre_b00-02", "units", "suf_b09-29"].includes(r.condition),
+    note: r.condition === "pre_b00-29" ? `file ${r.sha} ${r.sha === (byKey.units_s1 || {}).sha ? "= units (gate 2)" : "≠ units"}` : r.condition === "units" ? `file ${r.sha}` : "" }));
+  sweepTable(s1, "sweep-table", true);
+  const s2 = ["baseline_s2", "units_s2"].map(k => byKey[k]).filter(Boolean).map(r => ({ ...r, id: r.key, label: r.condition + " · seed 2", sub: sub(r) }));
+  sweepTable(s2, "seed2-table", true);
+
+  const lg = document.getElementById("heatlegend");
+  const labels = ["0", "≤0.1", "≤0.2", "≤0.3", "≤0.45", "≤0.6", ">0.6"];
+  lg.innerHTML = `<span>IoU with the requested footprint:</span>` + labels.map((l, i) => `<span><span class="sw" style="background:var(--q${i})"></span>${l}</span>`).join("") +
+    `<span><span class="sw" style="background:var(--warn);height:3px;vertical-align:2px"></span>hidden frame</span>`;
+
+  const v = document.getElementById("verdicts");
+  const card = (k, val, text) => { const d = el("div", { class: "verdict" }); d.innerHTML = `<div class="k">${k}</div><div class="v">${val}</div><p>${text}</p>`; v.append(d); };
+  const g1 = R.gate1_pairHolds, g2 = (R.gate2_modeCheck || {}).identicalFile;
+  card("Gate 1 · the pair", g1 ? chip("good", "holds") : chip("bad", "does not hold"),
+    `baseline ${byKey.baseline_s1 && byKey.baseline_s1.inPlace ? "in place" : "not in place"} (IoU hidden ${fmt((byKey.baseline_s1 || {}).iouHidden)}); units ${byKey.units_s1 && byKey.units_s1.inPlace ? "in place" : "not in place"} (${fmt((byKey.units_s1 || {}).iouHidden)}).`);
+  card("Gate 2 · the patch is exact", g2 ? chip("good", "identical file") : chip("bad", "differs"),
+    "Swapping the camera in all 30 blocks wrote the same video file as the run given the x0.1794 camera.");
+  if (R.bStar !== undefined) {
+    card("b* · smallest prefix in place", R.bStar == null ? "none" : `blocks 0-${R.bStar}`,
+      `${R.depth}${R.monotone ? "; every longer prefix is in place too" : "; not monotone"}. Ignoring every flag: ${R.bStarIgnoringFlags == null ? "none" : "0-" + R.bStarIgnoringFlags}.`);
+    const cv = R.converse || {};
+    card("Converse · x0.1794 only late", Object.values(cv).some(Boolean) ? chip("warn", "late blocks can fix it") : chip("good", "late blocks cannot"),
+      Object.entries(cv).map(([k, x]) => `${k}: ${x ? "in place" : "not in place"}`).join("; ") + ".");
+  }
+  if (R.seed2_pairHolds !== undefined) card("Seed 2 · the pair", R.seed2_pairHolds ? chip("good", "holds") : chip("bad", "does not hold"),
+    `baseline ${fmt((byKey.baseline_s2 || {}).iouHidden)}, units ${fmt((byKey.units_s2 || {}).iouHidden)} IoU in the hidden frames.`);
+
+  const wv = document.getElementById("window-verdicts");
+  const W = R.window || {};
+  const wsub = c => c === "ex_b09-14" ? "x0.1794 everywhere except 9-14" : `x0.1794 in blocks ${c.slice(5, 7)}-${c.slice(8, 10)} only`;
+  const wrows = [];
+  [1, 2].forEach(s => ["win_b09-14", "win_b09-11", "win_b12-14", "ex_b09-14"].forEach((c, i) => {
+    const r = byKey[`${c}_s${s}`]; if (!r) return;
+    const blocks = c === "ex_b09-14" ? [...Array(30).keys()].filter(b => b < 9 || b > 14) : [...Array(30).keys()].filter(b => b >= +c.slice(5, 7) && b <= +c.slice(8, 10));
+    wrows.push({ ...r, blocks, id: r.key, label: `${c} · seed ${s}`, sub: wsub(c), groupStart: i === 0 });
+  }));
+  if (wrows.length) {
+    sweepTable(wrows, "window-table", true);
+    for (const [s, w] of Object.entries(W)) {
+      const d = el("div", { class: "verdict" });
+      const ok = w.reading === "blocks 9-14 are enough and needed";
+      d.innerHTML = `<div class="k">Seed ${s.slice(1)} · the window</div><div class="v">${w.reading ? chip(ok ? "good" : "warn", w.reading) : chip("none", "pair does not hold")}</div>` +
+        `<p>${Object.entries(w.inPlace).map(([c, x]) => `${c}: ${x ? "in place" : "not in place"}`).join("; ")}.</p>`;
+      wv.append(d);
+    }
+  } else {
+    wv.append(el("p", { class: "note" }, "Running: these clips are not in yet."));
+  }
+})();
+
+// ---------------------------------------------------------------- E3D: one row per removed block group
+(function e3d() {
+  const D = DATA.e3d, t = document.getElementById("e3d-table");
+  if (!D || !t) return;
+  const CALL = { "baseline": "none", "fixes the placement": "good", "moves it earlier": "bad", "leaves it": "none", "image broken": "warn" };
+  const dropBar = blocks => {
+    const b = el("div", { class: "bar", role: "img", "aria-label": blocks.length ? `blocks ${blockRanges(blocks)} removed` : "no block removed" });
+    for (let i = 0; i < 30; i++) { const c = el("i", { class: blocks.includes(i) ? "d" : "k" }); c.title = `block ${i}: ${blocks.includes(i) ? "self-attention removed" : "intact"}`; b.append(c); }
+    return b;
+  };
+  const cols = 7, hr = el("tr");
+  ["Clip", "Blocks removed", "Registered call", "IoU 4-14", "First off", "PSNR 0-3", "IoU by latent frame"].forEach((h, i) => {
+    const th = el("th", i >= 3 && i <= 5 ? { style: "text-align:right" } : {}, h);
+    if (h === "IoU by latent frame") { th.innerHTML = ""; th.append(el("div", {}, h), heatHead()); }
+    hr.append(th);
+  });
+  const thead = el("thead"); thead.append(hr); t.append(thead);
+  const tb = el("tbody");
+  D.rows.forEach((r, n) => {
+    const row = { ...r, id: "e3d-" + r.condition, label: r.condition,
+      sub: r.blocks.length ? `blocks ${r.blocks[0]}-${r.blocks[r.blocks.length - 1]} removed` : "nothing removed" };
+    const tr = el("tr", { class: "data" + (n === 1 ? " group-start" : "") });
+    tr.append(el("td", {}, `<span class="cond">${row.label}</span><span class="sub">${row.sub}</span>`));
+    const tdb = el("td"); tdb.append(dropBar(r.blocks)); tr.append(tdb);
+    tr.append(el("td", {}, chip(CALL[r.call] || "none", r.call)));
+    tr.append(el("td", { class: "num" }, fmt(r.iouVisible, 3)));
+    tr.append(el("td", { class: "num" }, r.firstOff == null ? "never" : String(r.firstOff)));
+    tr.append(el("td", { class: "num" }, r.psnrEarly == null || r.condition === "baseline" ? "–" : fmt(r.psnrEarly, 1) + " dB"));
+    const td = el("td"); td.append(heat(r.iouPerFrame, r.areaPerFrame)); tr.append(td);
+    tb.append(tr, stripRow(row, cols, r.eyeDissolves ? "by eye: the image dissolves after frame 0 (finding 37)" : ""));
+  });
+  t.append(tb);
+  const labels = ["0", "≤0.1", "≤0.2", "≤0.3", "≤0.45", "≤0.6", ">0.6"];
+  document.getElementById("e3d-legend").innerHTML =
+    `<span><span class="sw" style="background:var(--bad)"></span>self-attention removed</span>` +
+    `<span>IoU with the requested footprint:</span>` + labels.map((l, i) => `<span><span class="sw" style="background:var(--q${i})"></span>${l}</span>`).join("") +
+    `<span><span class="sw" style="background:var(--warn);height:3px;vertical-align:2px"></span>hidden frame</span>` +
+    `<span>Strips: requested footprint outlined white, tracked tower tinted magenta</span>`;
+  if (D.determinism != null) document.getElementById("e3d-facts").insertAdjacentHTML("beforeend",
+    `<span>Baseline vs E3M's step-10 preview <b>${fmt(D.determinism, 1)} dB</b></span>`);
+})();
+
+// ---------------------------------------------------------------- tabs (#e3p, #e3d, #e3t, #e3o, #e3i)
+const TABS = ["e3p", "e3d", "e3t", "e3o", "e3i", "e3w"];
+const redraws = [];
+function showTab(id) {
+  if (!TABS.includes(id)) id = "e3p";
+  TABS.forEach(t => {
+    document.getElementById(t).hidden = t !== id;
+    const b = document.getElementById("tab-" + t);
+    b.setAttribute("aria-selected", String(t === id)); b.tabIndex = t === id ? 0 : -1;
+  });
+  requestAnimationFrame(() => redraws.forEach(f => f()));
+}
+TABS.forEach((t, i) => {
+  const b = document.getElementById("tab-" + t);
+  b.addEventListener("click", () => { if (location.hash !== "#" + t) location.hash = t; else showTab(t); });
+  b.addEventListener("keydown", ev => {
+    const d = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0; if (!d) return;
+    const n = TABS[(i + d + TABS.length) % TABS.length]; document.getElementById("tab-" + n).focus(); location.hash = n;
+  });
+});
+addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+showTab(location.hash.slice(1));
+let rT; addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(() => redraws.forEach(f => f()), 120); });
+
+// ---------------------------------------------------------------- a small SVG line chart
+const NS = "http://www.w3.org/2000/svg";
+const sv = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+function lineChart(host, spec) {
+  const draw = () => {
+    const W = host.clientWidth; if (!W) return;
+    host.innerHTML = "";
+    const H = spec.height || 250, m = { l: 46, r: spec.right ?? 92, t: 12, b: 40 };
+    const iw = Math.max(80, W - m.l - m.r), ih = H - m.t - m.b;
+    const lx = spec.x.log ? v => Math.log10(v) : v => v;
+    const X = v => m.l + (lx(v) - lx(spec.x.min)) / (lx(spec.x.max) - lx(spec.x.min)) * iw;
+    const Y = v => m.t + (spec.y.max - Math.max(spec.y.min, Math.min(spec.y.max, v))) / (spec.y.max - spec.y.min) * ih;
+    const s = sv("svg", { width: W, height: H, role: "img", "aria-label": spec.label });
+    const g = sv("g", { class: "grid" });
+    spec.y.ticks.forEach(v => { g.append(sv("line", { x1: m.l, x2: m.l + iw, y1: Y(v), y2: Y(v) }));
+      const tx = sv("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end" }); tx.textContent = (spec.y.fmt || String)(v); s.append(tx); });
+    spec.x.ticks.forEach(v => { const tx = sv("text", { x: X(v), y: m.t + ih + 16, "text-anchor": "middle" }); tx.textContent = String(v); s.append(tx); });
+    const xl = sv("text", { x: m.l + iw / 2, y: H - 4, "text-anchor": "middle" }); xl.textContent = spec.x.label; s.append(xl);
+    s.prepend(g);
+    if (spec.y.min < 0 && spec.y.max > 0) s.append(sv("line", { class: "zero", x1: m.l, x2: m.l + iw, y1: Y(0), y2: Y(0) }));
+    (spec.refs || []).forEach(r => {
+      s.append(sv("line", { x1: m.l, x2: m.l + iw, y1: Y(r.y), y2: Y(r.y), style: "stroke:var(--muted);stroke-dasharray:5 4" }));
+      const tx = sv("text", { class: "ref", x: m.l + 6, y: Y(r.y) + (r.below ? 14 : -5) }); tx.textContent = r.label; s.append(tx);
+    });
+    (spec.vrefs || []).forEach(r => {
+      s.append(sv("line", { x1: X(r.x), x2: X(r.x), y1: m.t, y2: m.t + ih, style: "stroke:var(--faint);stroke-dasharray:2 3" }));
+      const tx = sv("text", { class: "ref", x: X(r.x) + 5, y: m.t + 12 }); tx.textContent = r.label; s.append(tx);
+    });
+    spec.series.forEach(se => {
+      if (se.band) {
+        const pts = se.points.filter(p => p.lo != null);
+        const d = pts.map((p, i) => `${i ? "L" : "M"}${X(p.x)},${Y(p.hi)}`).join("") + pts.slice().reverse().map(p => `L${X(p.x)},${Y(p.lo)}`).join("") + "Z";
+        s.append(sv("path", { d, style: `fill:var(${se.color});opacity:0.14;stroke:none` }));
+      }
+    });
+    const labels = [];
+    spec.series.forEach(se => {
+      let d = "", pen = false;
+      se.points.forEach(p => { if (p.y == null || !isFinite(p.y)) { pen = false; return; } d += `${pen ? "L" : "M"}${X(p.x)},${Y(p.y)}`; pen = true; });
+      s.append(sv("path", { d, style: `fill:none;stroke:var(${se.color});stroke-width:${se.width || 2};stroke-linejoin:round;stroke-linecap:round${se.dash ? ";stroke-dasharray:" + se.dash : ""}` }));
+      se.points.forEach(p => { if (p.y == null || !isFinite(p.y)) return;
+        s.append(sv("circle", { cx: X(p.x), cy: Y(p.y), r: se.dots === false ? 0 : 3, style: `fill:var(${se.color});stroke:var(--bg);stroke-width:1.5` })); });
+      const last = se.points.filter(p => p.y != null && isFinite(p.y)).pop();
+      if (last && se.label !== false) labels.push({ y: Y(last.y), x: X(last.x), text: se.name });
+    });
+    labels.sort((a, b) => a.y - b.y).forEach((l, i, arr) => { if (i && l.y - arr[i - 1].y < 14) l.y = arr[i - 1].y + 14; });
+    labels.forEach(l => { const tx = sv("text", { class: "lbl", x: m.l + iw + 8, y: l.y + 4 }); tx.textContent = l.text; s.append(tx); });
+    const cross = sv("line", { class: "cross", y1: m.t, y2: m.t + ih, visibility: "hidden" }); s.append(cross);
+    const hit = sv("rect", { x: m.l, y: m.t, width: iw, height: ih, fill: "transparent" }); s.append(hit);
+    const xs = [...new Set(spec.series.flatMap(se => se.points.map(p => p.x)))].sort((a, b) => a - b);
+    const move = ev => {
+      const r = s.getBoundingClientRect(), px = ev.clientX - r.left;
+      let best = xs[0]; xs.forEach(x => { if (Math.abs(X(x) - px) < Math.abs(X(best) - px)) best = x; });
+      cross.setAttribute("x1", X(best)); cross.setAttribute("x2", X(best)); cross.setAttribute("visibility", "visible");
+      const lines = spec.series.map(se => { const p = se.points.find(q => q.x === best); return p && p.y != null && isFinite(p.y) ? `${se.name}: ${spec.y.tipFmt ? spec.y.tipFmt(p) : fmt(p.y)}` : null; }).filter(Boolean);
+      showTip(ev, `${spec.x.name || ""} ${best}\n` + (lines.length ? lines.join("\n") : "no data"));
+    };
+    hit.addEventListener("pointermove", move); hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+    host.append(s);
+  };
+  redraws.push(draw); draw();
+}
+tip.style.whiteSpace = "pre";
+function legend(host, items) { host.innerHTML = items.map(([c, t, dash]) => `<span><span class="sw" style="background:var(${c});${dash ? "height:3px;vertical-align:3px" : ""}"></span>${t}</span>`).join(""); }
+function table(id, head, rows) {
+  const t = document.getElementById(id); const tr = el("tr");
+  head.forEach((h, i) => tr.append(el("th", i ? { style: "text-align:right" } : {}, h)));
+  const th = el("thead"); th.append(tr); t.append(th); const tb = el("tbody");
+  rows.forEach(r => { const row = el("tr", { class: "data" }); r.forEach((c, i) => row.append(el("td", i ? { class: "num" } : {}, c))); tb.append(row); });
+  t.append(tb);
+}
+const sgn = (x, d = 2) => x == null || !isFinite(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d);
+const ci = c => c ? `[${sgn(c[0])}, ${sgn(c[1])}]` : "";
+
+// ---------------------------------------------------------------- E3T
+(function e3t() {
+  const E = DATA.e3t; if (!E) return;
+  const T = E.table, path = T.path, par = T["parallax (= misplacement at infinite depth)"];
+  const Ds = Object.keys(T).filter(k => k.startsWith("misplacement at D=")).map(k => +k.split("=")[1]).sort((a, b) => a - b);
+  const M = D => T[`misplacement at D=${D}`];
+  const v = document.getElementById("e3t-verdicts");
+  const card = (k, val, text) => { const d = el("div", { class: "verdict" }); d.innerHTML = `<div class="k">${k}</div><div class="v">${val}</div><p>${text}</p>`; v.append(d); };
+  const g = E.primaryGain;
+  card("Primary · misplacement at 5 vs path", g.value > 0.1 ? chip("good", "supported") : g.value <= 0 ? chip("bad", "not supported") : chip("warn", "inconclusive"),
+    `Correlation ${sgn(M(5).rcm_inv.rho)} vs path ${sgn(path.rcm_inv.rho)}; gain in |&#x3C1;| ${sgn(g.value)} ${ci(g.ci)}.`);
+  const b = Math.abs(par.rcm_inv.rho) < Math.abs(path.rcm_inv.rho);
+  card("(b) · true parallax alone", b ? chip("good", "weaker than path, as predicted") : chip("bad", "not weaker"),
+    `True parallax ${sgn(par.rcm_inv.rho)} ${ci(par.rcm_inv.ci)}; path ${sgn(path.rcm_inv.rho)} ${ci(path.rcm_inv.ci)}.`);
+  const gv = Object.values(T).map(x => x.gen3c_inv.rho);
+  card("(c) · GEN3C", chip("good", "not predicted, as predicted"), `GEN3C's hidden-frame permanence: ${sgn(Math.min(...gv))} to ${sgn(Math.max(...gv))} across every predictor.`);
+  card("(d) · strongest assumed depth", `D = ${E.bestDepth}`, `${sgn(M(E.bestDepth).rcm_inv.rho)} ${ci(M(E.bestDepth).rcm_inv.ci)}; predicted between 2 and 15, so at the edge.`);
+  legend(document.getElementById("e3t-legend"), [["--s1", "ReCamMaster (rcm_inv)"], ["--s2", "GEN3C (gen3c_inv)"], ["--muted", "path alone / true parallax alone", true]]);
+  lineChart(document.getElementById("e3t-chart"), {
+    label: "Spearman correlation with hidden-frame permanence against the assumed depth", height: 270, right: 104,
+    x: { min: 1, max: 100, log: true, ticks: [1, 2, 5, 10, 20, 50, 100], label: "assumed depth D (pose units, log scale)", name: "D =" },
+    y: { min: -1, max: 0.6, ticks: [-1, -0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6], fmt: x => x.toFixed(1),
+         tipFmt: p => `${sgn(p.y)}${p.lo != null ? " " + ci([p.lo, p.hi]) : ""}` },
+    refs: [{ y: path.rcm_inv.rho, label: `path alone ${sgn(path.rcm_inv.rho)}`, below: true }, { y: par.rcm_inv.rho, label: `true parallax alone ${sgn(par.rcm_inv.rho)}` }],
+    vrefs: [{ x: 5, label: "registered D = 5" }],
+    series: [
+      { name: "ReCamMaster", color: "--s1", band: true, points: Ds.map(D => ({ x: D, y: M(D).rcm_inv.rho, lo: M(D).rcm_inv.ci[0], hi: M(D).rcm_inv.ci[1] })) },
+      { name: "GEN3C", color: "--s2", points: Ds.map(D => ({ x: D, y: M(D).gen3c_inv.rho })) },
+    ],
+  });
+  const rows = [["path", path], ["true parallax", par], ...Ds.map(D => [`misplacement, D = ${D}`, M(D)])];
+  table("e3t-table", ["Predictor", "ReCamMaster hidden", "95% interval", "ReCamMaster visible", "GEN3C hidden", "GEN3C visible"],
+    rows.map(([n, x]) => [n, sgn(x.rcm_inv.rho), ci(x.rcm_inv.ci), sgn(x.rcm_vis.rho), sgn(x.gen3c_inv.rho), sgn(x.gen3c_vis.rho)]));
+})();
+
+// ---------------------------------------------------------------- E3O
+(function e3o() {
+  const O = DATA.e3o; if (!O) return;
+  const SC = ["near", "middle", "far"], NAME = { near: "Christmas tree", middle: "park", far: "dam towers" };
+  const COL = { near: "--s1", middle: "--s2", far: "--s3" }, SHORT = { near: "tree", middle: "park", far: "dam" };
+  const id = O.identity, st = O.stereo;
+  const v = document.getElementById("e3o-verdicts");
+  const card = (k, val, text) => { const d = el("div", { class: "verdict" }); d.innerHTML = `<div class="k">${k}</div><div class="v">${val}</div><p>${text}</p>`; v.append(d); };
+  card("0 · No shift reproduces the input?", chip("bad", "no"),
+    `No-shift clip against the input, frames 0-32: ${SC.map(s => fmt(id[s].psnr_0_32, 0)).join(" / ")} dB; content displaced ${SC.map(s => fmt(id[s].median_displacement_px, 0)).join(" / ")} px (tree / park / dam).`);
+  const reg = O.registered.matches;
+  card("1 · Output, as registered", chip("none", "inconclusive"),
+    `Too few matches reach a true depth through the input: ${SC.map(s => (reg[s + "/side1"] || {}).n ?? 0).join(" / ")} at sideways 1.`);
+  const c1 = O.corr["side1_step10"], c4 = O.corr["side4_step10"];
+  const bmax = Math.max(...[c1, c4, O.corr["side1_step0"], O.corr["side4_step0"]].flatMap(c => c.blocks.filter(r => r.n >= 100).map(r => r.b)));
+  card("2 · Attention moves by depth?", chip("bad", "no"),
+    `<i>b</i> &#x2264; ${fmt(bmax)} in every block with enough tokens, at both shifts and both steps (1 would be depth-correct). Attention does move, by about the same amount everywhere.`);
+  const P = O.probes;
+  if (P) {
+    const rb = P.represented_from_block;
+    card("3 · Depth readable from the states?", rb == null ? chip("bad", "not above position") : chip("good", `from block ${rb}`),
+      `Mean R&#xB2; gain over position alone, best block: ${sgn(Math.max(...P.mean_gain_over_position))} (registered threshold +0.10).`);
+  } else card("3 · Depth readable from the states?", chip("none", "running"), "The probes are still being fitted.");
+
+  // the pictures
+  const sh = document.getElementById("e3o-sheets");
+  const COLS = ["input", "no shift", "side 0.5", "side 1", "side 4", "fwd 1", "fwd 4"];
+  const KEYS = ["input", "off0", "side0p5", "side1", "side4", "fwd1", "fwd4"];
+  const LONG = ["input footage", "no shift", "sideways 0.5", "sideways 1", "sideways 4", "forward 1", "forward 4"];
+  SC.forEach(s => {
+    const row = el("div", { class: "scenerow" });
+    const CS = (DATA.camera || {}).e3o ? DATA.camera.e3o[s] : null;
+    row.append(el("h3", {}, `${NAME[s]} <span class="muted" style="font-weight:400">· median true depth ${fmt(st[s].medianDepth, st[s].medianDepth < 10 ? 1 : 0)} · a 1-unit sideways shift should move it ${fmt(O.fx / st[s].medianDepth, 0)} px${CS ? ` · the footage's camera travels ${fmt(CS.path, 2)} units and turns ${fmt(CS.turn, 0)}°` : ""}</span>`));
+    const sc = el("div", { class: "scroll" });
+    const head = el("div", { class: "scenehead" }); COLS.forEach(c => head.append(el("span", {}, c)));
+    if (O.truth) {
+      const th = el("div", { class: "scenehead" }); ["no shift", "side 0.5", "side 1", "side 4", "fwd 1", "fwd 4"].forEach(c => th.append(el("span", {}, c)));
+      th.style.gridTemplateColumns = "repeat(6, 1fr)";
+      sc.append(th, el("img", { src: `e3o/${s}_truth.jpg`, alt: `${NAME[s]}: frame 28 of each clip over its ground truth`, loading: "lazy" }),
+        el("div", { class: "scenehead", style: "grid-template-columns: 1fr" }, "top: generated (step 10) · bottom: ground truth · grey: unknown"),
+        el("p", { class: "note" }, "PSNR against the truth, video frames 20-32, on known pixels: " + ["off0", "side0p5", "side1", "side4", "fwd1", "fwd4"].map(k => {
+          const q = O.truth[`${s}/${k}`] || {}; const lab = { off0: "no shift", side0p5: "side 0.5", side1: "side 1", side4: "side 4", fwd1: "fwd 1", fwd4: "fwd 4" }[k];
+          return q.psnrKnown == null ? `${lab} – (truth unknown)` : `${lab} ${fmt(q.psnrKnown, 1)} dB${q.knownShare < 0.95 ? ` (${fmt(100 * q.knownShare, 0)}% known)` : ""}`; }).join(" · ")));
+    } else {
+      sc.append(head, el("img", { src: `e3o/${s}.jpg`, alt: `${NAME[s]}: frame 28 of the input and of the six clips`, loading: "lazy" }));
+    }
+    const bar = el("div", { class: "stripbar" });
+    const show = el("button", { class: "play", type: "button", id: `e3o-show-${s}` }, "Show the clips");
+    const again = el("button", { class: "play", type: "button", id: `e3o-again-${s}`, hidden: "" }, "Play all from frame 0");
+    const speed = el("button", { class: "play", type: "button", id: `e3o-speed-${s}`, hidden: "" }, "Speed 1×");
+    const grid = el("div", { class: O.truthVideos ? "pairgrid" : "vidgrid wide", hidden: "" });
+    const RATES = [1, 0.5, 0.25];
+    let rate = 0;
+    const vids = () => [...grid.querySelectorAll("video")];
+    const playAll = () => { vids().forEach(v => { v.pause(); v.currentTime = 0; v.playbackRate = RATES[rate]; }); vids().forEach(v => v.play().catch(() => {})); };
+    show.addEventListener("click", () => {
+      if (!grid.hidden) { grid.hidden = true; grid.innerHTML = ""; show.textContent = "Show the clips"; again.hidden = speed.hidden = true; return; }
+      const vid = src => { const v = el("video", { src, controls: "", muted: "", loop: "", playsinline: "", preload: "auto" }); v.muted = true; return v; };
+      KEYS.forEach((k, i) => {
+        if (O.truthVideos && k === "input") return;              // the input is the no-shift truth, shown there
+        const f = el("figure");
+        const SH = { side0p5: "0.5 right", side1: "1 right", side4: "4 right", fwd1: "1 forward", fwd4: "4 forward" };
+        const cap = k === "input" ? "the input video every clip of this scene was given"
+          : k === "off0" ? "camera: the footage's own path; should equal the input"
+          : `camera: the footage's own path + ${SH[k]} (full from frame 20)`;
+        if (O.truthVideos) {
+          const pair = el("div", { class: "pair" });
+          pair.append(vid(`e3o/videos/${s}_${k}.mp4`), vid(k === "off0" ? `e3o/videos/${s}_input.mp4` : `e3o/truth/${s}_${k}.mp4`));
+          const q = O.truth[`${s}/${k}`] || {};
+          f.append(pair, el("figcaption", {}, `<b>${LONG[i]}</b> · left: generated · right: ground truth${k === "off0" ? " (exact: the input)" : ` (known for ${fmt(100 * q.knownShare, 0)}% of pixels)`} · ${cap} · PSNR against the truth ${fmt(q.psnrKnown, 1)} dB`));
+        } else {
+          const v = vid(`e3o/videos/${s}_${k}.mp4`), plot = el("div", { class: "minipath" }), rowv = el("div", { class: "vidrow" });
+          rowv.append(v, plot);
+          f.append(rowv, el("figcaption", {}, `<b>${LONG[i]}</b> · ${cap}`));
+          attachPath(plot, s, k, v);
+        }
+        grid.append(f);
+      });
+      grid.hidden = false; show.textContent = "Hide the clips"; again.hidden = speed.hidden = false; playAll();
+    });
+    again.addEventListener("click", playAll);
+    speed.addEventListener("click", () => { rate = (rate + 1) % RATES.length; speed.textContent = `Speed ${RATES[rate]}×`; vids().forEach(v => { v.playbackRate = RATES[rate]; }); });
+    bar.append(show, again, speed);
+    row.append(sc, bar, grid);
+    sh.append(row);
+  });
+
+  // what the shifts did
+  const SHIFT = { side0p5: ["sideways", 0.5], side1: ["sideways", 1], side4: ["sideways", 4], fwd1: ["forward", 1], fwd4: ["forward", 4] };
+  const depthTxt = d => !isFinite(d) ? "&#x221E;" : d >= 100 ? fmt(d, 0) : fmt(d, 1);
+  const rows = [];
+  SC.forEach(s => Object.entries(SHIFT).forEach(([c, [dir, a]]) => {
+    const x = O.exploratory[`${s}/${c}`] || {}, r = reg[`${s}/${c}`] || {};
+    const geo = dir === "sideways" ? O.fx * a / st[s].medianDepth : (r.n >= 20 && isFinite(r.median_true_px) ? r.median_true_px : null);
+    rows.push([`${NAME[s]} · ${dir} ${a}`, geo == null ? "–" : fmt(geo, geo < 10 ? 1 : 0), fmt(x.median_measured_px, 1),
+      depthTxt(x.median_implied_depth), x.implied_depth_iqr ? `${depthTxt(x.implied_depth_iqr[0])}-${depthTxt(x.implied_depth_iqr[1])}` : "–",
+      fmt(st[s].medianDepth, st[s].medianDepth < 10 ? 1 : 0), String(x.n ?? 0)]);
+  }));
+  const t = document.getElementById("e3o-out-table"); const tr = el("tr");
+  ["Scene · shift", "Geometry says (px)", "Measured (px)", "Implied depth", "Middle half", "True median depth", "Matches"].forEach((h, i) => tr.append(el("th", i ? { style: "text-align:right" } : {}, h)));
+  const th = el("thead"); th.append(tr); t.append(th); const tb = el("tbody");
+  rows.forEach((r, i) => { const row = el("tr", { class: "data" + (i % 5 === 0 && i ? " group-start" : "") }); r.forEach((c, j) => row.append(el("td", j ? { class: "num" + (r[6] < 20 && j ? " dim" : "") } : {}, c))); tb.append(row); });
+  t.append(tb);
+  t.parentNode.after(el("p", { class: "note" }, "Forward rows: the geometry column is the median over the matched points that reach a true depth (where at least 20 do), since a forward move displaces points by their distance from the image centre. Grey rows rest on fewer than 20 matches."));
+
+  // attention
+  const predOf = (c, s) => { const v = c.blocks.map(r => r.scenes[s]).filter(q => q && q.n >= 30).map(q => q.pred); v.sort((a, b) => a - b); return v.length ? v[v.length >> 1] : null; };
+  legend(document.getElementById("e3o-corr-legend"), [["--s1", "tree"], ["--s2", "park"], ["--s3", "dam towers"]]);
+  const pts = (c, f) => c.blocks.map(r => ({ x: r.block, y: r.n >= 100 ? f(r) : null, n: r.n, b: r.b, a: r.a[0] }));
+  const tipB = p => `${sgn(p.b)} (${p.n} tokens)`;
+  [["e3o-chart-m1", c1, [-1, 0, 2, 4, 6, 8, 10, 12], 12], ["e3o-chart-m4", c4, [0, 5, 10, 15, 20, 25, 30], 31]].forEach(([hid, c, ticks, ymax]) => {
+    lineChart(document.getElementById(hid), { label: "Median sideways move of where generated tokens look, by block", height: 240, right: 96,
+      x: { min: 0, max: 29, ticks: [0, 5, 10, 15, 20, 25, 29], label: "block", name: "block" },
+      y: { min: ticks[0], max: ymax, ticks, fmt: x => String(x), tipFmt: p => `${sgn(p.y)} tokens (geometry ${sgn(p.pred, 1)}, ${p.n} tokens)` },
+      series: SC.map(s => ({ name: `${SHORT[s]} (${sgn(predOf(c, s), 1)})`, color: COL[s],
+        points: c.blocks.map(r => { const q = r.scenes[s]; return { x: r.block, y: q && q.n >= 30 ? q.meas : null, n: q ? q.n : 0, pred: q ? q.pred : null }; }) })) });
+  });
+  legend(document.getElementById("e3o-b-legend"), [["--q3", "sideways 1"], ["--q5", "sideways 4"]]);
+  lineChart(document.getElementById("e3o-chart-b"), { label: "Depth-dependent part of the attention move by block", height: 230, right: 78,
+    x: { min: 0, max: 29, ticks: [0, 5, 10, 15, 20, 25, 29], label: "block", name: "block" },
+    y: { min: -0.4, max: 1.1, ticks: [-0.4, 0, 0.4, 0.8, 1], fmt: x => x.toFixed(1), tipFmt: tipB },
+    refs: [{ y: 1, label: "depth-correct", below: true }],
+    series: [{ name: "side 1", color: "--q3", points: pts(c1, r => r.b) }, { name: "side 4", color: "--q5", points: pts(c4, r => r.b) }] });
+  const sel = [6, 10, 13, 18, 22, 25];
+  const crow = [];
+  [["side1", c1], ["side4", c4]].forEach(([nm, c]) => sel.forEach(bk => {
+    const r = c.blocks.find(q => q.block === bk); if (!r) return;
+    crow.push([`${nm === "side1" ? "sideways 1" : "sideways 4"} · block ${bk}`, ...SC.map(s => { const q = r.scenes[s]; return q && q.n >= 30 ? `${sgn(q.meas)} of ${sgn(q.pred, 1)} · b ${sgn(q.b)} · ${q.n}` : "–"; })]);
+  }));
+  table("e3o-corr-table", ["Shift · block", "Tree: moved of geometry · b · tokens", "Park", "Dam towers"], crow);
+
+  // probes
+  if (P) {
+    const pb = P.blocks;
+    legend(document.getElementById("e3o-probe-legend"), [["--s1", "tree"], ["--s2", "park"], ["--s3", "dam towers"], ["--fg", "mean of the three"]]);
+    lineChart(document.getElementById("e3o-chart-p"), { label: "Depth probe R squared gain over position, by block", height: 260, right: 84,
+      x: { min: 0, max: 29, ticks: [0, 5, 10, 15, 20, 25, 29], label: "block (input video's states after it)", name: "block" },
+      y: { min: Math.min(-0.2, ...P.mean_gain_over_position) , max: Math.max(0.4, ...SC.flatMap(s => P.scenes[s].state_r2.map(x => x - P.scenes[s].position_r2))), ticks: [-0.2, 0, 0.1, 0.2, 0.4, 0.6], fmt: x => x.toFixed(1),
+           tipFmt: p => `${sgn(p.y)} (R² ${fmt(p.r2)})` },
+      refs: [{ y: 0.1, label: "registered threshold +0.1" }],
+      series: [...SC.map(s => ({ name: SHORT[s], color: COL[s], dots: false, points: P.scenes[s].state_r2.map((r, i) => ({ x: pb[i], y: r - P.scenes[s].position_r2, r2: r })) })),
+               { name: "mean", color: "--fg", width: 2.5, points: P.mean_gain_over_position.map((g, i) => ({ x: pb[i], y: g, r2: NaN })) }] });
+    table("e3o-probe-table", ["Scene", "Tokens", "Position alone R²", ...[0, 5, 10, 15, 20, 25, 29].map(b => `Block ${b}`)],
+      SC.map(s => [NAME[s], String(P.scenes[s].n_tokens), fmt(P.scenes[s].position_r2), ...[0, 5, 10, 15, 20, 25, 29].map(b => fmt(P.scenes[s].state_r2[pb.indexOf(b)]))]));
+  }
+})();
+
+// ---------------------------------------------------------------- what the model received: top views of the camera
+function niceTicks(a, b, n = 5) {
+  const raw = (b - a) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p, out = [];
+  for (let v = Math.ceil(a / step) * step; v <= b + 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function topView(host, spec) {
+  const draw = () => {
+    const W = host.clientWidth; if (!W) return;
+    host.innerHTML = "";
+    const H = spec.height || 280, m = { l: 44, r: 14, t: 10, b: 38 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const all = spec.series.flatMap(s => s.pts);
+    let x0 = Math.min(...all.map(p => p.x)), x1 = Math.max(...all.map(p => p.x)), z0 = Math.min(...all.map(p => p.z)), z1 = Math.max(...all.map(p => p.z));
+    const pad = 0.12 * Math.max(x1 - x0, z1 - z0, 0.5); x0 -= pad; x1 += pad; z0 -= pad; z1 += pad;
+    const sc = Math.min(iw / (x1 - x0), ih / (z1 - z0)), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const X = x => m.l + iw / 2 + (x - cx) * sc, Z = z => m.t + ih / 2 - (z - cz) * sc;
+    const s = sv("svg", { width: W, height: H, role: "img", "aria-label": spec.label });
+    const g = sv("g", { class: "grid" }); s.append(g);
+    niceTicks(cx - iw / 2 / sc, cx + iw / 2 / sc).forEach(v => { g.append(sv("line", { x1: X(v), x2: X(v), y1: m.t, y2: m.t + ih }));
+      const tx = sv("text", { x: X(v), y: m.t + ih + 15, "text-anchor": "middle" }); tx.textContent = String(v); s.append(tx); });
+    niceTicks(cz - ih / 2 / sc, cz + ih / 2 / sc).forEach(v => { g.append(sv("line", { x1: m.l, x2: m.l + iw, y1: Z(v), y2: Z(v) }));
+      const tx = sv("text", { x: m.l - 6, y: Z(v) + 4, "text-anchor": "end" }); tx.textContent = String(v); s.append(tx); });
+    const xl = sv("text", { x: m.l + iw / 2, y: H - 3, "text-anchor": "middle" }); xl.textContent = "x: right (units)"; s.append(xl);
+    const zl = sv("text", { x: 12, y: m.t + ih / 2, "text-anchor": "middle", transform: `rotate(-90 12 ${m.t + ih / 2})` }); zl.textContent = "z: ahead (units)"; s.append(zl);
+    const L = 0.07 * Math.min(iw, ih);
+    spec.series.forEach(se => {
+      if (se.line !== false) {
+        s.append(sv("path", { d: se.pts.map((p, i) => `${i ? "L" : "M"}${X(p.x)},${Z(p.z)}`).join(""), style: `fill:none;stroke:var(${se.color});stroke-width:2;stroke-linejoin:round${se.dash ? ";stroke-dasharray:" + se.dash : ""}` }));
+        se.pts.forEach(p => s.append(sv("circle", { cx: X(p.x), cy: Z(p.z), r: 2.4, style: `fill:var(${se.color})` })));
+      }
+      if (se.dirs) se.pts.filter(p => p.i % 5 === 0).forEach(p => {
+        const n = Math.hypot(p.dx, p.dz) || 1;
+        s.append(sv("line", { x1: X(p.x), y1: Z(p.z), x2: X(p.x) + p.dx / n * L, y2: Z(p.z) - p.dz / n * L, style: `stroke:var(${se.dirColor || se.color});stroke-width:1.5${se.dirDash ? ";stroke-dasharray:3 2" : ""}` }));
+      });
+    });
+    const first = spec.series[0].pts;
+    [[first[0], "latent 0"], [first[first.length - 1], "latent 20"]].forEach(([p, txt]) => {
+      const tx = sv("text", { class: "ref", x: X(p.x) + 6, y: Z(p.z) + 14 }); tx.textContent = txt; s.append(tx);
+    });
+    const hit = sv("rect", { x: m.l, y: m.t, width: iw, height: ih, fill: "transparent" }); s.append(hit);
+    hit.addEventListener("pointermove", ev => {
+      const r = s.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top;
+      let best = null;
+      spec.series.filter(se => se.line !== false).forEach(se => se.pts.forEach(p => { const d = Math.hypot(X(p.x) - px, Z(p.z) - py); if (!best || d < best.d) best = { d, p, se }; }));
+      if (best && best.d < 30) { const p = best.p;
+        showTip(ev, `${best.se.name}, latent ${p.i} (video frame ${4 * p.i})\nposition x ${fmt(p.x)} · y ${fmt(p.y)} · z ${fmt(p.z)}  (|t| ${fmt(p.t)})\nturned ${fmt(p.rot, 1)}° from the first pose`); }
+      else hideTip();
+    });
+    hit.addEventListener("pointerleave", hideTip);
+    host.append(s);
+  };
+  redraws.push(draw); draw();
+}
+
+(function receivedE3P() {
+  const C = DATA.camera && DATA.camera.e3p; if (!C) return;
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  set("gap0", `${fmt(C.gap[0], 1)}°`); set("gap20", `${fmt(C.gap[C.gap.length - 1], 0)}°`);
+  set("path10", fmt(C.path10)); set("path018", fmt(C.path018)); set("rotmax", `${fmt(Math.max(...C.x10.map(p => p.rot)), 1)}°`);
+  legend(document.getElementById("e3p-cam-legend"), [["--cam10", "requested camera at x1.0"], ["--cam018", "requested camera at x0.1794"], ["--muted", "where the input camera looks (same positions as x1.0)", true]]);
+  topView(document.getElementById("e3p-cam-chart"), { label: "Top view of the requested camera at both scales", height: 300,
+    series: [{ name: "requested x1.0", color: "--cam10", pts: C.x10, dirs: true },
+             { name: "requested x0.1794", color: "--cam018", pts: C.x018, dirs: true },
+             { name: "input camera", color: "--muted", pts: C.input, line: false, dirs: true, dirDash: true }] });
+  table("e3p-cam-table", ["Latent (video frame)", "x1.0: x, y, z", "|t| x1.0", "|t| x0.1794", "Turned from input's first pose", "Requested vs input direction"],
+    [0, 5, 10, 15, 20].map(i => { const a = C.x10[i], b = C.x018[i];
+      return [`${i} (${4 * i})`, `${sgn(a.x)}, ${sgn(a.y)}, ${sgn(a.z)}`, fmt(a.t), fmt(b.t), `${fmt(a.rot, 1)}°`, `${fmt(C.gap[i], 1)}°`]; }));
+  const btn = document.getElementById("play-e3p-input"), holder = document.getElementById("e3p-input-holder");
+  btn.addEventListener("click", () => {
+    if (holder.firstChild) { holder.innerHTML = ""; btn.textContent = "Play the input video"; return; }
+    const v = el("video", { src: "videos/e3p_input.mp4", controls: "", autoplay: "", muted: "", loop: "", playsinline: "" }); v.muted = true;
+    holder.append(v); btn.textContent = "Hide the input video";
+  });
+})();
+
+(function receivedE3O() {
+  const C = DATA.camera && DATA.camera.e3o; if (!C) return;
+  const NAME = { near: "Christmas tree", middle: "park", far: "dam towers" };
+  legend(document.getElementById("e3o-cam-legend"), [["--fg", "no shift: the footage's own path"], ["--s1", "sideways 4"], ["--s2", "forward 4"]]);
+  const host = document.getElementById("e3o-cam-charts");
+  ["near", "middle", "far"].forEach(s => {
+    const d = el("div"); d.append(el("h3", {}, `${NAME[s]} <span class="muted" style="font-weight:400">· travels ${fmt(C[s].path, 2)} units, turns ${fmt(C[s].turn, 0)}°</span>`));
+    const ch = el("div", { class: "chart" }); d.append(ch); host.append(d);
+    topView(ch, { label: `Top view of the cameras for the ${NAME[s]} clips`, height: 270,
+      series: [{ name: "no shift", color: "--fg", pts: C[s].base, dirs: true },
+               { name: "sideways 4", color: "--s1", pts: C[s].shifted.side4 },
+               { name: "forward 4", color: "--s2", pts: C[s].shifted.fwd4 }] });
+  });
+  const rows = [];
+  ["near", "middle", "far"].forEach(s => [0, 5, 10, 15, 20].forEach(i => { const p = C[s].base[i];
+    rows.push([`${NAME[s]} · latent ${i} (frame ${4 * i})`, `${sgn(p.x)}, ${sgn(p.y)}, ${sgn(p.z)}`, fmt(p.t), `${fmt(p.rot, 1)}°`]); }));
+  table("e3o-cam-table", ["Scene · latent", "Position x, y, z", "|t|", "Turned from the first pose"], rows);
+})();
+// ---------------------------------------------------------------- E3O: each clip's camera path beside its video
+function attachPath(host, scene, key, video) {
+  const C = DATA.camera && DATA.camera.e3o && DATA.camera.e3o[scene]; if (!C) return;
+  const paths = { base: C.base, ...C.shifted };
+  const mine = key === "input" || key === "off0" ? "base" : key;
+  const col = mine === "base" ? "--fg" : mine.startsWith("side") ? "--s1" : "--s2";
+  const all = Object.values(paths).flat();
+  let x0 = Math.min(...all.map(p => p.x)), x1 = Math.max(...all.map(p => p.x)), z0 = Math.min(...all.map(p => p.z)), z1 = Math.max(...all.map(p => p.z));
+  const pad = 0.15 * Math.max(x1 - x0, z1 - z0, 0.5); x0 -= pad; x1 += pad; z0 -= pad; z1 += pad;
+  const S = 200, sc = (S - 20) / Math.max(x1 - x0, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const X = x => S / 2 + (x - cx) * sc, Z = z => S / 2 - (z - cz) * sc;
+  const svg = sv("svg", { viewBox: `0 0 ${S} ${S}`, role: "img", "aria-label": `Top view of the camera path for this clip; the marker follows the video` });
+  const bg = sv("rect", { x: 0, y: 0, width: S, height: S, rx: 6, style: "fill:var(--surface);stroke:var(--rule)" }); svg.append(bg);
+  const line = (pts, style) => sv("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${X(p.x).toFixed(1)},${Z(p.z).toFixed(1)}`).join(""), style });
+  Object.entries(paths).forEach(([k, pts]) => { if (k !== mine) svg.append(line(pts, "fill:none;stroke:var(--rule);stroke-width:1.2")); });
+  svg.append(line(paths[mine], `fill:none;stroke:var(${col});stroke-width:1.4;opacity:0.35`));
+  const done = sv("path", { style: `fill:none;stroke:var(${col});stroke-width:3;stroke-linecap:round` }); svg.append(done);
+  const ring = sv("circle", { r: 4, style: "fill:none;stroke:var(--muted);stroke-width:1.5" });
+  const tick = sv("line", { style: `stroke:var(${col});stroke-width:2;stroke-linecap:round` });
+  const dot = sv("circle", { r: 4.5, style: `fill:var(${col});stroke:var(--surface);stroke-width:1.5` });
+  if (mine !== "base") svg.append(ring);
+  svg.append(tick, dot);
+  const lab = sv("text", { class: "lab", x: 8, y: S - 8 }); svg.append(lab);
+  const st = sv("text", { class: "lab", x: X(paths[mine][0].x) + 6, y: Z(paths[mine][0].z) - 6 }); st.textContent = "start"; svg.append(st);
+  host.append(svg);
+  const at = (pts, f) => {                                    // pose at video frame f: latent pose i is frame 4i
+    const li = Math.min(f / 4, pts.length - 1), i0 = Math.floor(li), i1 = Math.min(i0 + 1, pts.length - 1), w = li - i0;
+    const a = pts[i0], b = pts[i1], mix = k => a[k] * (1 - w) + b[k] * w;
+    return { x: mix("x"), z: mix("z"), dx: mix("dx"), dz: mix("dz") };
+  };
+  const draw = () => {
+    const f = Math.max(0, Math.min(80, Math.round((video.currentTime || 0) * 30)));
+    const pts = paths[mine], p = at(pts, f), upto = pts.slice(0, Math.floor(f / 4) + 1).concat([p]);
+    done.setAttribute("d", upto.map((q, i) => `${i ? "L" : "M"}${X(q.x).toFixed(1)},${Z(q.z).toFixed(1)}`).join(""));
+    dot.setAttribute("cx", X(p.x)); dot.setAttribute("cy", Z(p.z));
+    const n = Math.hypot(p.dx, p.dz) || 1;
+    tick.setAttribute("x1", X(p.x)); tick.setAttribute("y1", Z(p.z)); tick.setAttribute("x2", X(p.x) + 16 * p.dx / n); tick.setAttribute("y2", Z(p.z) - 16 * p.dz / n);
+    if (mine !== "base") { const q = at(paths.base, f); ring.setAttribute("cx", X(q.x)); ring.setAttribute("cy", Z(q.z)); }
+    lab.textContent = `frame ${f} · ${mine === "base" ? "the footage's path" : "grey ring: the input camera now"}`;
+  };
+  let raf = null;
+  const loop = () => { draw(); raf = video.paused ? null : requestAnimationFrame(loop); };
+  video.addEventListener("play", () => { if (!raf) loop(); });
+  ["seeked", "timeupdate", "loadeddata", "pause"].forEach(e => video.addEventListener(e, draw));
+  draw();
+}
+
+// ---------------------------------------------------------------- E3I: injected reprojection
+(function e3i() {
+  const I = DATA.e3i; if (!I) return;
+  const C = I.cases, ROWS = I.rows, ROLES = ["kept", "lost", "neg4", "neg6"];
+  const CAM = c => /rotonly/.test(c) ? "rotations only, translation 0" : "the dataset's camera";
+  const INJ = c => /^inject/.test(c) ? "injected, steps 0-9" : "no injection";
+  const find = (set, role, c) => ROWS.find(r => r.set === set && r.role === role && r.condition === c) || {};
+  const RD = { "kept": "good", "partly kept": "warn", "snapped back": "none",
+    "adds layout beyond the camera": "good", "adds partly": "warn", "adds nothing measurable": "none" };
+  const pct = x => x == null ? "–" : `${fmt(100 * x, 0)}%`;
+  const FULL = set => set === "full" || set === "control" || set === "highrise_full";
+  const runName = r => `${FULL(r.set) ? "50 steps" : "step 10"} · ${C[r.role].name} · ${r.condition}`;
+  const once = rows => { const seen = new Set(); return rows.filter(r => { const k = `${r.run}|${r.role}`; return seen.has(k) ? false : seen.add(k); }); };
+
+  document.getElementById("e3i-facts").insertAdjacentHTML("beforeend",
+    `<span>Recorded GPU time of the ${I.clips} E3I clips: <b>$${fmt(I.cost)}</b> on one L4 (model loads not included)</span>`);
+
+  // verdicts
+  const v = document.getElementById("e3i-verdicts");
+  const card = (k, val, text) => { const d = el("div", { class: "verdict" }); d.innerHTML = `<div class="k">${k}</div><div class="v">${val}</div><p>${text}</p>`; v.append(d); };
+  const lf = find("control", "lost", "inject10_rotonly_full"), lb = find("control", "lost", "baseline"), lc = find("control", "lost", "rotonly_full");
+  card("Dam tower · what keeps it in place", lc.inPlace ? chip("good", "the camera") : lf.inPlace ? chip("warn", "camera + injection") : chip("bad", "nothing"),
+    `Rotation-only camera alone: IoU in the hidden frames ${fmt(lc.iouHidden)}; with the injection ${fmt(lf.iouHidden)}; baseline ${fmt(lb.iouHidden)}. All 50 steps.`);
+  card("Dam tower · what the injection adds", chip(RD[lf.reading] || "none", lf.reading),
+    `Known pixels ${fmt(lf.psnrKnownLate, 1)} dB with the injection against ${fmt(lc.psnrKnownLate, 1)} with the camera alone (${sgn(lf.delta, 1)} dB), steady from step 10 to the end.`);
+  const li = find("step10", "lost", "inject10");
+  card("Dam tower · the dataset's camera", li.inPlace ? chip("good", "in place") : chip("bad", "slides out"),
+    `Step 10: right while the target holds the tower, then carried out. IoU in the hidden frames ${fmt(li.iouHidden)}, present in ${pct(li.presentHidden)} of them.`);
+  const kf = find("control", "kept", "inject10_rotonly_full"), kb = find("control", "kept", "baseline"), kc = find("control", "kept", "rotonly_full");
+  const keptAll = ROWS.filter(r => r.role === "kept").every(r => r.inPlace);
+  card("White building", keptAll ? chip("good", "stays in place") : chip("bad", "moved out in some clip"),
+    `In every condition. At 50 steps, IoU in the hidden frames ${fmt(kf.iouHidden)} injected, ${fmt(kc.iouHidden)} camera only, ${fmt(kb.iouHidden)} baseline.`);
+  card("People in the building clip", chip("warn", "come with the injection"),
+    `Frames 16-48: several distorted figures with the injection, none with the camera alone. The requested footage has none.`);
+  const more = ROWS.filter(r => r.set === "more");
+  card("Two more bad cases", more.some(r => r.inPlace) ? chip("warn", "some in place") : chip("bad", "not rescued"),
+    `No clip puts the object in place (IoU in the hidden frames ${more.map(r => fmt(r.iouHidden)).join(" / ")}). Their cameras end ${fmt(C.neg4.end, 0)} and ${fmt(C.neg6.end, 0)} units from their start.`);
+  const hc = find("highrise", "neg6", "rotonly"), hf = find("highrise_full", "neg6", "inject10_rotonly_full"),
+        hi = find("highrise", "neg6", "inject10_rotonly");
+  if (hc.condition) card("High-rise · what places it (amendment 10)", hc.inPlace ? chip("good", "the camera") : chip("bad", "nothing"),
+    `Rotation-only camera alone, step 10: IoU in the hidden frames ${fmt(hc.iouHidden)} (9d: 0.00 for a perfect turn). Injected to 50 steps: ${fmt(hf.iouHidden)}, in place by the rule but not by eye. The injection adds ${sgn(hi.delta, 1)} dB on known pixels at step 10, yet loses the object.`);
+  const inj = once(ROWS.filter(r => r.inject)), ctl = once(ROWS.filter(r => r.condition === "rotonly_full"));
+  const valid = inj.every(r => r.inject.applied.join() === "0,1,2,3,4,5,6,7,8,9" && r.inject.gap === 0) &&
+    ROWS.filter(r => /rotonly/.test(r.condition)).every(r => r.rotOnly) && ctl.every(r => !r.inject && r.stepsTaken === 50);
+  const F = I.filler.cases, held = Object.values(F).map(c => c.heldAtErode1);
+  card("Filler in the held cells", Object.values(F).every(c => c.smallest === 1 || c.smallest === 0) ? chip("good", "none") : chip("warn", "a thin rim"),
+    `A margin of one cell was not enough in any case: ${fmt(100 * Math.min(...held), 1)}-${fmt(100 * Math.max(...held), 1)}% of the held cells carried filler.`);
+  card("Validity", valid ? chip("good", "passed") : chip("bad", "failed"),
+    `${inj.length} injected clips: steps 0-9 applied, nothing lost on the way into the model (gap 0). The rotation-only clips recorded the rotation-only camera; the ${ctl.length} camera-only clips, no injection and all 50 steps.`);
+
+  // the cases
+  table("e3i-case-table", ["Case", "Hidden frames", "Camera ends from its start", "Path", "Turned by the end", "Requested vs input, frame 0 / 80",
+    "Target knows, frames 0 / 40 / 60 / 80", "Of the object", "Gate: vs truth / inverted"],
+    ROLES.map(k => { const c = C[k], g = c.gate || {};
+      return [`<b>${c.name}</b><span class="sub mono">${c.uid}</span>`, c.hidden, `${fmt(c.end, 1)} units`, fmt(c.path, 1), `${fmt(c.requested[20].rot, 0)}°`,
+        `${fmt(c.gap[0], 0)}° / ${fmt(c.gap[20], 0)}°`, c.known.map(pct).join(" / "), c.objectKnown.map(pct).join(" / "),
+        g.psnrKnownVsReference == null ? "–" : `${fmt(g.psnrKnownVsReference, 1)} / ${fmt(g.psnrInvertedControl, 1)} dB, ${g.passed ? "pass" : "fail"}`]; }));
+
+  function playGroup(id, label, items) {
+    const box = el("div", { class: "stripwrap" }), bar = el("div", { class: "stripbar" });
+    const show = el("button", { class: "play", type: "button", id }, label);
+    const again = el("button", { class: "play", type: "button", hidden: "" }, "Play all from frame 0");
+    const grid = el("div", { class: "vidgrid", hidden: "" });
+    const vids = () => [...grid.querySelectorAll("video")];
+    const playAll = () => { vids().forEach(x => { x.pause(); x.currentTime = 0; }); vids().forEach(x => x.play().catch(() => {})); };
+    show.addEventListener("click", () => {
+      if (!grid.hidden) { grid.hidden = true; grid.innerHTML = ""; show.textContent = label; again.hidden = true; return; }
+      items.forEach(([cap, src]) => {
+        const f = el("figure"), x = el("video", { src, controls: "", muted: "", loop: "", playsinline: "", preload: "auto" }); x.muted = true;
+        f.append(x, el("figcaption", {}, cap)); grid.append(f);
+      });
+      grid.hidden = false; show.textContent = "Hide the videos"; again.hidden = false; playAll();
+    });
+    again.addEventListener("click", playAll);
+    bar.append(show, again); box.append(bar, grid); return box;
+  }
+  const hiddenOf = k => (ROWS.find(r => r.role === k) || {}).hiddenLatents || [];
+  const head = hid => { const h = el("div", { class: "striphead" });
+    I.latents.forEach(l => h.append(el("span", { class: hid.includes(l) ? "hid" : "" }, `frame ${4 * l}${hid.includes(l) ? " · hidden" : ""}`))); return h; };
+  const strips = document.getElementById("e3i-case-strips");
+  ROLES.forEach(k => {
+    const c = C[k], row = el("div", { class: "stripwrap" });
+    row.append(el("h3", {}, `${c.name} <span class="muted" style="font-weight:400">· hidden frames ${c.hidden} · the requested camera ends ${fmt(c.end, 1)} units from its start and turns ${fmt(c.requested[20].rot, 0)}°</span>`));
+    const sc = el("div", { class: "scroll" });
+    sc.append(head(hiddenOf(k)),
+      el("img", { src: `e3i/strips/${k}_reference.jpg`, alt: `${c.name}: the requested view's footage with its object outlined`, loading: "lazy" }),
+      el("div", { class: "striphead", style: "grid-template-columns:1fr" }, "the requested view's footage (the truth, never given to the model), its object outlined white"),
+      el("img", { src: `e3i/strips/${k}_target.jpg`, alt: `${c.name}: the injected target`, loading: "lazy" }),
+      el("div", { class: "striphead", style: "grid-template-columns:1fr" }, "the target: each input frame turned into the requested view; outside what the input saw, filler that is never injected (black where it saw none of the frame)"));
+    row.append(sc, playGroup(`e3i-in-${k}`, "Play input · requested view · target",
+      [["<b>input video</b> · given to the model", `e3i/videos/${k}_input.mp4`], ["<b>requested view</b> · the truth", `e3i/videos/${k}_reference.mp4`],
+       ["<b>target</b> · injected at steps 0-9 where known", `e3i/videos/${k}_target.mp4`]]));
+    strips.append(row);
+  });
+  legend(document.getElementById("e3i-cam-legend"), [["--s1", "requested camera (the dataset's)"], ["--muted", "where the input camera looks (same positions)", true]]);
+  const camHost = document.getElementById("e3i-cam-charts");
+  ROLES.forEach(k => {
+    const c = C[k], d = el("div");
+    d.append(el("h3", {}, `${c.name} <span class="muted" style="font-weight:400">· ends ${fmt(c.end, 1)} units from its start, path ${fmt(c.path, 1)}</span>`));
+    const ch = el("div", { class: "chart" }); d.append(ch); camHost.append(d);
+    topView(ch, { label: `Top view of the requested camera for the ${c.name}`, height: 260,
+      series: [{ name: "requested camera", color: "--s1", pts: c.requested, dirs: true },
+               { name: "input camera", color: "--muted", pts: c.input, line: false, dirs: true, dirDash: true }] });
+  });
+
+  // the three sets
+  function setTable(id, set) {
+    const t = document.getElementById(id), rows = ROWS.filter(r => r.set === set);
+    if (!t || !rows.length) return;
+    const cols = 8, hr = el("tr");
+    ["Clip", "Placement", "Present", "IoU hidden", "PSNR known", `Known vs ${rows[0].base}`, "PSNR unknown", "IoU by latent frame"].forEach((h, i) => {
+      const th = el("th", i >= 2 && i <= 6 ? { style: "text-align:right" } : {}, h);
+      if (h === "IoU by latent frame") { th.innerHTML = ""; th.append(el("div", {}, h), heatHead()); }
+      hr.append(th);
+    });
+    const thead = el("thead"); thead.append(hr); t.append(thead);
+    const tb = el("tbody"); let prev = null;
+    rows.forEach(r => {
+      const tr = el("tr", { class: "data" + (prev && prev !== r.role ? " group-start" : "") }); prev = r.role;
+      tr.append(el("td", { style: "white-space:normal;min-width:170px;max-width:220px" },
+        `<span class="cond">${r.condition}</span><span class="sub">${C[r.role].name} · ${CAM(r.condition)} · ${INJ(r.condition)}</span>`));
+      tr.append(el("td", {}, placeChip(r)));
+      tr.append(el("td", { class: "num" }, pct(r.presentHidden)));
+      tr.append(el("td", { class: "num" }, fmt(r.iouHidden)));
+      tr.append(el("td", { class: "num" }, `${fmt(r.psnrKnownLate, 1)} dB`));
+      tr.append(el("td", { class: "num" }, r.delta == null ? "–" : `${sgn(r.delta, 1)} dB<br>${chip(RD[r.reading] || "none", r.reading)}`));
+      tr.append(el("td", { class: "num" }, `${fmt(r.psnrUnknownLate, 1)} dB`));
+      const td = el("td"); td.append(heat(r.iouPerLatent, null, r.hiddenLatents)); tr.append(td);
+      const what = FULL(set) ? (r.run.startsWith("E3M") ? "finished clip, 50 steps (E3M, not rerun)" : "finished clip, 50 steps") : "step-10 estimate (the run stops after step 10)";
+      tb.append(tr, stripRow({ ...r, id: `e3i-${set}-${r.role}-${r.condition}`, latents: I.latents, hidden: r.hiddenLatents,
+        playLabel: FULL(set) ? "Play clip" : "Play preview",
+        alt: `${C[r.role].name}, ${r.condition}: video frames 0 to 80 with the requested view's object outlined and the tracked object tinted` }, cols,
+        [what, `camera: ${CAM(r.condition)}`, INJ(r.condition), r.commit ? `commit ${r.commit}` : ""].filter(Boolean).join(" · ")));
+    });
+    t.append(tb);
+    const host = document.getElementById(id.replace("-table", "-sbs"));
+    [...new Set(rows.map(r => r.role))].forEach(k => host.append(playGroup(`e3i-sbs-${set}-${k}`, `Play the ${C[k].name} clips side by side`,
+      [["<b>requested view</b> · the truth", `e3i/videos/${k}_reference.mp4`],
+       ...rows.filter(r => r.role === k).map(r => [`<b>${r.condition}</b> · ${CAM(r.condition)} · ${INJ(r.condition)}`, r.video])])));
+  }
+  setTable("e3i-step10-table", "step10");
+  setTable("e3i-full-table", "full");
+  setTable("e3i-more-table", "more");
+  setTable("e3i-control-table", "control");
+  setTable("e3i-highrise-table", "highrise");
+  setTable("e3i-highrise_full-table", "highrise_full");
+  const labels = ["0", "≤0.1", "≤0.2", "≤0.3", "≤0.45", "≤0.6", ">0.6"];
+  document.getElementById("e3i-heatlegend").innerHTML = `<span>IoU with the requested view's object:</span>` +
+    labels.map((l, i) => `<span><span class="sw" style="background:var(--q${i})"></span>${l}</span>`).join("") +
+    `<span><span class="sw" style="background:var(--warn);height:3px;vertical-align:2px"></span>hidden frame</span>`;
+
+  // does the layout fade (full set)
+  legend(document.getElementById("e3i-steps-legend"), [["--s2", "dam tower"], ["--s1", "white building"]]);
+  const SER = [["lost", "inject10_rotonly_full", "--s2", null, "tower, injected"], ["lost", "rotonly_full", "--s2", "1 3", "tower, camera only"],
+               ["lost", "baseline", "--s2", "5 4", "tower, baseline"],
+               ["kept", "inject10_rotonly_full", "--s1", null, "building, injected"], ["kept", "rotonly_full", "--s1", "1 3", "building, camera only"],
+               ["kept", "baseline", "--s1", "5 4", "building, baseline"]];
+  lineChart(document.getElementById("e3i-steps-chart"), { label: "Known-pixel PSNR against the requested footage by denoising step", height: 240, right: 160,
+    x: { min: 10, max: 50, ticks: [10, 25, 40, 50], label: "denoising step (50: the finished clip)", name: "step" },
+    y: { min: 8, max: 24, ticks: [8, 12, 16, 20, 24], fmt: x => String(x), tipFmt: p => `${fmt(p.y, 1)} dB` },
+    series: SER.map(([role, c, color, dash, name]) => { const r = find("control", role, c);
+      return { name, color, dash, points: [10, 25, 40].map(s => ({ x: s, y: (r.steps || {})[s] })).concat([{ x: 50, y: r.psnrKnownLate }]) }; }) });
+
+  // validity, and both tracker starts
+  table("e3i-valid-table", ["Clip", "Steps injected", "Gap into model", "σ at release", "Known cells", "Target hashes, video / mask", "Rotation-only camera", "Steps run"],
+    inj.map(r => [runName(r), `${r.inject.applied[0]}-${r.inject.applied[r.inject.applied.length - 1]}`, fmt(r.inject.gap, 1), fmt(r.inject.sigma, 3),
+      pct(r.inject.known), `${r.inject.sha.video} / ${r.inject.sha.mask}`, r.rotOnly ? "yes" : "no",
+      r.stepsTaken == null ? "–" : r.stopAfter ? `0-${r.stepsTaken - 1}, then stopped` : `all ${r.stepsTaken}`])
+    .concat(ctl.map(r => [runName(r), "none", "–", "–", "–", "–", r.rotOnly ? "yes" : "no", `all ${r.stepsTaken}`])));
+  const cell = x => `${x.inPlace ? "in place" : "not in place"} · ${fmt(x.iouHidden)}`;
+  table("e3i-prompt-table", ["Clip", "Input start (used)", "Turned start (withdrawn)"],
+    once(ROWS.filter(r => r.alt)).map(r => [runName(r), cell(r), cell(r.alt)]));
+
+  // amendment 9d: geometry; 9e: frame 0
+  const G = I.geometry, OUT = { kept: "in place", lost: "in place", neg4: "not in place", neg6: "not in place" };
+  table("e3i-geo-table", ["Case", "Rotation-only outcome", "Best possible IoU, hidden", "Offset", "Parallax", "Depth / camera's end distance", "Explained"],
+    ROLES.map(k => { const g = G[k];
+      return [`<b>${C[k].name}</b>`, OUT[k], fmt(g.predicted_iou_hidden),
+        g.median_offset_px_hidden == null ? "behind the turned camera" : `${fmt(g.median_offset_px_hidden, 0)} px`,
+        `${fmt(g.median_parallax_deg_hidden, 1)}°`, `~${fmt(g.median_depth_hidden, 0)} / ${fmt(g.travel_end, 1)}`,
+        g.explained ? chip("good", "yes") : chip("bad", "no")]; }));
+  const byCase = {};
+  I.frame0.rows.filter(r => r.gap_deg >= 3).forEach(r => { const k = r.uid; (byCase[k] = byCase[k] || []).push(r); });
+  const caseName = uid => { const c = Object.values(C).find(c => c.uid === uid);
+    return c ? `<b>${c.name}</b>` : `<span class="mono">${uid.replace(/_\d{7}_obj_\d+$/, "")}</span>`; };
+  table("e3i-frame0-table", ["Case", "Cameras apart at frame 0", "Clips (counted)", "Frame 0 closer to the input by"],
+    Object.values(byCase).sort((a, b) => b[0].gap_deg - a[0].gap_deg).map(rs => { const d = rs.map(r => r.psnr_vs_input - r.psnr_vs_requested);
+      return [caseName(rs[0].uid), `${fmt(rs[0].gap_deg, 1)}°`, `${rs.length} (${rs.filter(r => r.counted).length})`,
+        `${sgn(Math.min(...d), 1)} to ${sgn(Math.max(...d), 1)} dB`]; }).concat([[`<b>Registered reading</b>`, "", `${I.frame0.counted} counted`, `<b>${I.frame0.verdict}</b>`]]));
+
+  // amendment 9c: filler
+  const RINGS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+  table("e3i-filler-table", ["Case", ...RINGS.map(d => d === "1" ? "Ring 1 (edge)" : `Ring ${d}`), "Held at erode 1", "Smallest margin enough"],
+    ROLES.map(k => { const f = F[k];
+      return [`<b>${C[k].name}</b>`, ...RINGS.map(d => { const x = f.rings[d], t = `${fmt(100 * x, x < 0.1 ? 1 : 0)}%`;
+          return d !== "1" && x > I.filler.share ? `<b>${t}</b>` : t; }),
+        `${fmt(100 * f.heldAtErode1, 1)}%`, f.smallest == null ? `none up to ${f.tested}` : `${f.smallest} cells`]; }));
+})();
+
+// ---------------------------------------------------------------- E3W: the model turns, geometry slides
+(function e3w() {
+  const W = DATA.e3w; if (!W) return;
+  const RD = { "works": "good", "not testing (no scale gives a valid depth)": "none" };
+  const readChip = r => chip(RD[r.reading] || (/harm/.test(r.reading) ? "bad" : "warn"), r.reading);
+  const v = document.getElementById("e3w-verdicts");
+  W.rows.forEach(r => {
+    const d = el("div", { class: "verdict" });
+    d.innerHTML = `<div class="k">${r.name}</div><div class="v">${readChip(r)}</div><p>IoU in the hidden frames ${fmt(r.unslid.iouHidden)} &#x2192; ${fmt(r.slid.iouHidden)} after the slide` +
+      (r.depth == null ? `; no input-only depth, so the slide moves nothing` : ` at depth ${fmt(r.depth, 0)}`) +
+      (r.carried == null ? "." : `. The clip already carries ${sgn(r.carried)} of the move.`) + `</p>`;
+    v.append(d);
+  });
+  document.getElementById("e3w-legend").innerHTML = [["#ffffff", "requested view's object"], ["#ff00ff", "the clip's tracked object"],
+    ["#00ff00", "after the slide"]].map(([c, t]) => `<span><span class="sw" style="background:${c};outline:1px solid var(--rule)"></span>${t}</span>`).join("") +
+    `<span><span class="sw" style="background:var(--warn);height:3px;vertical-align:2px"></span>hidden frame</span>`;
+  const t = document.getElementById("e3w-table"), hr = el("tr");
+  ["Case", "Clip", "Depth (input only)", "IoU hidden, before", "after the slide", "Share carried", "Reading", "IoU by latent frame, before / after"].forEach((h, i) => {
+    const th = el("th", i >= 3 && i <= 5 ? { style: "text-align:right" } : {}, h);
+    if (/IoU by latent/.test(h)) { th.innerHTML = ""; th.append(el("div", {}, h), heatHead()); }
+    hr.append(th);
+  });
+  const thead = el("thead"); thead.append(hr); t.append(thead);
+  const tb = el("tbody");
+  W.rows.forEach(r => {
+    const tr = el("tr", { class: "data" });
+    tr.append(el("td", {}, `<span class="cond">${r.name}</span>`));
+    tr.append(el("td", {}, `<span class="mono">${r.clip}</span><span class="sub">${r.steps === 50 ? "50 steps" : "step-10 preview"}</span>`));
+    tr.append(el("td", {}, r.depth == null ? `none<span class="sub">at most ${r.valid} valid tracks (20 needed)</span>`
+      : `${fmt(r.depth, 1)}<span class="sub">${r.valid} of ${r.tracks} tracks valid</span>`));
+    tr.append(el("td", { class: "num" }, fmt(r.unslid.iouHidden, 3)));
+    tr.append(el("td", { class: "num" }, fmt(r.slid.iouHidden, 3)));
+    tr.append(el("td", { class: "num" }, r.carried == null ? "–" : sgn(r.carried)));
+    tr.append(el("td", {}, readChip(r)));
+    const td = el("td"); td.append(heat(r.unslid.iouPerLatent, null, r.hidden), el("div", { style: "height:4px" }), heat(r.slid.iouPerLatent, null, r.hidden));
+    tr.append(td);
+    tb.append(tr);
+  });
+  t.append(tb);
+  const host = document.getElementById("e3w-strips");
+  W.rows.forEach(r => {
+    const row = el("div", { class: "stripwrap" }), sc = el("div", { class: "scroll" }), h = el("div", { class: "striphead", style: "grid-template-columns:repeat(6,1fr)" });
+    W.latents.forEach(k => h.append(el("span", { class: r.hidden.includes(k) ? "hid" : "" }, `frame ${4 * k}${r.hidden.includes(k) ? " · hidden" : ""}`)));
+    row.append(el("h3", {}, `${r.name} <span class="muted" style="font-weight:400">· the requested view's footage, with its object (white), the clip's (magenta) and the slid one (green)</span>`));
+    sc.append(h, el("img", { src: r.strip, alt: `${r.name}: requested footage with the object outlines before and after the slide`, loading: "lazy" }));
+    row.append(sc); host.append(row);
+  });
+  const hrw = W.rows.find(r => r.role === "neg6");
+  const F = W.first, A1 = W.amend1, A2 = W.amend2, RS = W.reassess;
+  if (F && A1 && A2) {
+    const kind = x => /^(works|no loss|no harm)/.test(x) ? "good" : /harm|no help|fails/.test(x) ? "bad" : /partly|undecided|in between/.test(x) ? "warn" : "none";
+    const c1 = (x, t) => chip(kind(x), x) + (t ? `` : "");
+    const k1 = F.kept.clips.rotonly_full, l1 = F.lost.clips.rotonly_full, kc = A2.kept.clips.rotonly_full, lc = A2.lost.clips.rotonly_full;
+    const R1 = W.amend1Reading, R2 = W.amend2Reading, R0 = W.firstReading;
+    const textTable = (id, head, rows) => {     // left-aligned and wrapping, for rows of words
+      const t = document.getElementById(id), hr = el("tr"), widths = [150, 250, 170, 280];
+      head.forEach(h => hr.append(el("th", {}, h)));
+      const th = el("thead"); th.append(hr); t.append(th); const tb = el("tbody");
+      rows.forEach(r => { const row = el("tr", { class: "data" });
+        r.forEach((c, i) => row.append(el("td", { style: `white-space:normal;vertical-align:top;min-width:${widths[i]}px;${i === 3 ? "font-family:var(--mono);font-size:12.5px;" : ""}` }, c)));
+        tb.append(row); });
+      t.append(tb);
+    };
+    textTable("e3w-readings", ["Amendment", "Question", "Reading", "Numbers"], [
+      ["First (mask-centroid depth)", "White building: does the slide put it in place?", c1(R0.primary),
+        `IoU ${fmt(k1.before, 3)} → ${fmt(k1.after, 4)} (${sgn(k1.gain, 3)}); works at ≥ 0.50 with a gain ≥ 0.15`],
+      ["First", "Dam tower: does the slide leave a kept object alone?", c1(R0.noHarm),
+        `IoU ${fmt(l1.before, 3)} → ${fmt(l1.after, 3)}; harm below 0.70. With 9d's depth: ${fmt(l1.oracle, 3)}`],
+      ["Amendment 1 (turn, then slide)", "White building, check A: does the clip render the H4 turn?", c1(R1.checkA_building),
+        `${sgn(A1.kept.checkAHidden, 1)} dB over the hidden frames (above 0 = H4)`],
+      ["Amendment 1", "White building: does turn + slide beat the slide alone?", c1(R1.primary),
+        `${fmt(A1.kept.clips.rotonly_full.turnSlide, 3)} against ${fmt(A1.kept.clips.rotonly_full.slideOnly, 4)} (${sgn(A1.kept.gain, 3)}); centre still ${fmt(A1.kept.offsetPx, 0)} px off`],
+      ["Amendment 1", "Dam tower, check A (reported only)", chip("none", R1.checkA_tower),
+        `${sgn(A1.lost.checkAHidden, 1)} dB; the two turns differ by only ${fmt(A1.lost.frame0GapDeg, 1)}°`],
+      ["Amendment 2 (tracked depth)", "Dam tower (primary): does a far depth fix the harm?", c1(R2.primary_tower),
+        `slide at ${fmt(A2.lost.tracked.depth0, 0)} units: ${fmt(lc.slide_tracked, 3)} (unslid ${fmt(lc.unslid, 3)}); fixed at ≥ 0.80, harm below 0.70`],
+      ["Amendment 2", "White building: E3W's rule at the tracked depth", c1(R2.building_e3w_rule),
+        `${fmt(kc.slide_tracked, 3)} (gain ${sgn(kc.slide_tracked - kc.unslid, 3)}) at ${fmt(A2.kept.tracked.depth0, 1)} units`],
+      ["Amendment 2", "White building: no loss against the mask-centroid depth", c1(R2.building_no_loss),
+        `${fmt(kc.slide_tracked, 3)} against ${fmt(kc.slide_centroid, 3)}; loss below 0.47`],
+      ...(hrw ? [["Amendment 3 (the high-rise)", "Does the split rescue an object that is lost?", chip("none", W.highrise.reading.primary),
+        `no input-only depth at any scale; the camera-only clip is already in place (${fmt(hrw.unslid.iouHidden, 3)})`]] : [])]);
+    const NAME = { kept: "white building", lost: "dam tower" };
+    const cell = x => x == null ? "–" : fmt(x, 3);
+    const allRows = [];
+    ["kept", "lost"].forEach(r => ["rotonly_full", "inject10_rotonly_full"].forEach(c => {
+      const a = A2[r].clips[c], f = F[r].clips[c], t = A1[r].clips[c] || {};
+      allRows.push([`<b>${NAME[r]}</b>`, `<span class="mono">${c}</span>`, cell(a.unslid), cell(f.after), cell(a.slide_tracked), cell(f.oracle),
+        cell(a.slide_oracleTracked), cell(t.turnSlide), cell(a.turnSlide_tracked)]);
+    }));
+    if (hrw) allRows.push([`<b>high-rise</b>`, `<span class="mono">rotonly</span> (step 10)`, cell(hrw.unslid.iouHidden), "–", "no depth", "–", "no depth", "–",
+      `${cell(hrw.turnSlid)} (turn only)`]);
+    table("e3w-all-table", ["Case", "Clip", "Unslid", "Mask centroid", "Tracked", "Oracle: 9d", "Oracle: requested-view tracks", "Turn + slide, centroid", "Turn + slide, tracked"], allRows);
+    const dh = r => A2[r].depthHidden, tk = r => A2[r].tracked, oc = r => A2[r].oracle;
+    const dRows = ["kept", "lost"].map(r => [`<b>${NAME[r]}</b>`,
+      `${fmt(F[r].distance, 1)} from the first position<span class="sub">${F[r].frames} frames, ${fmt(F[r].reprojPx, 1)} px, parallax ${fmt(F[r].parallaxDeg, 1)}°</span>`,
+      `${fmt(dh(r).tracked, 1)}<span class="sub">${tk(r).valid} of ${tk(r).tracks} tracks valid; 90% ${(tk(r).depth0_ci90 || []).map(x => fmt(x, 1)).join("-")}</span>`,
+      oc(r).enough ? `${fmt(dh(r).oracleTracked, 1)}<span class="sub">${oc(r).valid} valid</span>` : `not enough<span class="sub">${oc(r).valid} valid (&lt; 20)</span>`,
+      fmt(dh(r)["9d"], 0), dh(r).e3oPlaneSweep == null ? "–" : `${fmt(dh(r).e3oPlaneSweep, 0)} (not used)`]);
+    if (RS && RS.neg6) dRows.push([`<b>high-rise</b>`, "not used (misses the object in the hidden frames)", `none at any scale<span class="sub">0 of 234 valid at full resolution</span>`,
+      "none at any scale", fmt(RS.neg6.depth9d, 0), "–"]);
+    table("e3w-depth-table", ["Case", "Mask centroid (first)", "Tracked (amendment 2), hidden frames", "Requested-view tracks (oracle)", "9d (oracle)", "E3O plane sweep"], dRows);
+    // check A by latent frame
+    const ys = [...A1.kept.checkA, ...A1.lost.checkA].filter(isFinite);
+    const lo = Math.floor(Math.min(...ys, -2) / 2) * 2, hi = Math.ceil(Math.max(...ys, 2) / 2) * 2;
+    legend(document.getElementById("e3w-checkA-legend"), [["--s1", "white building"], ["--s2", "dam tower"]]);
+    lineChart(document.getElementById("e3w-checkA-chart"), { label: "Check A by latent frame: dB closer to the H4 turn than to the requested camera", height: 240, right: 110,
+      x: { min: 0, max: 20, ticks: [0, 5, 10, 15, 20], label: "latent frame (hidden from 15-16)", name: "latent" },
+      y: { min: lo, max: hi, ticks: [lo, 0, hi / 2, hi].filter((v, i, a) => a.indexOf(v) === i), fmt: x => (x > 0 ? "+" : "") + x.toFixed(0) },
+      refs: [{ y: 0, label: "follows neither" }], vrefs: [{ x: 15 }],
+      series: [{ name: "white building", color: "--s1", points: A1.kept.checkA.map((y, x) => ({ x, y })) },
+               { name: "dam tower", color: "--s2", points: A1.lost.checkA.map((y, x) => ({ x, y })) }] });
+    // share carried
+    const cRows = [];
+    ["kept", "lost"].forEach(r => A2[r].carried.filter(x => (W.rows.find(w => w.role === r) || {}).hidden.includes(x.k)).forEach(x =>
+      cRows.push([`<b>${NAME[r]}</b>`, String(x.k), `${fmt(x.slide_px, 1)} px`, x.fraction == null ? "–" : sgn(x.fraction), `${fmt(x.clip_to_ref_px, 1)} px`,
+        `${fmt(x.clip_to_pred_px, 1)} px`, `×${fmt(x.area_clip_over_ref, 2)}`])));
+    table("e3w-carried-table", ["Case", "Hidden latent", "Slide still needed", "Share the clip already made", "Clip to the real place", "Clip to the pure turn", "Clip's area / real"], cRows);
+    // the failing cases
+    if (RS) table("e3w-reassess-table", ["Case", "Hidden latents", "Pure turn: in front / in frame", "Travel needed before it is in view", "Travel the camera really makes", "Depth (requested camera)", "Input poses vs footage: turn / heading", "Input tracks valid"],
+      ["neg4", "neg6"].filter(k => RS[k]).map(k => { const x = RS[k];
+        return [`<b>${x.name}</b>`, `${x.hidden[0]}-${x.hidden[x.hidden.length - 1]}`, `${fmt(100 * x.turnFront, 0)}% / ${fmt(100 * x.turnInFrame, 0)}%`, `${fmt(x.pivot, 1)} units`, `${fmt(x.travel, 1)} units`,
+          fmt(x.depthReq, 0), `${fmt(x.poses.input.turn, 2)}° / ${fmt(x.poses.input.heading, 1)}°`, `${x.tracked.valid} of ${x.tracked.tracks}`]; }));
+  }
+  if (hrw) table("e3w-scale-table", ["High-rise, by scale", "Tracks", "≥ 12 frames", "Valid (20 needed)", "Requested view's tracks, valid (oracle)", "Synthetic gate, 50 / 200 units"],
+    hrw.byScale.map((s, i) => { const g = (hrw.gateAll || [])[i] || [];
+      return [s.scale === 1 ? "full" : s.scale === 0.5 ? "half" : "quarter", String(s.tracks), String(s.long), String(s.valid), String(hrw.oracle[i].valid),
+        g.map(x => x.depth == null ? `none (${x.valid} valid)` : `${fmt(x.depth, 1)}${x.pass ? "" : " ✗"}`).join(" / ") + (g.length && g.every(x => x.pass) ? " · pass" : " · fail")]; }));
+})();
+</script>

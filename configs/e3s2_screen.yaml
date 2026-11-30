@@ -1,0 +1,26 @@
+# E3S2 - screen Comedy_8lCTOnkF5jQ_0000003_obj_0000 for a true "lost" clip (memory thread). Pre-registration:
+# prereg/E3M.md, amendment 7.
+#
+# The E3M lost case is a camera failure at x1.0 (translation scale; prereg/E0C.md amendment 2026-11-15) and E3S's two
+# candidates were camera failures too. Among Guangzhao's 1,903 scored archive cases, the clean in-range failures
+# (ReCamMaster invisible 0, visible >= 0.95; GEN3C invisible >= 0.9; camera path <= 6 over the 21 latent poses) are 3
+# static and 18 dynamic; this is the only one in our prepared Dev set: dynamic, path 2.29 (ReCamMaster's presets move
+# 0-2.1 m), a Dev negative, reviewed caption (raw = final). Plain generation, seeds 0-2, full 50 steps: whether the
+# object is still there in the hidden frames cannot be read from an early preview (16 Nov: the lost case's step-10 /
+# step-25 previews show the tower in 5 / 3 of 6 hidden frames, the finished clip in 2).
+inherit: base.yaml
+experiment: E3S2
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<table with the team's captions> (~/e3s2_cases.csv)
+  uids:
+    - Comedy_8lCTOnkF5jQ_0000003_obj_0000   # dynamic Dev negative, flamingos, hidden video frames 61-80
+
+seeds: [0, 1, 2]
+
+compute:                             # the L4 as measured in E3S (33-34 min per plain clip)
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 2.00

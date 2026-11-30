@@ -1,0 +1,562 @@
+% Milestone report (CS5787), ACM sigconf format (acmart).
+% Build:  latexmk -pdf milestone.tex      (needs acmart; on Overleaf use the ACM template)
+\documentclass[sigconf,nonacm]{acmart}
+
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{dblfloatfix}
+
+\setlength{\emergencystretch}{1em}
+% keep figures close to the text that discusses them
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setcounter{dbltopnumber}{2}
+
+% ---- notation ---------------------------------------------------------------
+\newcommand{\Abar}{\bar{A}}
+\newcommand{\Xvo}{X_{\mathrm{vo}}}
+\newcommand{\Oref}{O_{\mathrm{ref}}}
+\newcommand{\Ohat}{\hat{O}}
+\newcommand{\Yhat}{\hat{Y}}
+\newcommand{\rmref}{\mathrm{ref}}
+
+% ---- layout helpers ----------------------------------------------------------
+% \hyp{1}{statement}: a hypothesis, restated where its results are reported.
+\newcommand{\hyp}[2]{\par\addvspace{\smallskipamount}\noindent\textbf{Hypothesis #1.}\ \emph{#2}\par}
+% \followup{1a}{text}: a follow-up experiment under a hypothesis.
+\newcommand{\followup}[2]{\par\noindent\hspace*{1em}\textbf{#1.}\ #2\par}
+
+\begin{document}
+
+\title[PersistBench Direction 1]{PersistBench Direction 1: A Training-Free Inference Time Algorithm for Visual Memory in
+Camera Controllable Video Generation}
+
+\author{Jiwon Jeong}
+\email{jj835@cornell.edu}
+\affiliation{\institution{Cornell Tech}\city{New York}\state{NY}\country{USA}}
+
+\author{Shifeng Hong}
+\email{sh2769@cornell.edu}
+\affiliation{\institution{Cornell Tech}\city{New York}\state{NY}\country{USA}}
+
+\author{Muhammad Farhan Fadhilah}
+\email{mff64@cornell.edu}
+\affiliation{\institution{Cornell Tech}\city{New York}\state{NY}\country{USA}}
+
+\renewcommand{\shortauthors}{Jeong, Hong and Fadhilah}
+
+\begin{abstract}
+4D foundation models demonstrate impressive generation capabilities over 3D and space, but have shown limitation in
+core 4D reasoning capabilities like object-based visual memory. Here, we describe our preliminary work on creating a
+training-free solution to align existing camera controllable video generation models towards better object permanence
+by inspecting and intervening on internal mechanisms. Through attention-based analysis, we found that blocking
+ReCamMaster's direct read of the object at layer $\sim$18 does not stop it from drawing the object, despite prior work
+focusing on this section of the neural network. Additionally, we find that multi-hop attention paths from the
+input object to the hidden frames exist alongside the direct read, and that the hidden state carries a sparse object
+direction that persists after the object leaves the input view. Together, these results suggest a more complex
+reasoning by ReCamMaster that we are actively working to understand and support.
+\end{abstract}
+
+\maketitle
+
+\noindent\textbf{Ownership.} Jiwon Jeong: Attention Maps, Ablation \& Boosting, (Early) Multi-hop Attention.
+Shifeng Hong: Circuit Analysis. Muhammad Farhan Fadhilah: Dataset Analysis, Case Selection, Multi-hop Attention.
+
+% =============================================================================
+\section{Problem and Papers}
+
+\subsection{The problem}
+
+Camera-controlled video generation models re-render an input video along a new camera path. When the new camera
+looks at a region the input camera has already left, the model must bring back objects it can no longer see. This
+needs \textbf{visual memory}, keeping an object's existence, position and appearance after it leaves the input view.
+On PersistBench~\cite{he2026persistbench}, ReCamMaster~\cite{bai2025recammaster} keeps objects present 95.5\% (static scenes) and 91.5\% (dynamic scenes) of the
+time while they are in the input view, but only 70.1\% and 45.0\% after they leave. Objects vanish, change identity or
+end up in the wrong place.
+
+We study how the target tokens of the ReCamMaster model retrieve a hidden object's information from the source frames
+where the object was still visible. We have 3 main questions:
+
+\begin{enumerate}
+  \item Which transformer blocks and denoising steps carry the information needed to render an object after it leaves
+        the input view?
+  \item Does target-to-source attention on the object separate successful cases from failed ones?
+  \item Can a training-free, inference-time intervention improve object permanence without hurting camera control,
+        temporal consistency or visual quality?
+\end{enumerate}
+
+\subsection{Papers we build on}
+
+Table~\ref{tab:papers} lists the papers we build on and how we use each.
+
+We particularly note that MVTrack4Gen~\cite{lee2026mvtrack4gen} has studied a similar problem of object localization
+in ReCamMaster and used training around layer 18 to improve performance. Our preliminary results suggest an
+alternative hypothesis for ReCamMaster reasoning.
+
+\begin{table*}[t]
+\caption{Papers we build on.}
+\label{tab:papers}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.3\textwidth}>{\raggedright\arraybackslash}p{0.12\textwidth}X@{}}
+\toprule
+\textbf{Paper} & \textbf{Role} & \textbf{How we use it} \\
+\midrule
+ReCamMaster: Camera-Controlled Generative Rendering from a Single Video~\cite{bai2025recammaster}
+  & Base model
+  & The camera controllable video generation model we study; we analyse its joint source--target attention to
+    improve visual memory. \\
+Wan: Open and Advanced Large-Scale Video Generative Models~\cite{wan2025wan}
+  & Backbone
+  & ReCamMaster is trained from Wan, so we look to the original model to understand the neural network. \\
+Can 4D Foundation Models Remember? (PersistBench)~\cite{he2026persistbench}
+  & Benchmark, data, metrics
+  & This paper operationalizes metrics about visual memory over many 4D foundation models, including ReCamMaster, and
+    has identified the problem we aim to solve. \\
+Stable Flow: Vital Layers for Training-Free Image Editing~\cite{avrahami2025stableflow}
+  & Ablation method
+  & They develop a layer ablation test to identify vital layers of an image model. We take inspiration in our studies
+    for layers vital for visual memory. \\
+MVTrack4Gen: Multi-View Point Tracking as Geometric Supervision for 4D Video Generation~\cite{lee2026mvtrack4gen}
+  & Where memory may sit
+  & They show cross-view correspondence in mid-depth attention layers of ReCamMaster, and they resolve similar issues
+    of visual memory through additional training. \\
+MasaCtrl~\cite{cao2023masactrl}; Prompt-to-Prompt~\cite{hertz2022prompt}
+  & Attention control
+  & They use training-free control of attention to edit images; it motivates steering target tokens towards
+    source-object tokens for ReCamMaster. \\
+Attend-and-Excite~\cite{chefer2023attend}
+  & Latent optimisation
+  & They boost attention values at specific layers and receptive field regions to recover neglected subjects and are
+    another inspiration to recover lost `visual memory' objects. \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+% =============================================================================
+\section{Problem, Data and Metrics}
+
+Following PersistBench~\cite{he2026persistbench}, a 4D model $f$ maps input observations to outputs rendered along target camera poses:
+\[
+  \Yhat = f\big(X, \{p_t\}\big), \qquad p_t \in \mathrm{SE}(3).
+\]
+Its memory is scored against ground-truth reference frames $Y^{\rmref} = (y_1^{\rmref}, \ldots, y_T^{\rmref})$. We study one such model,
+ReCamMaster~\cite{bai2025recammaster}, built on Wan2.1-1.3B~\cite{wan2025wan} (30 DiT blocks, 12 attention heads). Its inputs are:
+\begin{itemize}
+  \item an input video $X = (x_1, \ldots, x_T)$ with $T = 81$ frames;
+  \item a target camera trajectory, given relative to the first input pose as
+        $p_t^{\mathrm{rel}} = (p_1^{\mathrm{in}})^{-1} p_t^{\mathrm{tgt}}$ ($4\times4$ camera-to-world matrices,
+        OpenCV axes, metres), as in training;
+  \item a text prompt $c$.
+\end{itemize}
+It outputs a generated video $\Yhat = (\hat{y}_1, \ldots, \hat{y}_T)$.
+
+\subsection{The visual memory task}
+
+Each test case follows one object $o$. The input camera follows an \textbf{invisible $\to$ visible $\to$ invisible}
+schedule: $o$ is in the input view only during a short middle window (the model's only direct look at it) and then
+leaves. The reference camera keeps $o$ in view throughout. Per-frame visibility labels $v_t \in \{1, 0.5, 0\}$ define
+two segments:
+\begin{itemize}
+  \item \textbf{Visible segment} $V = \{t : v_t > 0.7\}$: the within-case control.
+  \item \textbf{Invisible segment} $I = \{t : v_t < 0.3\}$, after $V$: rendering $o$ here requires memory.
+\end{itemize}
+
+\subsection{Data}
+
+PersistBench~\cite{he2026persistbench} provides 2,000 input/reference pairs (1,000 static, 1,000 dynamic; 10 object categories) built from
+360\textdegree{} videos in 360-1M. Camera poses come from ViPE (metric scale) and are gravity-aligned with GeoCalib.
+Objects are tracked with SAM3, and both camera trajectories are smooth B-splines optimised to satisfy the visibility
+schedule.
+\begin{itemize}
+  \item \textbf{Case selection.} From the authors' per-case ReCamMaster results we drew 34 cases, split by source
+        video (seed 5787) so no video appears in both sets:
+        \begin{itemize}
+          \item \textbf{Dev set:} 20 cases, with both remembered and forgotten objects, used for all development.
+          \item \textbf{Test set:} 14 held-out candidates. The final test set is picked from our own baseline runs
+                (target: 8 failures and 4 successes).
+        \end{itemize}
+  \item \textbf{Preprocessing.} Each case (60--76 frames at $1024\times768$) is resampled to 81 frames using the
+        benchmark's rounded-linspace indices, then resized and centre-cropped to $832\times480$.
+  \item \textbf{Prompts.} One fixed automatic captioner (Gemini, temperature 0) describes the input video only. A
+        manual check may fix factual errors but never adds or removes a mention of $o$.
+\end{itemize}
+
+\subsection{Evaluation metrics}
+
+We use the benchmark's evaluator unchanged~\cite{he2026persistbench}. At the first visible frame, the reference object mask is matched into
+the generated frame with DINO features and then tracked forward with SAM2. All metrics are computed at
+$384\times512$ and reported separately on $V$ and on $I$. For a segment $\mathcal{T} \in \{V, I\}$:
+\begin{align*}
+  \mathrm{Perm} &= \frac{1}{|\mathcal{T}|} \sum_{t \in \mathcal{T}} \mathbf{1}\big[\mathrm{SAM}_t \wedge \mathrm{VLM}_t\big] \\
+  \mathrm{Cont} &= \frac{1}{|\mathcal{T}|} \sum_{t \in \mathcal{T}} \exp\!\Big( -\alpha\,
+                   \big\| c_t^{\mathrm{pred}} - c_t^{\rmref} \big\|_2 \big/ \sqrt{\bar{a}^{\rmref}} \Big) \\
+  \mathrm{App}  &= \frac{1}{|\mathcal{T}|} \sum_{t \in \mathcal{T}} \cos\!\big( \phi(F_t^{\mathrm{pred}}), \phi(F_t^{\rmref}) \big)
+\end{align*}
+where:
+\begin{itemize}
+  \item \textbf{Permanence (Perm):} $\mathrm{SAM}_t = 1$ if SAM2 still tracks $o$ in frame $t$; $\mathrm{VLM}_t = 1$
+        if a vision-language judge confirms it is the same object; $\mathbf{1}[\cdot]$ is 1 when both hold.
+  \item \textbf{Continuity (Cont):} $c_t$ are mask centroids, $\bar{a}^{\rmref}$ is the mean reference mask area, and
+        $\alpha = 1$.
+  \item \textbf{Appearance (App):} $F_t$ are DINOv2 features and $\phi$ is masked average pooling over the object.
+\end{itemize}
+Cont and App are averaged only over frames where $o$ is tracked, so they measure motion and appearance separately
+from presence. The paper's judge is Qwen3.8-27B; we use the same pipeline, record the judge on every result, and never
+mix scores from different judges.
+
+% =============================================================================
+\section{Method}
+
+\subsection{Direction 1: Attention Maps, Ablation Analysis, Attention Boosting}
+
+We hypothesize that samples of ReCamMaster retaining object permanence must construct the object at invisible
+segments by taking values from the visible segment of the input frames. Specifically, the input and generated frames
+only interact in the ReCamMaster network through the `3D attention' layer. Thus, we aim to understand how the 3D
+self-attention carries information from the input frames in which $o$ is visible, $(x_t)_{t\in V}$, to the generated
+frames in which it is not, $(\hat{y}_t)_{t\in I}$. To visualize, we measured the following for every block $i$ and
+denoising step $s$.
+
+\begin{enumerate}
+  \item \textbf{Standardization.} ReCamMaster encodes each 81-frame video into 21 latent frames of $30\times52$
+        tokens, so the two videos together have $K = 2 \cdot 21 \cdot 30 \cdot 52 = 65{,}520$ tokens. Frame numbers
+        below are latent frames, and we call the latent frames that fall in $I$ the hidden frames. Let
+        $\Abar^{i,s}$ be the attention weights averaged over the 12 heads, over all $K$ tokens of both videos.
+  \item \textbf{Keys: the input object.} Let $\Xvo$ be the input tokens covered by $o$'s input-view mask.
+  \item \textbf{Per-token score.} For each generated token $n$ of $\Yhat$, we take the share of its attention that
+        lands on $\Xvo$, and standardize to $\Abar^{i,s}$:
+        \begin{equation}
+          \kappa^{i,s}(n) = \frac{K}{|\Xvo|} \sum_{m \in \Xvo} \Abar^{i,s}_{nm}.
+          \label{eq:kappa}
+        \end{equation}
+  \item \textbf{Object vs.\ background.} Let $\Oref$ be the generated tokens covered by $o$'s reference-view mask,
+        mapped onto the token grid: where $o$ should appear if the model follows the requested camera. This splits
+        the generated tokens into the object region, $\Oref$, and the rest, $\Yhat \setminus \Oref$. We then compare
+        $\kappa^{i,s}$ on $\Oref$ with $\kappa^{i,s}$ on $\Yhat \setminus \Oref$ visually, frame by frame, for every
+        block $i$ and step $s$. As a check, we also track $o$ through the generated video with SAM2, prompted with
+        $o$'s input mask at frame 0, to get $\Ohat$, where the model actually drew $o$. $\Ohat$ and $\Oref$ overlap
+        when the output follows the requested camera.
+\end{enumerate}
+
+During analysis of the attention maps, we focused on five hypotheses. Here we additionally describe brief follow-up
+experiments to validate our findings on each front.
+
+\begin{enumerate}[label=\arabic*)]
+  \item There are a few vital layers $i$ in which there are high values $\kappa^{i,s}(n)$ for $n \in \Oref$.
+        \begin{enumerate}[label=\alph*.]
+          \item We additionally perform a layer ablation experiment where we sample ReCamMaster with certain 3D
+                self-attention operations cut. We cut attention from hidden-frame tokens to $\Xvo$ at block 18, and
+                at blocks 15--25 (control: random non-object keys at 15--25).
+        \end{enumerate}
+  \item For vital layers, high values of $\kappa^{i,s}(n)$ are localized to $n \in \Oref$ instead of
+        $n \in \Yhat \setminus \Oref$.
+  \item For vital layers, high values of $\kappa^{i,s}(n)$ track $o$ in $(x_t)_{t\in V}$. Specifically, we define the
+        following ratio $\Phi$. Let $M_t$ be $o$'s positions in input frame $t$. Let $a_t(S)$ be the share of
+        $\Oref$'s attention within input frame $t$ that falls on positions $S$, divided by $S$'s share of the frame
+        (1 = even). Over all pairs of visible input frames $(t, t')$ where $o$ has moved,
+        $\mathrm{IoU}(M_t, M_{t'}) < 0.2$:
+        \begin{equation}
+          \Phi^{i,s} = \frac{\operatorname{mean}_{(t,t')}\, a_t(M_t)}{\operatorname{mean}_{(t,t')}\, a_t(M_{t'})}.
+          \label{eq:phi}
+        \end{equation}
+  \item For model outputs with poor object persistence, we will observe differences in either the strength of
+        $\kappa^{i,s}(n)$ for $n \in \Oref$, the localization of $\kappa^{i,s}(n)$ onto $n \in \Oref$, or how well
+        $\kappa^{i,s}(n)$ tracks $o$ in $(x_t)_{t\in V}$.
+  \item There are layers before the tracking behavior in hypothesis 3 is observed, where the model compares $o$ in
+        $(x_t)_{t\in V}$.
+        \begin{enumerate}[label=\alph*.]
+          \item We additionally perform an attention boosting algorithm on block 1: in generated frame 0, the tokens
+                at $o$'s position in input frame 0 had their attention on $\Xvo$ raised to $\kappa = 3.5$.
+          \item We additionally perform an attention boosting and suppression algorithm on blocks 2--3, steps 0--9:
+                in each generated frame, the connected region already reading $o$ at $\kappa \ge 1$ had its mean
+                $\kappa$ raised to 7, while the rest of the frame was capped at $\kappa = 1$.
+        \end{enumerate}
+\end{enumerate}
+
+\subsection{Direction 2: Multi-hop Attention, Circuit Analysis}
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig1_kappa_by_block_col.pdf}
+  \Description{Line chart of mean kappa per block. The kept clip peaks at block 18, far above uniform; the rest of its hidden frames and the lost clip stay below uniform.}
+  \caption{Mean $\kappa$ on $\Oref$ in the hidden frames, per block (step 10, conditional pass; 1 = uniform, log
+           scale). Kept clip: $\Oref$ (solid) and the rest of the hidden frames (dashed). Lost clip: $\Oref$, where no
+           object is drawn.}
+  \label{fig:kappa-block}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_kappa_maps_b18.pdf}
+  \Description{Heatmaps of kappa at block 18 over generated frames of the kept and lost clips, with the reference region and the drawn object outlined.}
+  \caption{$\kappa$ at block 18, step 10, on generated frames of the kept (top) and lost (bottom) clips. Orange:
+           $\Oref$, where $o$ should be. Dashed: $\Ohat$, where the model drew $o$ (SAM2 track of the output).}
+  \label{fig:kappa-maps}
+\end{figure*}
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig3_following_by_block_col.pdf}
+  \Description{Line chart of the following ratio per block: the kept clip rises from block 6 and peaks near block 18; the background and the lost clip stay near or below 1.}
+  \caption{Following ratio $\Phi$ (Eq.~\ref{eq:phi}) per block, step 10. Kept clip: $\Oref$ (solid) and the
+           background (dashed). Lost clip: $\Oref$. Shaded: blocks 15--25. $\Phi = 1$: attention stays at fixed
+           screen positions.}
+  \label{fig:following}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig5_boost_outcome.pdf}
+  \Description{Frames 12, 14, 16 and 18 of the lost clip without and with the boost at blocks 2 to 3; with the boost the tower stays drawn into the hidden frames but at the right edge, away from the reference region.}
+  \caption{The lost clip without and with the boost at blocks 2--3 (steps 0--9), latent frames 12--18. The tower
+           (dashed, SAM2 track; its size in tokens) stays drawn into the hidden frames with the boost, but at the
+           right edge, not at $\Oref$ (orange).}
+  \label{fig:boost}
+\end{figure*}
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig6_hops_count_col.pdf}
+  \Description{Line chart of mean h_k by hop count: the kept clip's O_ref starts at 2.45, peaks at 2.77 at two hops and falls to uniform by about nine hops; the rest of the generated video and the lost clip stay at or below uniform.}
+  \caption{Mean $h_k$ (Eq.~\ref{eq:hops}) on $\Oref$ in the hidden frames by hop count $k$ (step 10, all 30 blocks;
+           1 = uniform). Kept clip: $\Oref$ (solid) and the rest of the generated video (dashed). Lost clip:
+           $\Oref$; the lost clip is a camera failure.}
+  \label{fig:hops}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/d2_strength_by_block.png}
+  \Description{Line chart of the strength pi by block for invisible frames, visible frames, near-ring tokens and a random direction.}
+  \caption{Strength $\pi$ (Eq.~\ref{eq:strength}) of the object direction by block at step 10, kept clip. Blue:
+           invisible frames 16--20. Green: generated frames where the input shows the object. Orange: NearRing tokens
+           of the invisible frames. Grey: a random direction.}
+  \label{fig:d2-strength}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/d2_participation_ratio.png}
+  \Description{Line chart of the participation ratio by block at steps 0, 10 and 30, far below the random level of 512.}
+  \caption{Participation ratio (Eq.~\ref{eq:pr}) of $u^{i,s}$ by block at steps 0, 10 and 30 (log scale). Dashed
+           line: a random direction.}
+  \label{fig:d2-pr}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/d2_frozen_direction.png}
+  \Description{Line chart of the cosine between frozen directions and the generated contrast over denoising steps, above the random band.}
+  \caption{Cosine between directions frozen at step 10 and the generated contrast, averaged over blocks 10--29, at 11
+           denoising steps.}
+  \label{fig:d2-frozen}
+\end{figure*}
+
+During our initial direction 1, we identified layers (15--25, strongest at 18) in which there are high values
+$\kappa^{i,s}(n)$ for $n \in \Oref$ that are also localized to $\Oref$. However, knockout experiments at these layers
+(removing $\Xvo$ from the attention of the hidden frames) did not show any qualitative changes in the model output:
+$o$ was still drawn (tracked area 0.98 of baseline). We hypothesized that the object tracking and visual memory
+capabilities of ReCamMaster could be encoded through multi-layer reasoning via the hidden state. For example, the
+residual stream of ReCamMaster carries the hidden state $\Yhat^i$ of the generated frames from layer to layer. In
+direction 1, we assumed that relevant information from $\Xvo$ reaches $\Yhat^i$ by the direct 3D attention of a single
+layer. Here, we hypothesize that information from $\Xvo$ can first flow, at an earlier layer, into any part $Q$ of the
+hidden state (generated or input tokens). Then, generated object region tokens $n \in \Oref$ can attend strongly to $Q$
+at a later layer to indirectly get information from $\Xvo$ in a `2-hop'. By this definition, a 1-hop is just direct,
+high attention from $n$ to $\Xvo$ in a single 3D self-attention, i.e.\ $\kappa^{i,s}(n)$.
+
+We measured the attention mass from $\Xvo$ that reaches each token $n$ in exactly $k$ hops, across all 30 layers of a
+single denoising step ($s = 10$):
+\begin{equation}
+  h_k(n) = \frac{K}{|\Xvo|} \binom{30}{k}^{-1} \sum_{i_1 < \cdots < i_k}
+           \Big[ \Abar^{i_k,s} \cdots \Abar^{i_1,s}\, \mathbf{1}_{\Xvo} \Big](n),
+  \label{eq:hops}
+\end{equation}
+so $h_1$ is $\kappa$ averaged over layers, and 1 is uniform. Since $h_k$
+only follows attention weights, it shows which paths are open, not that they are used.
+
+Following up on our results of the multi-hop analysis, we demonstrated that ReCamMaster has non-negligible information
+flow from the input video to the output through the hidden state.
+We hypothesized that there could exist a direction in the embedding space of latent frames that stores information
+about the object in permanence. We define such a direction as $u^{i,s}$, which needs to be calculated for each
+block $i$ and denoising step $s$. With object masks from the PersistBench dataset, we are able to semantically segment
+all patch tokens in the latent frame into three categories: Object, NearRing, and Background. Object is any patch
+token that has at least 25\% of its area intersecting with the object mask; NearRing is the set of patch tokens
+surrounding the object tokens, with a width of 2 tokens. The background is anything else. We then are able to average
+the embedding representation across all object patch tokens at a certain block $i$ and denoising step $s$. Subtracting
+the equivalent averaged background token embedding from it, we have $u^{i,s}$, which we hypothesized contains
+object-specific information that is later decoded. Notice that we calculate $u$ only on visible frames, where the
+object is clearly visible in the source video and thus an object mask is available.
+
+\paragraph{The object direction $u$.}
+At each block $i$ and step $s$, using \textbf{only the input video}, over the frames where the input shows the object:
+\begin{equation}
+  u^{i,s} = \bar{r}^{i,s}(\Xvo) - \bar{r}^{i,s}(B_X).
+  \label{eq:direction}
+\end{equation}
+$\bar{r}^{i,s}(S)$ is the hidden state at the output of block $i$, averaged over the tokens in $S$ (the object regions'
+mean vectors, weighted by how many tokens each region has). $B_X$ is the background of the input frames that show the
+object. Their difference is the arrow from background to object.
+
+With the notion of object direction available as ground truth, we can now calculate the same object-minus-background
+difference in each generated frame at $(i, s)$ and measure how ``aligned'' it is along the object direction. We denote this scalar as $\pi$, the strength
+(of alignment). High strength indicates that the latent representation at that $(i, s)$ has strong activation along
+the object direction. Strength of 0 means that the generated region's representation is no different from the
+averaged background embedding.
+
+\paragraph{Strength $\pi$: how much of the arrow a generated frame carries.}
+For a generated frame $t$, take its own object-minus-background difference and project it onto $u$, divided by $u$'s
+own length squared:
+\begin{equation}
+  \pi_t^{i,s} = \frac{\big( \bar{r}^{i,s}(\Oref(t)) - \bar{r}^{i,s}(B_{\Yhat}(t)) \big)^{\!\top}
+                      u^{i,s}}{\| u^{i,s} \|^2},
+  \label{eq:strength}
+\end{equation}
+where $\Oref(t)$ is $\Oref$ in generated frame $t$ and $B_{\Yhat}(t)$ is that frame's background.
+\begin{itemize}
+  \item $\pi = 0$: the generated region does not differ from its background along $u$;
+  \item $\pi = 1$: it differs as much as the input's object does from the input's background.
+\end{itemize}
+We average $\pi_t$ over the \textbf{invisible frames} (16--20, the memory test) and, as the within-case control, over
+the generated frames where the input still shows the object (0--13). The same projection of the \textbf{near ring}'s
+difference to the background tells whether the neighbourhood of the object carries the arrow too.
+
+Lastly, a meaningful direction should be sparse among all channels of the embedding dimension. In other words,
+meaningful directions should be concentrated rather than spread. We capture this with the notion of participation
+ratio (PR). $\mathrm{PR}(u)$ has a codomain of $[1, d]$; $d$ being the number of channels (in this case, $d = 1536$,
+meaning the embedding space has 1536 dimensions).
+
+\paragraph{Concentration: how many of the 1536 numbers hold the arrow.}
+If the arrow were spread evenly over all channels, no single channel would matter. The \textbf{participation ratio}
+counts the ``effective'' number of channels:
+\begin{equation}
+  \mathrm{PR}(u) = \frac{\big( \sum_{j=1}^{d} u_j^2 \big)^2}{\sum_{j=1}^{d} u_j^4}.
+  \label{eq:pr}
+\end{equation}
+A vector with all its weight in one channel gives 1; equal weight on $\ell$ channels gives $\ell$. A random direction
+in $d = 1536$ dimensions gives about $d/3 = 512$ (the fourth moment of a Gaussian is three times the squared second moment).
+
+% =============================================================================
+\section{Preliminary Results}
+
+\subsection{Direction 1: Attention Maps, Ablation Analysis, Attention Boosting}
+
+We have organized our preliminary results based on the hypotheses from the methods section. In the following
+sections, we refer to the `kept' clip as the input-output pair where the object is well preserved in permanence and
+appearance. We refer to the `lost' clip as the pair where the object is not well preserved.
+
+\hyp{1}{There are a few vital layers $i$ in which there are high values $\kappa^{i,s}(n)$ for $n \in \Oref$.}
+
+In the good input-output pair, $\kappa$ on $\Oref$ in the hidden frames peaks at block 18. Blocks 22, 24, 15 and 23
+are also important, and this trend is the same across diffusion time step $s$ from 0 to 30
+(Figure~\ref{fig:kappa-block}).
+
+\followup{1a}{We additionally perform a layer ablation experiment where we sample ReCamMaster with certain 3D
+self-attention operations cut. We cut attention from hidden-frame tokens to $\Xvo$ at block 18, and at blocks 15--25
+(control: random non-object keys at 15--25).}
+
+Cutting this attention did not remove $o$. The SAM2-tracked object's area in the hidden frames was 0.98 of the uncut
+clip at block 18, 0.98 at blocks 15--25, and 1.00 for the random control. The object was still there, but drawn
+differently: inside the object in the hidden frames, SSIM against the uncut clip was 0.88 for removing block 18 and
+0.70 for removing blocks 15--25, against 0.94 for the random cut (1 = identical). So cutting the read of $\Xvo$ at
+layers 15--25 changes how $o$ is drawn, but not whether it is drawn.
+
+\hyp{2}{For vital layers, high values of $\kappa^{i,s}(n)$ are localized to $n \in \Oref$ instead of
+$n \in \Yhat \setminus \Oref$.}
+
+At block 18, $\kappa$ in the kept clip's hidden frames is 8--12$\times$ on $\Oref$ and 14--17$\times$ on $\Ohat$,
+against 0.34--0.38$\times$ on the rest of the frame. The high values sit on the object, centred on where the model drew
+it ($\Ohat$) more than on $\Oref$. For the lost clip, $\kappa$ is high in $\Ohat$ for $t \in V$. But from frame 12
+(slightly before $t \in I$), $\kappa$ is low for both $\Ohat$ and $\Oref$ (Figure~\ref{fig:kappa-maps}).
+
+\hyp{3}{For vital layers, high values of $\kappa^{i,s}(n)$ track $o$ in $(x_t)_{t\in V}$.}
+
+In kept, the following ratio $\Phi$ is about 1--2 in blocks 0--5, rises from block 6, and reaches a median of 6.5 over
+blocks 15--25 (10.0 at block 18). Attention lands on $o$'s position in each input frame, even as $o$ moves. The
+background of the same frames does the opposite (0.44), so it isn't just $o$ being salient. Following grows over
+denoising (median 3.9 at step 0, 7.5 at step 30) and fades by the last step (3.3) (Figure~\ref{fig:following}).
+
+\hyp{4}{For model outputs with poor object persistence, we will observe differences in either the strength of
+$\kappa^{i,s}(n)$ for $n \in \Oref$, the localization of $\kappa^{i,s}(n)$ onto $n \in \Oref$, or how well
+$\kappa^{i,s}(n)$ tracks $o$ in $(x_t)_{t\in V}$.}
+
+Our one failing clip differs on all three: $\kappa$ on $\Oref$ stays at or below 0.74$\times$ at every block, $\Phi$ is
+below 1 (0.74), and high $\kappa$ sits away from $\Oref$ (Figures~\ref{fig:kappa-block}--\ref{fig:following}).
+
+\hyp{5}{There are layers before the tracking behavior in hypothesis 3 is observed, where the model compares $o$ in
+$(x_t)_{t\in V}$.}
+
+We are uncertain about the conclusion of this hypothesis at this moment. Currently, we found no such comparison. In
+kept, the early blocks read $\Oref$'s own screen position at the start of the input: input frames 0--2 take 78\% of
+that reading at block 3 and 83\% at block 6, against 14\% for an even spread. They never read it at the current frame:
+at most 9\%, mostly about 1\%, against 5\% for an even spread.
+
+\followup{5a}{We additionally perform an attention boosting algorithm on block 1: in generated frame 0, the tokens at
+$o$'s position in input frame 0 had their attention on $\Xvo$ raised to $\kappa = 3.5$.}
+
+Placement didn't change: the IoU of the tracked $o$ with $\Oref$ over latent frames 4--14 was 0.017 with and without
+the boost, and block 18's reading was unchanged (10.7$\times$ vs.\ 10.6$\times$). Block 2 absorbed the boost by reading
+less (2.6$\times$ vs.\ 4.4$\times$).
+
+\followup{5b}{We additionally perform an attention boosting and suppression algorithm on blocks 2--3, steps 0--9: in
+each generated frame, the connected region already reading $o$ at $\kappa \ge 1$ had its mean $\kappa$ raised to 7,
+while the rest of the frame was capped at $\kappa = 1$.}
+
+Placement again didn't change (IoU 0.019 vs.\ 0.017). But $o$ stayed drawn longer: it was present in 5 of 6 hidden
+frames instead of 2, and last drawn at frame 19 instead of 16 (Figure~\ref{fig:boost}). We are continuing to
+investigate these different interventions and further tests into the mechanism behind ReCamMaster object visual
+memory. We still hypothesize that early layers contribute to the network output permanence, since the following ratio
+$\Phi$ was observed to rise in the kept example from layer 6 on. However, we believe that possibly the exact
+mechanism of attention boosting spatially is not appropriate at the very early layers, where pixel-level spatial
+correspondence of tokens in the hidden state and the final output is not assigned. We are running ablation tests to
+validate the hypothesis as the immediate next step.
+
+\subsection{Direction 2: Multi-hop Attention, Circuit Analysis}
+
+For the kept clip, $\Oref$ in the hidden frames gets $h_1 = 2.45$, $h_2 = 2.77$ and $h_3 = 2.47$, falling to uniform by
+$k \approx 9$. The rest of the generated video gets 0.25, 0.63 and 0.90 (Figure~\ref{fig:hops}). So 2-hops, 3-hops,
+etc.\ exist and suggest that an alternative, parallel inspection of the model may be necessary to understand how
+ReCamMaster reasons over 4D. This motivated the circuit analysis results, shown below.
+
+All numbers come from one baseline generation of the kept clip (\path{People_Blogs_4AEMa_Zt4_4_0000007_obj_0000};
+invisible latent frames 16--20; seed 0, 50 steps, CFG 5). They are computed by
+\path{python -m vmem.analysis.object_direction} (branch \path{docs/object-direction},
+\path{vmem/analysis/object_direction.py}).
+
+\emph{The object direction builds up over the blocks and persists after the object leaves the input view.} At step
+10, $\pi$ in the invisible frames is small in the first blocks ($\approx 0.03$ at block 0) and rises gradually to
+$\approx 0.16$ by block 7. From block 8 it stays between 0.22 and 0.48 through block 23, peaks at 0.48 at the output of
+block 17, and falls to 0.19--0.28 in blocks 24--29. The visible frames follow the same build-up from a higher start and
+carry 0.26--0.43 in blocks 10--29. A random direction of the same norm stays within $\pm 0.04$ at step 10 and within
+$\pm 0.09$ over all blocks and steps (Figure~\ref{fig:d2-strength}). The plateau from block 8 onwards includes blocks
+15--25, which Direction 1 found to read the input object most strongly.
+
+\emph{The direction is concentrated in a few channels.} Depending on block and step, $\mathrm{PR}(u^{i,s})$ lies
+between 5 and 140 effective channels out of 1536. A random Gaussian direction gives about 512
+(Figure~\ref{fig:d2-pr}).
+
+\emph{One fixed direction stays meaningful through denoising.} Although $u^{i,s}$ is recomputed at every block $i$ and
+denoising step $s$, we ask whether one fixed direction stays meaningful across denoising. For each block $i$ in
+$[10, 29]$ we freeze the object direction at step $s^{*} = 10$, $u^{i} = u^{i,10}$, the step used in
+Figures~\ref{fig:d2-strength} and~\ref{fig:d2-pr}. We chose it over $s = 0$, where the generated tokens are still pure
+noise: the input tokens are clean at every step, but their residuals at block $i$ change with the timestep modulation
+and with what they attend to in the generated video. We use blocks 10--29 because Figure~\ref{fig:d2-strength} shows
+the direction is still building up in the earlier blocks ($\pi \le 0.16$ in the invisible frames up to block 7).
+Including those blocks would mostly measure a direction that has not yet formed. At every step $s$ we then take the
+cosine between $u^{i}$ and the generated object-minus-background contrast, averaged over the invisible frames, and
+averaged this cosine over blocks 10--29. The NearRing direction, frozen the same way, and 5,000 random directions serve
+as references.
+
+The frozen object direction stays aligned at every step, well above the random band ($\pm 0.035$), and is strongest at
+the middle steps ($0.28 \to \approx 0.39 \to 0.23$), like $\Phi$ in Direction 1 (median $3.9 \to 7.5 \to 3.3$). The
+object therefore keeps a consistent direction through denoising rather than a new one at each step. The NearRing curve
+has the same shape, so part of this alignment is object-versus-background structure in general. On the visible frames
+the object direction is higher and levels off earlier, but $u$ is built from the input's visible frames, so part of
+that alignment holds by construction. Because the reference step is 10, alignment near step 10 is also partly by
+construction (Figure~\ref{fig:d2-frozen}).
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}

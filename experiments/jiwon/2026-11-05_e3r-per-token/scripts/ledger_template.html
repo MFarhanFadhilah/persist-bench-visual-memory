@@ -1,0 +1,815 @@
+<title>The Block Ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the ledger table first, full width with a sticky header; then a 72ch reading column. */
+:root {
+  --bg: #f7f8fa; --fg: #1b2330; --muted: #5b6878; --line: #d6dce4; --surface: #ffffff; --soft: #eef1f5; --band: #e6ebf2;
+  --kept: #2a78d6; --lost: #eb6834; --c3: #1baf7a; --c4: #eda100;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161c; --fg: #e4e8ee; --muted: #9aa6b5; --line: #2b333e; --surface: #1a1f27; --soft: #222933; --band: #262e3a;
+  --kept: #3987e5; --lost: #d95926; --c3: #199e70; --c4: #c98500; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161c; --fg: #e4e8ee; --muted: #9aa6b5; --line: #2b333e; --surface: #1a1f27; --soft: #222933; --band: #262e3a;
+  --kept: #3987e5; --lost: #d95926; --c3: #199e70; --c4: #c98500; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--sans); margin: 0;
+  padding-block: 0 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 1180px; margin: 0 auto; }
+.text { max-width: 72ch; }
+nav.views { display: flex; gap: 18px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+nav.views a { color: var(--muted); text-decoration: none; padding-bottom: 6px; }
+nav.views a[aria-current="page"] { color: var(--fg); border-bottom: 2px solid var(--kept); }
+nav.views a:focus-visible { outline: 2px solid var(--kept); outline-offset: 2px; }
+figure { margin: 14px 0 6px; } figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; max-width: 72ch; }
+.chart { position: relative; width: 100%; } .chart svg { width: 100%; height: auto; display: block; font-family: var(--mono); font-size: 11px; }
+.chart text { fill: var(--muted); } .chart .axis line, .chart .grid line { stroke: var(--line); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; font: 12px/1.4 var(--mono); color: var(--fg); white-space: nowrap; display: none; z-index: 3; }
+.legend2 { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin: 4px 0; }
+.legend2 span::before { content: ""; display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; background: var(--sw); }
+.legend2 .dash::before { height: 0; border-top: 2px dashed var(--sw); background: none; }
+.viewer { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; position: relative; }
+.tiles { overflow-x: auto; }
+.row { display: flex; gap: 3px; margin-bottom: 6px; align-items: flex-start; }
+.row .lab { writing-mode: vertical-rl; transform: rotate(180deg); font: 11px var(--mono); color: var(--muted); height: 60px; flex: none; }
+.tile { position: relative; flex: none; }
+.tile canvas { display: block; width: 104px; height: 60px; image-rendering: pixelated; border: 1px solid var(--line); }
+.tile .f { position: absolute; top: 2px; left: 4px; font: 10px var(--mono); color: var(--muted); mix-blend-mode: difference; }
+.tile .u { display: block; font: 10px var(--mono); color: var(--muted); text-align: center; }
+.tile.hid canvas { border-color: var(--lost); }
+.tile.q canvas { border-color: var(--kept); border-width: 2px; }
+.ramp { display: flex; align-items: center; gap: 8px; font: 11px var(--mono); color: var(--muted); margin-top: 6px; }
+.ramp i { width: 140px; height: 10px; border-radius: 2px; background: linear-gradient(90deg, var(--ramp0), var(--ramp1)); }
+:root { --ramp0: #e9eff8; --ramp1: #0b3d8a; --drawn: #1b2330; --ref: #8a96a6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ramp0: #1a2230; --ramp1: #9cc4ff; --drawn: #e4e8ee; } }
+:root[data-theme="dark"] { --ramp0: #1a2230; --ramp1: #9cc4ff; --drawn: #e4e8ee; }
+.step { display: grid; grid-template-columns: 56px 1fr; gap: 14px; margin-top: 28px; }
+.step .n { font: 600 26px/1 var(--mono); color: var(--muted); padding-top: 4px; }
+.step h2 { margin-top: 0; }
+.math { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; overflow-x: auto; font-size: 15px; }
+.math math { margin: 8px 0; }
+.pending { border: 1px dashed var(--line); border-radius: 8px; padding: 14px 16px; color: var(--muted); }
+.tile .u { white-space: nowrap; }
+.videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 10px 0; }
+.videos figure { margin: 0; }
+.videos video { width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid var(--line); background: #000; }
+.videos figcaption { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.vctl { display: flex; gap: 8px; align-items: center; font-size: 13px; margin: 6px 0; }
+.vctl button { background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font: inherit; cursor: pointer; }
+h1 { font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; margin: 28px 0 8px; text-wrap: balance; }
+h2 { font-size: 20px; font-weight: 600; margin: 40px 0 6px; text-wrap: balance; }
+h3 { font-size: 15px; font-weight: 600; margin: 18px 0 4px; }
+p { margin: 8px 0; }
+.lede { font-size: 17px; }
+.facts { color: var(--muted); font-size: 13px; font-family: var(--mono); margin: 6px 0 0; }
+.eyebrow { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); margin: 10px 0; }
+.legend b { font-weight: 500; color: var(--fg); }
+.k { color: var(--kept); font-weight: 500; } .l { color: var(--lost); font-weight: 500; } .c3 { color: var(--c3); font-weight: 500; } .c4 { color: var(--c4); font-weight: 500; }
+.wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 1560px; font-size: 12.5px; }
+tr.ev td { padding: 6px 10px 10px; background: var(--soft); border-bottom: 2px solid var(--line); }
+.evrow { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.evgroup { display: flex; gap: 4px; align-items: flex-start; }
+.evgroup .evlab { writing-mode: vertical-rl; transform: rotate(180deg); font: 10.5px var(--mono); color: var(--muted); height: 60px; flex: none; }
+.evtile { position: relative; flex: none; width: 104px; }
+.evtile canvas { display: block; width: 104px; height: 60px; image-rendering: pixelated; border: 1px solid var(--line); }
+.evtile .c { display: block; font: 10px/1.3 var(--mono); color: var(--muted); white-space: nowrap; }
+.evtile .c b { color: var(--fg); font-weight: 500; }
+.evwhy { font-size: 12px; color: var(--muted); max-width: 42ch; align-self: center; }
+thead tr.sub th { top: 0; font-weight: 500; font-family: var(--mono); font-size: 12px; }
+thead th { position: static; background: var(--band); color: var(--fg); text-align: left; font-weight: 600; padding: 10px 10px; border-bottom: 1px solid var(--line); vertical-align: top; z-index: 2; }
+thead th small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; line-height: 1.35; margin-top: 2px; max-width: 46ch; }
+thead th small b { font-weight: 500; color: var(--fg); }
+td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.blk { font-family: var(--mono); font-weight: 500; width: 46px; text-align: right; }
+td.role { font-size: 12px; color: var(--muted); white-space: nowrap; width: 90px; }
+td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.num small { color: var(--muted); font-family: var(--sans); }
+td.conc { min-width: 280px; max-width: 380px; }
+tr.hi td { background: color-mix(in srgb, var(--kept) 8%, transparent); }
+tr.same td { background: color-mix(in srgb, var(--muted) 8%, transparent); }
+.chip { display: inline-block; font: 11px/1.5 var(--mono); padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); margin-right: 3px; }
+.chip.in { color: var(--muted); } .chip.mv { color: var(--fg); background: var(--soft); border-color: transparent; }
+.bar { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 13px; margin: 10px 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { background: var(--surface); color: var(--fg); border: 0; padding: 4px 10px; font: inherit; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.seg button:focus-visible { outline: 2px solid var(--kept); outline-offset: -2px; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 14px; }
+dt { color: var(--muted); } dd { margin: 0; }
+.claim { border-left: 3px solid var(--kept); padding: 2px 0 2px 14px; margin: 14px 0; font-size: 15.5px; }
+.claim.lost { border-color: var(--lost); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.small { font-size: 13px; color: var(--muted); }
+code { font-family: var(--mono); font-size: 12.5px; }
+</style>
+
+<main>
+<nav class="views" aria-label="Pages"><a href="#ledger" data-view="ledger">The ledger</a><a href="#hops" data-view="hops">Hops: 1–30 and the two-hop split</a><a href="#viz" data-view="viz">Visualizer: Data 1 · 2 · 3</a><a href="#test1" data-view="test1">Test 1 · block 1</a><a href="#test2" data-view="test2">Test 2 · blocks 2–3</a></nav>
+<div id="view-ledger">
+<h1>The block ledger</h1>
+<p class="lede text">One row per DiT block. Three measurements from the same four clips, and the conclusion each row supports by itself, with no reference to the other rows.</p>
+<p class="facts">ReCamMaster (Wan2.1 1.3B, 30 blocks) · kept = People_Blogs 4AEMa · lost = Film_Animation vwTFMeeFads · Ll9U, YMZw = E3S candidates (both placement failures) · E3R per-token maps + E3M region maps · 5 Nov 2026</p>
+
+<div class="legend">
+  <span><b>Data 1</b> — E3R. Generated-video tokens of the <em>drawn</em> object (visible frames) and of the <em>requested</em> spot (hidden frames) reading the input video's object tokens, × an average token. <span class="k">kept</span> / <span class="l">lost</span> / <span class="c3">Ll9U</span> / <span class="c4">YMZw</span>. Step 10.</span>
+  <span><b>Data 2</b> — E3R, step 0. Among generated-video tokens, the strongest readers of the input object: do they overlap the screen area where the generated clip finally draws the object (<span class="chip mv">drawn pos</span>) or the screen area the input video's object occupies in the same-numbered frame (<span class="chip in">input-obj pos</span>)? IoU with each, and with the requested position as the third number.</span>
+  <span><b>Data 3</b> — E3M. Generated-video tokens at the requested position (hidden frames) reading the input video: the input tokens at their own screen position (own spot, × even), the input object's tokens (× even), and the share on input frames 0–2. kept / lost. Step 10.</span>
+</div>
+<div class="controls">
+  <label>Show</label><div class="seg" id="filter"><button data-v="key" aria-pressed="true">key blocks</button><button data-v="all">all 30 blocks</button></div>
+  <span class="small">Blue rows read the input object ≥ 8× in kept (retrieval). Grey rows are same-position blocks (generated readers back at the input object's screen position). Data 2 for kept compares its 3 usable frames.</span>
+</div>
+
+<div class="wrap">
+<table id="ledger">
+<thead>
+<tr class="grp">
+  <th rowspan="2">Block</th><th rowspan="2">Role</th>
+  <th colspan="4">Data 1<small>Queries: <b>generated-video tokens</b> inside the drawn object (SAM2 track of the generated clip), in generated frames whose same-numbered input frame still shows the object. Keys: the <b>input-video tokens</b> of the object (input mask, every input frame that shows it). Head-averaged attention from each query onto those keys, summed, divided by the keys' share of all 65,520 tokens (1 = even), mean over the queries. Step 10, this block.</small></th>
+  <th colspan="2">Data 1, hidden frames<small>Same keys. Queries: <b>generated-video tokens</b> at the requested position (reference footprint) in the hidden frames.</small></th>
+  <th colspan="4">Data 2<small>Step 0, before any denoising; <b>generated-video tokens only</b>. A token's Data 1 value is the share of its attention (it is the <b>query</b>) that lands on the input object's tokens (the <b>keys</b>, whose <b>values</b> are then what it reads in), ÷ even. In a generated frame, take the N tokens with the highest such share (N = size of the larger footprint). IoU of that set with three footprints on the same generated-frame grid: (a) where the generated clip <b>finally draws</b> the object in that frame; (b) the screen area the <b>input video's object occupies</b> in the same-numbered input frame; (c) the <b>requested position</b> (reference footprint). Shown as (a) / (b) / (c), mean over frames where (a), (b) and (c) differ by ≥ 3 tokens. "drawn pos" = (a) exceeds (b) by > 0.05; "input-obj pos" = the reverse; "tie" otherwise.</small></th>
+  <th colspan="2">Data 3<small>E3M maps, step 10, this block. Queries: sampled <b>generated-video tokens</b> of the object region at the requested position, hidden frames. Keys, all in the <b>input video</b>: (own) the input tokens at the queries' own screen footprint in every input frame, excluding the input object; (obj) the input object's tokens. Each: attention summed over the keys ÷ the keys' share of all tokens, 1 = even. (f0–2): the share of the queries' attention on the input video that falls on input frames 0–2.</small></th>
+  <th rowspan="2">Conclusion from this row alone</th>
+</tr>
+<tr class="sub">
+  <th class="k">kept</th><th class="l">lost</th><th class="c3">Ll9U</th><th class="c4">YMZw</th>
+  <th class="k">kept</th><th class="l">lost</th>
+  <th class="k">kept</th><th class="l">lost</th><th class="c3">Ll9U</th><th class="c4">YMZw</th>
+  <th class="k">kept</th><th class="l">lost</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+
+<section class="text">
+<h2>What the ledger adds up to</h2>
+<p class="claim">Blocks 1–5 localise the object at the requested spot in kept <em>and</em> in lost: the strongest readers of the input object overlap the requested footprint with IoU 0.2–0.6 in every generated frame, the hidden ones included (lost 0.33–0.62 at frames 16–20, kept 0.24–0.33). Lost goes wrong at blocks 6–7, where its readers leave the requested spot (IoU 0.1–0.2) for the position the clip will wrongly draw; kept's readers stay. So the early blocks are where localisation is established in both cases, and blocks 6–9 are where it is kept or overwritten.</p>
+<p class="claim">Three groups of blocks. Blocks 1–7 read position: the requested spot reads its own screen location in the input, concentrated on frame 0 in kept (block 3: 0.66 of it on frames 0–2) and smeared over all frames in lost (0.32). Blocks 10–26 read content: the drawn object reads the input object, strongest at 18, 22, 24, 15, 23, 13, 10, in that order in every case. Blocks 0, 8, 27, 28 do neither: the generated readers sit back at the input object's screen position and the read collapses.</p>
+<p class="claim lost">The camera-dependent placement is visible before block 10. At step 0, with pure noise in the generated video, the generated tokens that read the input object most leave the input object's screen position between blocks 6 and 9 (lost), 7 and 10 (YMZw) or 11 and 15 (Ll9U; split between the two footprints in between) and from then on overlap the place where the object will finally be drawn — right in kept, wrong in the three failures. Blocks 3–5 are not exonerated: their content feeds block 6, and that is where kept and the failures already differ (start-anchored vs current-input-anchored).</p>
+<p class="claim">Block 18 is where the two directions agree on the failure: normal strength, wrong target. Lost's requested spot sends 0.48 of its attention into the input (kept 0.55), localised (focus 0.58), but 14 tokens from the input object (0.4× on it); nothing reading the input object sits at the requested spot (0.4×), the readers sit at x ≈ 45 where the tower exits. Boosting block 18 would strengthen a placement already made.</p>
+<p class="claim">The E3K cut of block 18 (and 15–25) was applied correctly — 7800 hidden-frame queries, the input object's keys from the input mask, exact masked softmax on the real model, all steps and both CFG branches, tests passing — and the object was redrawn, not removed. The ledger shows why: six other blocks read the input object at 9–17× in kept, and the two-hop routes (object pooled across input frames; the object drawn in visible frames) were untouched.</p>
+</section>
+
+<section class="text">
+<h2>Scenario map</h2>
+<p class="small">The four scenarios against kept: (1) signal present but mislocalised, (2) no signal at the right spot, (3) signal at the right spot but weak, (4) the same at the early blocks. "Right spot" = the requested position. A = who reads the input object (E3R); B = what the requested spot reads (E3M, kept and lost only).</p>
+<div class="wrap"><table style="min-width: 760px">
+<thead><tr><th>Where</th><th>lost</th><th>Ll9U</th><th>YMZw</th></tr></thead>
+<tbody>
+<tr><td>Block 18, hidden frames</td><td><b>1</b> — A: a localised 7.4× signal 12 tokens from the spot (0.39× at it); B: 0.48 of attention into the input, localised, 14 tokens from the object</td><td><b>2</b> — A: peak 1.3×, 0.14× at the spot</td><td><b>2</b> — A: peak 1.6×, 0.10× at the spot (an edge signal at step 0, gone by step 10)</td></tr>
+<tr><td>Block 18, visible frames</td><td>1 vs the requested spot (reads 6.9× at the drawn spot, 2.8× at the requested); 3 if "spot" = where it draws (0.31 of kept)</td><td>1 (9.0× drawn / 3.4× requested); 3 (0.40 of kept)</td><td>1 (14.7× drawn / 3.3× requested); not weak (0.66 of kept)</td></tr>
+<tr><td>Blocks 3–7, hidden frames (4)</td><td>B: own-spot reading present but weaker (2.1–3.0× vs 3.9–4.7×), less focused, smeared over input frames — closest to 3, on the time axis. A: 2 (nothing at the spot; kept 1.2–1.8×)</td><td>A: 2</td><td>A: 2</td></tr>
+<tr><td>Blocks 3–7, visible frames (4)</td><td colspan="3">A: the early readers follow the input object's current position (lost x 28–32, Ll9U 32→44, YMZw 21→13) where kept's stay at the requested spot.</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="text">
+<h2>What to test next</h2>
+<dl>
+  <dt>Step-0 probe</dt><dd>One forward pass at step 0 with key maps at every block (~1 min on the L4) reads the placement directly: where do the block 6–10 readers sit? Swap the camera embedding between kept and lost, zero it, or edit the input, and watch the readers move. Ten probes ≈ 15 minutes.</dd>
+  <dt>E3Q, blocks 3–10</dt><dd>A position-defined cut of each generated token's view of its own screen position in the same-time input frame (and in frames 0–2), at blocks 3–5 and 6–10 as separate conditions, with a random control. No mask information. If the early anchoring causes the placement, the drift moves.</dd>
+  <dt>Full-route cut</dt><dd>Cut blocks 10–26's view of the input object <em>and</em> the visible-frame drawn object as keys. If the object still survives, the information arrives through x<sub>t</sub> across steps, and block-level attention is the wrong unit.</dd>
+</dl>
+</section>
+
+<section class="text">
+<h2>Provenance</h2>
+<dl>
+  <dt>Runs</dt><dd>E3M (28 Oct, region maps, kept and lost), E3S (29 Oct, the two candidates), E3K (29 Oct, the cuts), E3R (5 Nov, per-token maps, all four; videos byte-identical to E3M/E3S; per-token maps reproduce E3M's masses to 1e-4). All GCP L4, seed 0, 50 steps, CFG 5, conditional pass logged.</dd>
+  <dt>Tracks</dt><dd>SAM2.1 small, one video frame per latent frame, prompted with the input mask at frame 0.</dd>
+  <dt>Scripts</dt><dd><code>scripts/e3m/build_e3r.py</code>, <code>e3r_depth.py</code>, <code>e3m_scenarios_q.py</code>, <code>e3r_scenarios.py</code>, <code>build_ledger.py</code>; findings 27–32 in <code>docs/e3m_notes.md</code>.</dd>
+  <dt>Limits</dt><dd>Four cases, two with E3M maps. Data 2 uses a top-10% centroid over 3–10 frames per case. Everything here is observation; the causal tests are listed above.</dd>
+</dl>
+</section>
+</div>
+
+<div id="view-hops" hidden>
+<h1>Hops</h1>
+<p class="lede text">How far the input object's information travels inside one forward pass, counted in attention hops, for every token. The same four clips (E3R).</p>
+
+<section class="text">
+<h2>What a hop is, and which direction</h2>
+<p>In self-attention a token updates itself with a weighted sum of the <em>values</em> of the tokens it attends to. The attention weight a(t → j) is computed from t's query and j's key; the <em>information</em> moves the other way, from j (the key side) to t (the reader). So one hop = one block's attention carrying information from the tokens a reader looks at into that reader.</p>
+<dl>
+  <dt>Seed</dt><dd>A marker on the input object's tokens (the input mask, every input frame that shows it; kept 1455 tokens, lost 3699, Ll9U 2342, YMZw 2316). Information starts there and only there.</dd>
+  <dt>1 hop</dt><dd>After block b, token t holds Σ<sub>j</sub> a<sub>b</sub>(t → j)·seed<sub>j</sub>: how much of t's attention at block b landed on the input object. This is exactly the one-hop map of the ledger (Data 1), i.e. "who reads the input object". Readers can be anywhere: generated tokens (input → output) <em>and</em> input tokens (input → input: the object reading itself in other frames).</dd>
+  <dt>k hops</dt><dd>After blocks b<sub>1</sub> &lt; … &lt; b<sub>k</sub>: A<sub>b<sub>k</sub></sub> ⋯ A<sub>b<sub>1</sub></sub>·seed. Token t attended (at b<sub>k</sub>) to tokens that had attended (at b<sub>k−1</sub>) to … the input object. Between hops the information rides the residual stream unchanged. Each hop can cross either way between the two videos: input → output, output → output, output → input (an input token reading a generated one), input → input.</dd>
+  <dt>Averaging</dt><dd>T<sub>k</sub>(n) is the mean over the C(n, k) choices of k blocks among the first n, so values at different k are comparable; the 0.5-residual rollout is their binomial sum. All within one denoising step: nothing crosses from one step to the next here (that path, through x<sub>t</sub>, is not measured).</dd>
+  <dt>Scale</dt><dd>Multiples of the seed's share of all tokens: 1 = what an even spread of the marker would give every token.</dd>
+  <dt>Two-hop split</dt><dd>The 2-hop amount broken down by the region the <em>first</em> hop landed in: the generated object in visible frames, the generated object in hidden frames, the rest of the generated video, the input object itself (another input frame), the rest of the input. It names the intermediate station of each two-hop path. One of the five is not a separate entrance into the output: <b>via the input object</b> means an object token pooled the object from another input frame at the first hop and was then read directly at the second, the same edge the 1-hop count uses, weighted by that pooling. The other four are genuine second routes: the last hop reads tokens outside the input object (the input's near ring and background, or the output itself, where the information had already crossed at the first hop). All hops here are counted as attention edges, so these pooled paths sit at k = 2 like the others.</dd>
+</dl>
+<p class="small">Direction A throughout: the marker is on the input object as a <em>key</em>, and the maps count what reaches each <em>reader</em>. The opposite question — where a reader's attention goes — is direction B on the ledger (E3M maps) and is not a hop count.</p>
+</section>
+
+<section>
+<h2>Exactly k hops after the last block</h2>
+<div class="controls">
+  <label>Step</label><div class="seg" id="hop-step"></div>
+  <label>Region</label><div class="seg" id="hop-region"></div>
+</div>
+<figure><div class="chart" id="c-hops"></div>
+<figcaption>Mean over the region's tokens of the mass that arrived in exactly k hops (× the seed's share), after block 29, one line per case. A hop is one block's attention, and each input-object token is its own source, so a step between two object tokens (pooling across input frames) counts as a hop like any other. Hover for values. Ll9U and YMZw have no drawn object in the hidden frames (lines absent for that region). Hover for values.</figcaption></figure>
+<div class="wrap"><table id="t-hops" style="min-width: 900px"></table></div>
+</section>
+
+<section>
+<h2>The two-hop split</h2>
+<div class="controls"><label>Region</label><div class="seg" id="via-region"></div></div>
+<figure><div class="chart" id="c-via"></div><figcaption>The two-hop amount by the region the first hop landed in, after block 29, at the step chosen above. The five bars sum to the chart's k = 2. "Via the input object" is a path whose first hop went from one object token to another (pooling across input frames) and whose second hop is the direct read.</figcaption></figure>
+<h3>By block: which route is open at which depth</h3>
+<figure><div class="chart" id="c-viablk"></div><figcaption>The two-hop split for the hidden-frame region as it accumulates block by block (after block n, hops among blocks 0…n), kept and lost. The input-object route (the object pooled across its own frames, then read) dominates in kept from the first retrieving blocks.</figcaption></figure>
+</section>
+
+<section class="text">
+<h2>Reading</h2>
+<p class="claim">Kept's hidden drawn object receives the input object in short paths: 3.64× at one hop, 3.81× at two, 3.18× at three, decaying from there. Of the two-hop mass, 2.02 went through the input object itself (pooled across its frames, then read directly), 0.64 through the output background, 0.55 through the object already drawn in visible frames, 0.43 through other hidden-frame object tokens, 0.18 through the input's near ring and background. Lost's remnant: 0.46 at one hop, 0.70 at two, 0.82 at three — below even until the diffuse tail; its two-hop mass is 0.34 output background, 0.19 input object, 0.15 input rest, 0.02 drawn object. Lost's remnant gets 0.4× at one hop and climbs only to the ~0.8× every token gets by five or more hops — diffusion, not a route. Ll9U and YMZw have no hidden drawn object; at their reference footprint the profile is lost-like.</p>
+<p class="claim">The input object itself is the strongest receiver at every k (kept 18–20× at one hop, 9–10× at two): most of the marker circulates inside the input video before anything reaches the output. That is the first station of kept's main route, and it is intact in the failures too (lost 8×, Ll9U 12–14×, YMZw 11–13× at one hop).</p>
+</section>
+</div>
+
+<div id="view-viz" hidden>
+<h1>Visualizer</h1>
+<p class="lede text">The three ledger measurements per token, in the tile scheme of the earlier pages: top row the generated frames 0–20, bottom row the input frames 0–20, one tile per frame, colour = value on a log scale (≤ 1× even is blank). Hover a token for its value.</p>
+<div class="viewer">
+<div class="controls">
+  <label>Data</label><div class="seg" id="z-data"><button data-v="1" aria-pressed="true">1 · who reads the input object</button><button data-v="2">2 · strongest readers vs footprints (step 0)</button><button data-v="3">3 · what the requested spot reads</button></div>
+</div>
+<div class="controls">
+  <label>Case</label><div class="seg" id="z-case"></div>
+  <label>Step</label><div class="seg" id="z-step"></div>
+  <label>Block <span class="num" id="z-blk-n">18</span></label><input type="range" id="z-blk" min="0" max="29" value="18" aria-label="block">
+  <span id="z-q-wrap" hidden><label>Query</label><div class="seg" id="z-q"></div></span>
+</div>
+<p class="small" id="z-help"></p>
+<div class="tiles" id="z-tiles"></div>
+<div class="ramp"><span>≤ 1×</span><i></i><span>10×</span><span style="margin-left:auto">2000× (log scale)</span></div>
+<div class="legend2" id="z-legend"></div>
+<div class="tip" id="z-tip"></div>
+</div>
+</div>
+<div id="view-test1" hidden>
+<h1>Test 1: boost the first read of the input object</h1>
+<p class="lede text">At block 1 the generated frame-0 tokens sitting where the input's object is read the input object about 2.5× less in the failing cases than in kept. Lift that one read to kept's level and see whether the lost tower stops drifting.</p>
+<p class="facts">E3B · lost = Film_Animation vwTFMeeFads · block 1 · all 50 steps · both CFG passes · target 3.5× even · prereg/E3B.md</p>
+
+<section class="step"><div class="n">1</div><div>
+<h2>Good vs bad at block 1</h2>
+<p class="text">Who reads the input object (query = every generated token, key = the input object's tokens, × an average token). Generated frames only; the orange outline is where the input's object sits in input frame 0, the dotted green one where the input's object is in the same-numbered input frame, the solid black one where the clip finally draws it.</p>
+<div class="viewer" data-viewer="t1s1">
+<div class="controls"><label>Step</label><div class="seg" data-role="step"></div></div>
+<div class="tiles"></div>
+<div class="ramp"><span>≤ 1×</span><i></i><span>10×</span><span style="margin-left:auto">2000× (log scale)</span></div>
+<div class="legend2"><span style="--sw:#eb6834">input object's frame-0 position (test 1's queries)</span><span style="--sw:var(--c3)">input object's position, same-numbered frame</span><span style="--sw:var(--drawn)">drawn (final)</span></div>
+<div class="tip"></div>
+</div>
+<div class="wrap"><table id="t1-table"></table></div>
+<p class="claim">Same place, less of it: in both cases the strongest frame-0 readers sit on the input object's frame-0 position (IoU 0.8–1.0) with the same contrast over the rest of the frame (20–50×); lost's read there is 1.3–1.5× even against kept's 2.6–3.6×, and the gap persists in frames 1–3.</p>
+</div></section>
+
+<section class="step"><div class="n">2</div><div>
+<h2>The algorithm, and exactly what it touches</h2>
+<div class="text">
+<p>For each query t in Q (generated frame-0 tokens at the input object's frame-0 position) and each head h at block 1, the logits of the keys K (the input object's tokens, all input frames) are shifted by log s(t,h):</p>
+<div class="math">
+<math display="block"><mrow><msub><mi>p</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><munder><mo>∑</mo><mrow><mi>j</mi><mo>∈</mo><mi>K</mi></mrow></munder><msub><mi>a</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>→</mo><mi>j</mi><mo>)</mo></mrow></math>
+<math display="block"><mrow><msubsup><mi>a</mi><mi>h</mi><mo>′</mo></msubsup><mo>(</mo><mi>t</mi><mo>→</mo><mi>j</mi><mo>)</mo><mo>=</mo><mfrac><mrow><mi>exp</mi><mo>(</mo><msub><mi>ℓ</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>,</mo><mi>j</mi><mo>)</mo><mo>+</mo><mo>[</mo><mi>j</mi><mo>∈</mo><mi>K</mi><mo>]</mo><mo>·</mo><mi>log</mi><mspace width="0.2em"/><msub><mi>s</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo><mo>)</mo></mrow><mrow><munder><mo>∑</mo><msup><mi>j</mi><mo>′</mo></msup></munder><mi>exp</mi><mo>(</mo><msub><mi>ℓ</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>,</mo><msup><mi>j</mi><mo>′</mo></msup><mo>)</mo><mo>+</mo><mo>[</mo><msup><mi>j</mi><mo>′</mo></msup><mo>∈</mo><mi>K</mi><mo>]</mo><mo>·</mo><mi>log</mi><mspace width="0.2em"/><msub><mi>s</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo><mo>)</mo></mrow></mfrac></mrow></math>
+<math display="block"><mrow><msubsup><mi>p</mi><mi>h</mi><mo>′</mo></msubsup><mo>=</mo><mfrac><mrow><mi>s</mi><mspace width="0.1em"/><mi>p</mi></mrow><mrow><mi>s</mi><mspace width="0.1em"/><mi>p</mi><mo>+</mo><mn>1</mn><mo>−</mo><mi>p</mi></mrow></mfrac><mo>=</mo><msup><mi>m</mi><mo>*</mo></msup><mspace width="1.5em"/><mo>⇒</mo><mspace width="1.5em"/><msub><mi>s</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mi>max</mi><mo>(</mo><mn>1</mn><mo>,</mo><mfrac><mrow><msup><mi>m</mi><mo>*</mo></msup><mo>(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo>)</mo></mrow><mrow><mi>p</mi><mo>(</mo><mn>1</mn><mo>−</mo><msup><mi>m</mi><mo>*</mo></msup><mo>)</mo></mrow></mfrac><mo>)</mo></mrow></math>
+<math display="block"><mrow><msup><mi>m</mi><mo>*</mo></msup><mo>=</mo><msup><mi>r</mi><mo>*</mo></msup><mo>·</mo><mfrac><mrow><mo>|</mo><mi>K</mi><mo>|</mo></mrow><mi>N</mi></mfrac><mo>,</mo><mspace width="1em"/><msup><mi>r</mi><mo>*</mo></msup><mo>=</mo><mn>3.5</mn><mo>,</mo><mspace width="1em"/><mi>N</mi><mo>=</mo><mn>65,520</mn><mo>,</mo><mspace width="1em"/><mo>|</mo><mi>K</mi><mo>|</mo><mo>=</mo><mn id="t1-K"></mn><mo>,</mo><mspace width="1em"/><msup><mi>m</mi><mo>*</mo></msup><mo>=</mo><mn id="t1-mstar"></mn></mrow></math>
+</div>
+<p class="small">t ranges over Q, the generated frame-0 tokens at the input object's frame-0 position; K is the input object's tokens in every input frame; ℓ<sub>h</sub>(t, j) = q<sub>h</sub>(t)·k<sub>h</sub>(j)/√d is the model's own logit; a′ is the attention actually used at block 1 for those queries. For every other query a′ = a.</p>
+<p>Exact softmax recomputed for those queries only; no reference information enters: Q and K both come from the input mask.</p>
+</div>
+<div class="viewer" data-viewer="t1s2">
+<div class="controls"><label>Step</label><div class="seg" data-role="step"></div></div>
+<div class="tiles"></div>
+<div class="legend2"><span style="--sw:rgba(235,104,52,0.5)">affected: the queries (lifted)</span><span style="--sw:var(--soft)">unaffected: every other token</span></div>
+<div class="tip"></div>
+</div>
+<div class="wrap"><table id="t1-effect"></table></div>
+<p class="small text">Computed on the E3R maps: p per query is the head-averaged mass read off the one-hop map (value × the keys' share); the run uses the per-head p, so the per-head factors differ from the medians shown.</p>
+</div></section>
+
+<section class="step"><div class="n">3</div><div>
+<h2>Result</h2>
+<p class="text">The clips, played together: what the model is given, what was asked for, what the unboosted run drew, and (when it lands) what the boosted run draws. Kept is there for the eye.</p>
+<div class="videos" id="t1-videos"></div>
+<div id="t1-result" class="pending">The boosted clip has not landed yet.</div>
+</div></section>
+</div>
+
+<div id="view-test2" hidden>
+<h1>Test 2: localise and lift the early read</h1>
+<p class="lede text">In every generated frame after the first, find the one contiguous structure of tokens that reads the input object, lift its reading to 7× even without changing its shape, and flatten the rest of the frame — at blocks 2 and 3, during the first ten denoising steps only.</p>
+<p class="facts">E3B · lost · blocks 2–3 · steps 0–9 · both CFG passes · target 7× even · rest ≤ 1× even · seeds 0.5 × peak and ≥ 1 × even · growth 0.2 × peak · structure mean ≥ 1 × even before the lift</p>
+
+<section class="step"><div class="n">1</div><div>
+<h2>Good vs bad at blocks 2 and 3</h2>
+<p class="text">Same map as test 1, at the two blocks this test acts on. Outlines: requested footprint (dashed grey), input object's position in the same-numbered frame (dotted green), drawn (solid black).</p>
+<div class="viewer" data-viewer="t2s1">
+<div class="controls"><label>Step</label><div class="seg" data-role="step"></div><label>Block</label><div class="seg" data-role="block"></div></div>
+<div class="tiles"></div>
+<div class="ramp"><span>≤ 1×</span><i></i><span>10×</span><span style="margin-left:auto">2000× (log scale)</span></div>
+<div class="tip"></div>
+</div>
+<div class="wrap"><table id="t2-table"></table></div>
+<p class="claim">Kept reads the input object at one spot per frame from block 2 on, 2–14× even, fading with the frame index; lost reads it 0.2–2.2× with a flatter, larger spread.</p>
+</div></section>
+
+<section class="step"><div class="n">2</div><div>
+<h2>The algorithm, and exactly what it touches</h2>
+<div class="text">
+<p>Per generated frame f ≥ 1, at each call (block 2 or 3, step ≤ 9, either CFG pass), on the frame's 30×52 grid:</p>
+<div class="math">
+<math display="block"><mrow><mi>ε</mi><mo>=</mo><mfrac><mrow><mo>|</mo><mi>K</mi><mo>|</mo></mrow><mi>N</mi></mfrac><mo>,</mo><mspace width="1em"/><mi>p</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mfrac><mn>1</mn><mi>H</mi></mfrac><munder><mo>∑</mo><mi>h</mi></munder><msub><mi>p</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo><mo>,</mo><mspace width="1em"/><msub><mi>P</mi><mi>f</mi></msub><mo>=</mo><munder><mo>max</mo><mrow><mi>t</mi><mo>∈</mo><mi>f</mi></mrow></munder><mi>p</mi><mo>(</mo><mi>t</mi><mo>)</mo></mrow></math>
+<math display="block"><mrow><msubsup><mi>S</mi><mi>f</mi><mn>0</mn></msubsup><mo>=</mo><mo>{</mo><mi>t</mi><mo>∈</mo><mi>f</mi><mo>:</mo><mi>p</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>≥</mo><mi>max</mi><mo>(</mo><mi>α</mi><msub><mi>P</mi><mi>f</mi></msub><mo>,</mo><mi>ε</mi><mo>)</mo><mo>}</mo><mo>,</mo><mspace width="1em"/><msub><mi>G</mi><mi>f</mi></msub><mo>=</mo><mo>{</mo><mi>t</mi><mo>∈</mo><mi>f</mi><mo>:</mo><mi>p</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>≥</mo><mi>β</mi><msub><mi>P</mi><mi>f</mi></msub><mo>}</mo><mo>,</mo><mspace width="1em"/><mi>α</mi><mo>=</mo><mn>0.5</mn><mo>,</mo><mspace width="0.5em"/><mi>β</mi><mo>=</mo><mn>0.2</mn></mrow></math>
+<math display="block"><mrow><msub><mi>S</mi><mi>f</mi></msub><mo>=</mo><munder><mrow><mi>arg</mi><mo></mo><mi>max</mi></mrow><mrow><mi>C</mi><mo>∈</mo><mi>comp</mi><mo>(</mo><msub><mi>G</mi><mi>f</mi></msub><mo>)</mo><mo>,</mo><mspace width="0.3em"/><mi>C</mi><mo>∩</mo><msubsup><mi>S</mi><mi>f</mi><mn>0</mn></msubsup><mo>≠</mo><mi>∅</mi></mrow></munder><mspace width="0.3em"/><munder><mo>∑</mo><mrow><mi>t</mi><mo>∈</mo><mi>C</mi></mrow></munder><mi>p</mi><mo>(</mo><mi>t</mi><mo>)</mo><mspace width="1.5em"/><mtext>(8-connected components)</mtext></mrow></math>
+<math display="block"><mrow><mtext>lift only if</mtext><mspace width="0.5em"/><mfrac><mn>1</mn><mrow><mo>|</mo><msub><mi>S</mi><mi>f</mi></msub><mo>|</mo></mrow></mfrac><munder><mo>∑</mo><mrow><mi>t</mi><mo>∈</mo><msub><mi>S</mi><mi>f</mi></msub></mrow></munder><mi>p</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>≥</mo><mi>ε</mi><mo>;</mo><mspace width="1.5em"/><msub><mi>s</mi><mrow><mi>f</mi><mo>,</mo><mi>h</mi></mrow></msub><mo>=</mo><mi>min</mi><mo>{</mo><mi>s</mi><mo>≥</mo><mn>1</mn><mo>:</mo><mfrac><mn>1</mn><mrow><mo>|</mo><msub><mi>S</mi><mi>f</mi></msub><mo>|</mo></mrow></mfrac><munder><mo>∑</mo><mrow><mi>t</mi><mo>∈</mo><msub><mi>S</mi><mi>f</mi></msub></mrow></munder><mfrac><mrow><mi>s</mi><mspace width="0.1em"/><msub><mi>p</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo></mrow><mrow><mi>s</mi><mspace width="0.1em"/><msub><mi>p</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo><mo>+</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo></mrow></mfrac><mo>=</mo><mn>7</mn><mi>ε</mi><mo>}</mo></mrow></math>
+<math display="block"><mrow><mtext>lower:</mtext><mspace width="0.5em"/><mi>t</mi><mo>∈</mo><mi>f</mi><mo>∖</mo><msub><mi>S</mi><mi>f</mi></msub><mo>,</mo><mspace width="0.3em"/><msub><mi>p</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo><mo>&gt;</mo><mi>ε</mi><mo>:</mo><mspace width="0.5em"/><msub><mi>s</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mfrac><mrow><mi>ε</mi><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mi>h</mi></msub><mo>)</mo></mrow><mrow><msub><mi>p</mi><mi>h</mi></msub><mo>(</mo><mn>1</mn><mo>−</mo><mi>ε</mi><mo>)</mo></mrow></mfrac><mo>≤</mo><mn>1</mn><mspace width="1.5em"/><mtext>so that</mtext><mspace width="0.5em"/><msubsup><mi>p</mi><mi>h</mi><mo>′</mo></msubsup><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mi>ε</mi></mrow></math>
+</div>
+<p class="small">Every s is applied as a shift of log s on the logits of the keys in K for that query and head (the same a′ as in test 1). Frames with no seed, or with a structure whose mean is below ε, are untouched; so are frame 0, the input video, blocks other than 2–3, and steps after 9.</p>
+<p>Below, the selection run for real on the E3R maps of the lost clip (and kept for comparison): orange = the structure that would be lifted, blue = the tokens that would be lowered, grey = untouched. Under each tile: the structure's reading before → after (× even) and the factor s.</p>
+</div>
+<div class="viewer" data-viewer="t2s2">
+<div class="controls"><label>Case</label><div class="seg" data-role="case"></div><label>Step</label><div class="seg" data-role="step"></div><label>Block</label><div class="seg" data-role="block"></div></div>
+<div class="tiles"></div>
+<div class="legend2"><span style="--sw:rgba(235,104,52,0.55)">lifted structure</span><span style="--sw:rgba(42,120,214,0.55)">lowered to 1× even</span><span style="--sw:var(--soft)">untouched</span></div>
+<div class="tip"></div>
+</div>
+<div class="wrap"><table id="t2-effect"></table></div>
+<p class="claim lost" id="t2-warning"></p>
+</div></section>
+
+<section class="step"><div class="n">3</div><div>
+<h2>Result</h2>
+<p class="text">The clips, played together.</p>
+<div class="videos" id="t2-videos"></div>
+<div id="t2-result" class="pending">The clip has not landed yet.</div>
+</div></section>
+</div>
+</main>
+
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const KEY = new Set([0, 1, 3, 4, 6, 7, 8, 10, 13, 15, 18, 22, 24, 27, 28]);
+const SAME = new Set([0, 8, 27, 28]);
+const f1 = v => v == null ? "–" : v.toFixed(1);
+const f2 = v => v == null ? "–" : v.toFixed(2);
+const bar = (v, max, color) => `<span class="bar" style="width:${Math.max(2, Math.min(1, v / max) * 60)}px;background:${color}"></span>`;
+function render(mode) {
+  const tb = document.querySelector("#ledger tbody");
+  const C = ["kept", "lost", "Ll9U", "YMZw"];
+  tb.innerHTML = D.rows.filter(r => mode === "all" || KEY.has(r.block)).map(r => {
+    const cls = SAME.has(r.block) ? "same" : r.read.kept >= 8 ? "hi" : "";
+    const d1 = C.map(c => `<td class="num">${bar(r.read[c], 22, "var(--" + ({kept: "kept", lost: "lost", Ll9U: "c3", YMZw: "c4"})[c] + ")")}${f1(r.read[c])}</td>`).join("");
+    const d1b = ["kept", "lost"].map(c => `<td class="num">${f1(r.atRequested[c])}</td>`).join("");
+    const SIDE = {moved: "drawn pos", input: "input-obj pos", tie: "tie"};
+    const d2 = C.map(c => { const s = r.side[c], j = r.iou[c];
+      return `<td class="num"><span class="chip ${s === "moved" ? "mv" : "in"}">${SIDE[s]}</span><br><small>${f2(j.drawn)} / ${f2(j.input)} / ${f2(j.requested)}</small></td>`; }).join("");
+    const d3 = ["kept", "lost"].map(c => `<td class="num">own <b>${f1(r.own[c])}×</b><br>obj <b>${f1(r.onObject[c])}×</b><br><small>f0–2 ${f2(r.start[c])}</small></td>`).join("");
+    return `<tr class="${cls}"><td class="blk">${r.block}</td><td class="role">${r.role || ""}</td>${d1}${d1b}${d2}${d3}<td class="conc">${r.conclusion}</td></tr>` +
+      `<tr class="ev"><td colspan="15"><div class="evrow" data-block="${r.block}"></div></td></tr>`;
+  }).join("");
+  if (window.EV_READY) renderEvidence();
+}
+document.getElementById("filter").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#filter button").forEach(x => x.setAttribute("aria-pressed", x === b)); render(b.dataset.v); });
+render("key");
+
+
+// ---------- evidence sub-rows: the tiles that show each row's claim
+async function evTile(spriteName, row, col, caseName, f, {fill, outlines, caption}) {
+  if (!LUT) lut();
+  const img = await sprite(spriteName);
+  const t = document.createElement("div"); t.className = "evtile";
+  const cv = document.createElement("canvas"); cv.width = WZ * 2; cv.height = HZ * 2; const ctx = cv.getContext("2d");
+  const id = ctx.createImageData(WZ * 2, HZ * 2), px = new Uint8Array(HZ * WZ);
+  for (let y = 0; y < HZ; y++) for (let x = 0; x < WZ; x++) {
+    const p = img.data[((row * HZ + y) * img.width + col * WZ + x) * 4]; px[y * WZ + x] = p; const c = LUT[p];
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const o = ((y * 2 + dy) * WZ * 2 + x * 2 + dx) * 4; id.data[o] = c[0]; id.data[o + 1] = c[1]; id.data[o + 2] = c[2]; id.data[o + 3] = 255; } }
+  ctx.putImageData(id, 0, 0);
+  if (fill) { const N = fill(px); if (N > 0) { const thr = Math.max(1, Array.from(px).sort((a, b) => b - a)[N - 1]); ctx.fillStyle = "rgba(235,104,52,0.45)";
+    for (let i = 0; i < HZ * WZ; i++) if (px[i] >= thr) ctx.fillRect((i % WZ) * 2, Math.floor(i / WZ) * 2, 2, 2); } }
+  for (const [bits, color, dash, perFrame] of outlines) outline(ctx, bits, perFrame ? 0 : f, color, dash);
+  t.appendChild(cv); t.insertAdjacentHTML("beforeend", `<span class="c">${caption}</span>`);
+  return t;
+}
+function evGroup(label, tiles) { const g = document.createElement("div"); g.className = "evgroup"; g.innerHTML = `<div class="evlab">${label}</div>`; tiles.forEach(t => g.appendChild(t)); return g; }
+async function renderEvidence() {
+  for (const el of document.querySelectorAll(".evrow")) {
+    const b = +el.dataset.block, r = D.rows[b], E = r.evidence; if (!E) continue;
+    el.innerHTML = "";
+    const outl = c => [[masks[c].ref, css("--ref"), [3, 2]], [masks[c].input, css("--c3"), [1, 2]], [masks[c].drawn, css("--drawn")]];
+    const role = r.role || "";
+    let tiles = [], label = "", why = "";
+    if (role === "retrieval") {
+      for (const c of ["kept", "lost"]) tiles.push(await evTile(`${c}_key_s10.png`, b, E.d1.hiddenFrame, c, E.d1.hiddenFrame,
+        {outlines: outl(c), caption: `${c} · hidden frame ${E.d1.hiddenFrame}<br>requested spot reads the input object <b>${f1(c === "kept" ? E.d1.keptHidden : E.d1.lostHidden)}×</b>`}));
+      label = "Data 1 · step 10"; why = "the hidden frame where kept's requested spot reads the input object most; lost's reads nothing there";
+    } else if (role === "anchoring" && E.d3.kept && E.d3.lost) {
+      for (const c of ["kept", "lost"]) { const Z = VZ.cases[c].d3, t = E.d3[c].frame;
+        tiles.push(await evTile(`${c}_d3_s10.png`, b * Z.rowsPerBlock, FZ + t, c, t,
+          {outlines: [[masks[c].input, css("--drawn")], [masks[c].footUnion, css("--kept"), [3, 2], true]],
+           caption: `${c} · input frame ${t}<br>${(E.d3[c].share * 100).toFixed(0)}% of the requested spot's input reading · own spot ${f1(r.own[c])}×`})); }
+      label = "Data 3 · step 10"; why = "what the requested spot (hidden frames) reads in the input: its own screen position (dashed), concentrated on frame 0 in kept, smeared in lost";
+    } else if ((role === "placement" || role === "same-position") && E.d2 && E.d2kept) {
+      for (const [c, X] of [["kept", E.d2kept], ["lost", E.d2]]) { const f = X.frame, V = VZ.cases[c];
+        tiles.push(await evTile(`${c}_key_s0.png`, b, f, c, f,
+          {fill: () => Math.max(V.tokens.drawn[f], V.tokens.input[f]), outlines: outl(c),
+           caption: `${c} · frame ${f} · strongest readers tinted<br>IoU drawn <b>${X.drawn.toFixed(2)}</b> · input-obj pos <b>${X.input.toFixed(2)}</b>`})); }
+      label = "Data 2 · step 0"; why = role === "placement" ? "where the strongest readers of the input object sit before anything is drawn: on the final drawn position (moved) or on the input object's screen position" : "readers back on the input object's screen position in lost";
+    } else {
+      for (const c of ["kept", "lost"]) tiles.push(await evTile(`${c}_key_s10.png`, b, E.d1.visibleFrame, c, E.d1.visibleFrame,
+        {outlines: outl(c), caption: `${c} · frame ${E.d1.visibleFrame}<br>drawn object reads the input object <b>${f1(c === "kept" ? E.d1.keptVisible : E.d1.lostVisible)}×</b>`}));
+      label = "Data 1 · step 10"; why = "the visible frame where kept's and lost's drawn objects differ most in reading the input object";
+    }
+    el.appendChild(evGroup(label, tiles));
+    el.insertAdjacentHTML("beforeend", `<div class="evwhy">${why}</div>`);
+  }
+}
+
+// ---------- step 3: the clips, played together
+const CLIPS = (D.plan.clips || []);
+function videoRow(el, items) {
+  el.innerHTML = `<div class="vctl"><button data-act="play">play all</button><button data-act="pause">pause</button><button data-act="restart">restart</button><span class="small">81 frames; the hidden latent frames are 15–20 (video frames 57–80)</span></div>` +
+    items.map(v => `<figure><video src="${v.file}" muted loop playsinline preload="metadata"></video><figcaption><b>${v.title}</b> — ${v.note}</figcaption></figure>`).join("");
+  el.querySelector(".vctl").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+    el.querySelectorAll("video").forEach(v => { if (b.dataset.act === "play") v.play(); else if (b.dataset.act === "pause") v.pause(); else { v.currentTime = 0; v.play(); } }); });
+}
+const BASE = [{file: "lost_input.mp4", title: "input", note: "what the model is given (the input camera pans from latent frame ~6)"},
+              {file: "lost_requested.mp4", title: "requested view", note: "the dataset's video from the target camera (holds still)"},
+              {file: "lost_baseline.mp4", title: "baseline (unboosted)", note: "E3R lost clip: the tower slides right and leaves"}];
+videoRow(document.getElementById("t1-videos"), [...BASE, ...CLIPS.filter(c => c.test === 1), {file: "kept_baseline.mp4", title: "kept, for the eye", note: "the case that works (different scene)"}]);
+videoRow(document.getElementById("t2-videos"), [...BASE, ...CLIPS.filter(c => c.test === 2), {file: "kept_baseline.mp4", title: "kept, for the eye", note: "the case that works (different scene)"}]);
+
+
+// ---------- step 3: results against the baseline
+function resultBlock(id, key, label) {
+  const R = D.plan.results.clips, el = document.getElementById(id);
+  if (!R || !R[key] || !R.baseline) return;
+  const B = R.baseline, X = R[key];
+  el.className = ""; el.innerHTML = "";
+  const o = (c, k) => c.outcome[k];
+  const verdict = (o(X, "iouVisible") - o(B, "iouVisible") >= 0.15 && o(X, "hiddenWithObject") - o(B, "hiddenWithObject") >= 2);
+  el.innerHTML += `<p class="claim ${verdict ? "" : "lost"}"><b>${verdict ? "Helps" : "Does not help"}</b> by the pre-registered rule (both clauses needed) (IoU over frames 4–14 up by ≥ 0.15 and ≥ 2 more hidden frames with the object): IoU ${fp(o(B, "iouVisible"))} → ${fp(o(X, "iouVisible"))}, hidden frames with the object ${o(B, "hiddenWithObject")} → ${o(X, "hiddenWithObject")} of 6, last frame with the object ${o(B, "lastFrameDrawn")} → ${o(X, "lastFrameDrawn")}.</p>`;
+  const fr = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20];
+  const P = D.plan.psnr, pk = key === "boost1" ? "test 1" : "test 2";
+  el.innerHTML += `<h3>Is the clip actually different? Frames and pixel difference against the baseline</h3>` +
+    `<p class="small">Rows: baseline, test 1, test 2 at latent frames 0, 2, 4, … 20 (video frames 0, 8, 16, … 80). Calibration: the same clip saved twice gives 99 dB, a different scene 10 dB; 23 dB is plainly visible, 30 dB a clear but smaller change.</p>` +
+    `<div class="wrap"><img src="e3b_strip.jpg" alt="baseline, test 1 and test 2 frames side by side" style="display:block;max-width:none;height:180px"></div>`;
+  el.innerHTML += `<h3>Where the object is drawn (SAM2 track), baseline vs ${label}</h3><div class="wrap"><table>` +
+    `<tr><th>latent frame</th>${fr.map(f => `<th>${f}${X.hidden.includes(f) ? "·h" : ""}</th>`).join("")}</tr>` +
+    (P ? `<tr><td>PSNR of ${label} vs baseline (dB)</td>${fr.map(f => `<td>${P.psnr[pk][f].toFixed(1)}</td>`).join("")}</tr>` : "") +
+    [["IoU with the requested footprint", "iouRequested", fp], ["drawn tokens", "drawn", v => v], ["x-centre of the drawn object", "xDrawn", v => v == null ? "–" : v.toFixed(1)]].flatMap(([lab, k, f]) =>
+      [[B, "baseline"], [X, label]].map(([c, n]) => `<tr><td>${n} · ${lab}</td>${fr.map(i => `<td>${f(c.track[i][k])}</td>`).join("")}</tr>`)).join("") + `</table></div>`;
+  const bl = [1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 15, 18, 22, 24];
+  const A = (D.plan.audits || {})[key];
+  if (A) {
+    el.innerHTML += `<h3>Did the algorithm do what it says? The audit inside the boosted kernel (${A.condition}, ${A.calls} boosted calls${A.skipped ? `, ${A.skipped} skipped: no frame qualified` : ""})</h3><div class="wrap"><table>` +
+      `<tr><th></th><th>before</th><th>after</th><th>target</th></tr>` +
+      `<tr><td>chosen queries' mass on the input object's keys (head-averaged, mean over calls)</td><td>${A.chosenBefore.toFixed(3)}</td><td>${A.chosenAfter.toFixed(3)} <span class="small">(per query ${A.afterMin.toFixed(3)}–${A.afterMax.toFixed(3)})</span></td><td>${A.targetMass.toFixed(3)} per head</td></tr>` +
+      (A.restBefore != null ? `<tr><td>lowered rest of the frame</td><td>${A.restBefore.toFixed(3)}</td><td>${A.restAfter.toFixed(3)}</td><td>≤ ${A.restMass.toFixed(3)}</td></tr>` : "") +
+      `<tr><td>chosen queries per call</td><td colspan="3">${A.nChosen[0]}–${A.nChosen[1]}${A.structures ? ` in ${A.structures.toFixed(1)} structures on average` : ""}</td></tr>` +
+      `</table></div><p class="small">Measured through the boosted attention itself with indicator values, at every boosted call (step × CFG pass × block), and written to the clip's meta.json. The logged maps cannot show this (they recompute from q and k).</p>`;
+  }
+  el.innerHTML += `<h3>Did the readers move? Data 2 at step 0 (IoU of the top readers with the requested footprint, mean over frames 1–20)</h3><div class="wrap"><table>` +
+    `<tr><th>block</th>${bl.map(b => `<th>${b}</th>`).join("")}</tr>` +
+    [[B, "baseline"], [X, label]].map(([c, n]) => `<tr><td>${n}</td>${bl.map(b => `<td>${fp(c.data2["0"][b].requested)}</td>`).join("")}</tr>`).join("") + `</table></div>`;
+  el.innerHTML += `<h3>Did the read get stronger? Data 1 at step 10, × even</h3><div class="wrap"><table>` +
+    `<tr><th>block</th>${bl.map(b => `<th>${b}</th>`).join("")}</tr>` +
+    [["frame 0, at the input object's position", "frame0AtPos"], ["requested footprint, frames 1–14", "requestedVisible"], ["requested footprint, hidden frames 15–20", "requestedHidden"]].flatMap(([lab, k]) =>
+      [[B, "baseline"], [X, label]].map(([c, n]) => `<tr><td>${n} · ${lab}</td>${bl.map(b => `<td>${fp(c.data1["10"][b][k])}</td>`).join("")}</tr>`)).join("") + `</table></div>` +
+    `<p class="small">The logged map at the boosted block itself is recomputed from q and k and so shows the unboosted attention there; every later block reflects the boost's effect. "Data 1 / Data 2" are defined on the ledger tab.</p>`;
+}
+resultBlock("t1-result", "boost1", "test 1");
+resultBlock("t2-result", "boost2", "test 2");
+
+// ---------- pages
+function route() {
+  const want = (location.hash || "#ledger").slice(1), v = ["hops", "viz", "test1", "test2"].includes(want) ? want : "ledger";
+  for (const name of ["ledger", "hops", "viz", "test1", "test2"]) document.getElementById("view-" + name).hidden = v !== name;
+  document.querySelectorAll("nav.views a").forEach(a => a.setAttribute("aria-current", a.dataset.view === v ? "page" : "false"));
+}
+addEventListener("hashchange", route); route();
+
+// ---------- hops
+const HOPS = D.hops, COL = {kept: "var(--kept)", lost: "var(--lost)", Ll9U: "var(--c3)", YMZw: "var(--c4)"};
+const fmt = v => (v == null || Number.isNaN(v)) ? "–" : (Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
+function niceTicks(max, n) { const raw = max / n, p = Math.pow(10, Math.floor(Math.log10(raw))), s = [1, 2, 2.5, 5, 10].find(k => k * p >= raw) * p;
+  const out = []; for (let t = 0; t <= max + 1e-9; t += s) out.push(+t.toFixed(6)); return out; }
+function lineChart(el, {x, series, yLabel, xLabel, yMax, xTicks}) {
+  const Wd = 960, Ht = 300, m = {t: 16, r: 16, b: 38, l: 48};
+  const vals = series.flatMap(s => s.values.filter(v => v != null && !Number.isNaN(v)));
+  const ymax = yMax ?? Math.max(1, ...vals) * 1.08;
+  const sx = i => m.l + (Wd - m.l - m.r) * (x.length > 1 ? i / (x.length - 1) : 0.5);
+  const sy = v => m.t + (Ht - m.t - m.b) * (1 - v / ymax);
+  const ticks = niceTicks(ymax, 5);
+  let g = `<svg viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="${yLabel}">`;
+  g += `<g class="grid">` + ticks.map(t => `<line x1="${m.l}" x2="${Wd - m.r}" y1="${sy(t)}" y2="${sy(t)}"/>`).join("") + `</g>`;
+  g += ticks.map(t => `<text x="${m.l - 6}" y="${sy(t) + 4}" text-anchor="end">${t}</text>`).join("");
+  const xt = xTicks ?? x.map((_, i) => i).filter(i => i % Math.ceil(x.length / 15) === 0);
+  g += xt.map(i => `<text x="${sx(i)}" y="${Ht - m.b + 16}" text-anchor="middle">${x[i]}</text>`).join("");
+  g += `<text x="${(m.l + Wd - m.r) / 2}" y="${Ht - 6}" text-anchor="middle">${xLabel}</text>`;
+  g += `<text transform="translate(12 ${(m.t + Ht - m.b) / 2}) rotate(-90)" text-anchor="middle">${yLabel}</text>`;
+  for (const s of series) {
+    const pts = s.values.map((v, i) => (v == null || Number.isNaN(v)) ? null : [sx(i), sy(Math.min(v, ymax))]);
+    let d = "", pen = false;
+    pts.forEach(p => { if (!p) { pen = false; return; } d += (pen ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); pen = true; });
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" ${s.dash ? 'stroke-dasharray="5 4"' : ""} stroke-linejoin="round"/>`;
+    pts.forEach(p => { if (p) g += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${s.color}" stroke="var(--surface)" stroke-width="1.5"/>`; });
+  }
+  g += `<g class="axis"><line x1="${m.l}" x2="${Wd - m.r}" y1="${sy(0)}" y2="${sy(0)}"/></g>`;
+  g += `<line class="xh" x1="0" x2="0" y1="${m.t}" y2="${Ht - m.b}" stroke="var(--muted)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  g += `<rect x="${m.l}" y="${m.t}" width="${Wd - m.l - m.r}" height="${Ht - m.t - m.b}" fill="transparent" class="hit"/></svg>`;
+  el.innerHTML = g + `<div class="tip"></div><div class="legend2">` + series.map(s => `<span class="${s.dash ? "dash" : ""}" style="--sw:${s.color}">${s.name}</span>`).join("") + `</div>`;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), xh = el.querySelector(".xh");
+  el.querySelector(".hit").addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * Wd / r.width;
+    const i = Math.round((px - m.l) / (Wd - m.l - m.r) * (x.length - 1)); if (i < 0 || i >= x.length) return;
+    xh.setAttribute("x1", sx(i)); xh.setAttribute("x2", sx(i)); xh.setAttribute("visibility", "visible");
+    tip.style.display = "block"; tip.innerHTML = `<b>${xLabel} ${x[i]}</b><br>` + series.map(s => `${s.name}: ${fmt(s.values[i])}`).join("<br>");
+    const er = el.getBoundingClientRect(); tip.style.left = Math.min(e.clientX - er.left + 12, er.width - tip.offsetWidth - 4) + "px"; tip.style.top = (e.clientY - er.top - 10) + "px"; });
+  el.querySelector(".hit").addEventListener("mouseleave", () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); });
+}
+function seg(el, items, value, onchange) {
+  el.innerHTML = items.map(([v, lab]) => `<button data-v="${v}" aria-pressed="${String(v) === String(value)}">${lab}</button>`).join("");
+  el._onchange = onchange;
+  if (!el.dataset.bound) { el.dataset.bound = "1"; el.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+    el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); el._onchange(b.dataset.v); }); }
+}
+const segValue = el => el.querySelector('[aria-pressed="true"]').dataset.v;
+const CASES = Object.keys(HOPS.cases);
+const K = [...Array(30).keys()].map(k => k + 1);
+function drawHops() {
+  const step = segValue(document.getElementById("hop-step")), region = segValue(document.getElementById("hop-region"));
+  const series = CASES.map(c => ({name: c, color: COL[c], values: HOPS.cases[c].byStep[step].hops[region]})).filter(s => s.values.some(v => v != null));
+  lineChart(document.getElementById("c-hops"), {x: K, series, yLabel: "mass in exactly k hops (× even)", xLabel: "hops k", xTicks: [0, 1, 2, 3, 4, 5, 7, 9, 11, 14, 19, 24, 29]});
+  const ks = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 30];
+  const t = document.getElementById("t-hops");
+  t.innerHTML = `<tr><th>region · case</th>${ks.map(k => `<th>k=${k}</th>`).join("")}<th>tokens</th></tr>` +
+    HOPS.regions.flatMap(r => CASES.map(c => { const v = HOPS.cases[c].byStep[step].hops[r]; if (!v.some(x => x != null)) return "";
+      const hi = r === region ? ' style="font-weight:600"' : "";
+      return `<tr${hi}><td>${r} · <span style="color:${COL[c]}">${c}</span></td>${ks.map(k => `<td class="num">${fmt(v[k - 1])}</td>`).join("")}<td class="num">${HOPS.cases[c].tokens[r]}</td></tr>`; })).join("");
+  drawVia();
+}
+function drawVia() {
+  const step = segValue(document.getElementById("hop-step")), region = segValue(document.getElementById("via-region"));
+  const cases = CASES.filter(c => HOPS.cases[c].byStep[step].via[region].some(v => v != null));
+  const LAB = HOPS.via;
+  const via = cases.map(c => HOPS.cases[c].byStep[step].via[region]);
+  const Wd = 960, bh = 14, rowH = bh * cases.length + 12, Ht = 5 * rowH + 10, vmax = Math.max(0.3, ...via.flat().filter(v => v != null)) * 1.1;
+  let g = `<svg viewBox="0 0 ${Wd} ${Ht}">`;
+  LAB.forEach((lab, j) => { const y = 6 + j * rowH;
+    g += `<text x="0" y="${y + rowH / 2}" style="fill:var(--fg)">${lab}</text>`;
+    cases.forEach((c, i) => { const v = via[i][j] ?? 0, w = 560 * v / vmax;
+      g += `<rect x="300" y="${y + i * bh + 1}" width="${Math.max(0, w)}" height="${bh - 3}" rx="3" fill="${COL[c]}"/><text x="${304 + w}" y="${y + i * bh + 11}">${fmt(v)}</text>`; }); });
+  document.getElementById("c-via").innerHTML = g + `</svg><div class="legend2">` + cases.map(c => `<span style="--sw:${COL[c]}">${c}</span>`).join("") + `</div>`;
+  // by block, hidden-frame region (drawn for kept/lost; reference footprint if the region is the reference)
+  const key = region === "reference, hidden" ? "reference, hidden" : "drawn, hidden";
+  const series = [];
+  ["kept", "lost"].forEach(c => { const vb = HOPS.cases[c].byStep[step].viaByBlock[key]; if (!vb) return;
+    [3, 0, 1, 2, 4].forEach((j, n) => series.push({name: `${c}: ${HOPS.via[j].replace("via the ", "")}`, color: COL[c], dash: n > 0 && n % 2 === 1, values: vb.map(r => r ? r[j] : null)})); });
+  lineChart(document.getElementById("c-viablk"), {x: [...Array(30).keys()], series: series.filter((s, i) => i % 5 < 3), yLabel: "two-hop mass (× even)", xLabel: "after block"});
+}
+seg(document.getElementById("hop-step"), HOPS.steps.map(s => [s, s]), 10, drawHops);
+seg(document.getElementById("hop-region"), HOPS.regions.map(r => [r, r]), "drawn, hidden", drawHops);
+
+seg(document.getElementById("via-region"), HOPS.regions.map(r => [r, r]), "drawn, hidden", drawVia);
+drawHops();
+// ---------- visualizer (Data 1, 2, 3 per token)
+const VZ = D.viz, FZ = 21, HZ = 30, WZ = 52;
+const sprites = {};
+function sprite(name) { if (!sprites[name]) sprites[name] = new Promise(res => { const im = new Image(); im.onload = () => {
+  const cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height; const cx = cv.getContext("2d"); cx.drawImage(im, 0, 0);
+  res(cx.getImageData(0, 0, im.width, im.height)); }; im.src = name; }); return sprites[name]; }
+function unpack(b64, n = FZ * HZ * WZ) { const bin = atob(b64), bits = new Uint8Array(n); for (let i = 0; i < bits.length; i++) bits[i] = (bin.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1; return bits; }
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function hex(h) { h = h.trim(); if (h.startsWith("rgb")) return h.match(/\d+/g).slice(0, 3).map(Number); return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+const masks = {};
+for (const c of Object.keys(VZ.cases)) { const m = VZ.cases[c].masks; masks[c] = {drawn: unpack(m.drawn), ref: unpack(m.ref), input: unpack(m.input)};
+  if (VZ.cases[c].d3) { masks[c].foot = {}; for (const f in VZ.cases[c].d3.footprint) masks[c].foot[f] = unpack(VZ.cases[c].d3.footprint[f], HZ * WZ); masks[c].footUnion = unpack(VZ.cases[c].d3.footprintUnion, HZ * WZ); } }
+let LUT = null;
+function lut() { const a = hex(css("--ramp0")), b = hex(css("--ramp1")); LUT = [...Array(256).keys()].map(p => a.map((v, i) => Math.round(v + (b[i] - v) * p / 255))); }
+function outline(ctx, bits, f, color, dash) {
+  ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.setLineDash(dash || []);
+  const at = (y, x) => (y < 0 || y >= HZ || x < 0 || x >= WZ) ? 0 : bits[(f * HZ + y) * WZ + x];
+  ctx.beginPath();
+  for (let y = 0; y < HZ; y++) for (let x = 0; x < WZ; x++) { if (!at(y, x)) continue;
+    if (!at(y - 1, x)) { ctx.moveTo(x * 2, y * 2); ctx.lineTo(x * 2 + 2, y * 2); }
+    if (!at(y + 1, x)) { ctx.moveTo(x * 2, y * 2 + 2); ctx.lineTo(x * 2 + 2, y * 2 + 2); }
+    if (!at(y, x - 1)) { ctx.moveTo(x * 2, y * 2); ctx.lineTo(x * 2, y * 2 + 2); }
+    if (!at(y, x + 1)) { ctx.moveTo(x * 2 + 2, y * 2); ctx.lineTo(x * 2 + 2, y * 2 + 2); } }
+  ctx.stroke(); ctx.setLineDash([]);
+}
+const zCase = () => segValue(document.getElementById("z-case")), zData = () => segValue(document.getElementById("z-data"));
+let zPix = null;
+function zSetup() {
+  const data = zData(), cases = Object.keys(VZ.cases).filter(c => data !== "3" || VZ.cases[c].d3);
+  const cur = document.querySelector("#z-case [aria-pressed='true']");
+  seg(document.getElementById("z-case"), cases.map(c => [c, c]), cur && cases.includes(cur.dataset.v) ? cur.dataset.v : cases[0], zDraw);
+  const steps = data === "2" ? [0] : data === "3" ? VZ.d3Steps : VZ.keySteps;
+  seg(document.getElementById("z-step"), steps.map(s => [s, s]), steps.includes(10) ? 10 : steps[0], zDraw);
+  document.getElementById("z-q-wrap").hidden = data !== "3";
+  document.getElementById("z-help").textContent = {
+    "1": "Data 1: for every token (as a query, both videos shown), the share of its attention that lands on the input video's object tokens (the keys), × even. A high token is one whose update at this block is mostly the input object's values. Outlines on the generated row: the drawn object (solid), the reference footprint (dashed), the input object's screen position (dotted). Hidden frames have an orange border.",
+    "2": "Data 2: step 0. A token's value here is the share of its attention, as a query, that lands on the input object's keys (and so the share of its update that comes from the input object's values), ÷ even. In each generated frame the N tokens with the highest share (N = the larger footprint) are tinted orange; outlines: where the clip finally draws the object (solid), the input object's screen position (dotted) and the requested footprint (dashed). Under each tile: IoU with the drawn footprint / the input-object footprint / the requested footprint. Frames the ledger uses are marked ●.",
+    "3": "Data 3 (E3M maps, kept and lost): the attention of the requested-spot object region in the hidden frames over both videos, × even. Query: the mean over the hidden frames, or one hidden frame (its footprint outlined on the generated row in blue). Input row outlines: the input object (solid) and the query's own screen footprint (dashed)."}[data];
+  zDraw();
+}
+async function zDraw() {
+  if (!LUT) lut();
+  const data = zData(), c = zCase(), step = segValue(document.getElementById("z-step")), blk = +document.getElementById("z-blk").value;
+  document.getElementById("z-blk-n").textContent = blk;
+  const C = VZ.cases[c], M = masks[c];
+  let img, row, qf = null;
+  if (data === "3") {
+    const qs = [["mean", "mean of hidden frames"], ...C.d3.queryFrames.map(f => [f, `frame ${f}`])];
+    const cur = document.querySelector("#z-q [aria-pressed='true']"), val = cur ? cur.dataset.v : "mean";
+    if (!document.getElementById("z-q").children.length) seg(document.getElementById("z-q"), qs, "mean", zDraw);
+    qf = val === "mean" ? null : +val;
+    img = await sprite(`${c}_d3_s${step}.png`); row = blk * C.d3.rowsPerBlock + (qf == null ? 0 : C.d3.queryFrames.indexOf(qf) + 1);
+  } else { img = await sprite(`${c}_key_s${data === "2" ? 0 : step}.png`); row = blk; }
+  zPix = {img, row, c};
+  const tiles = document.getElementById("z-tiles"); tiles.innerHTML = "";
+  const depthFrames = D.depthFrames[c];
+  for (let v = 0; v < 2; v++) {
+    if (data === "2" && v === 1) break;
+    const r = document.createElement("div"); r.className = "row"; r.innerHTML = `<div class="lab">${v ? "input" : "generated"}</div>`;
+    for (let f = 0; f < FZ; f++) {
+      const t = document.createElement("div"); t.className = "tile" + (!v && C.hidden.includes(f) ? " hid" : "") + (data === "3" && !v && f === qf ? " q" : "");
+      const cv = document.createElement("canvas"); cv.width = WZ * 2; cv.height = HZ * 2; const ctx = cv.getContext("2d");
+      const id = ctx.createImageData(WZ * 2, HZ * 2), px = new Uint8Array(HZ * WZ);
+      for (let y = 0; y < HZ; y++) for (let x = 0; x < WZ; x++) {
+        const p = img.data[((row * HZ + y) * img.width + (v * FZ + f) * WZ + x) * 4]; px[y * WZ + x] = p; const col = LUT[p];
+        for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const o = ((y * 2 + dy) * WZ * 2 + x * 2 + dx) * 4; id.data[o] = col[0]; id.data[o + 1] = col[1]; id.data[o + 2] = col[2]; id.data[o + 3] = 255; } }
+      ctx.putImageData(id, 0, 0);
+      let label = "";
+      if (data === "2") {
+        const N = Math.max(C.tokens.drawn[f], C.tokens.input[f]);
+        if (N > 0) { const sorted = Array.from(px).sort((a, b) => b - a), thr = Math.max(1, sorted[N - 1]);
+          ctx.fillStyle = "rgba(235,104,52,0.45)"; let inter = [0, 0, 0], uni = [0, 0, 0]; const sets = [M.drawn, M.input, M.ref];
+          for (let i = 0; i < HZ * WZ; i++) { const top = px[i] >= thr;
+            if (top) ctx.fillRect((i % WZ) * 2, Math.floor(i / WZ) * 2, 2, 2);
+            sets.forEach((s, k) => { const m = s[f * HZ * WZ + i]; if (top && m) inter[k]++; if (top || m) uni[k]++; }); }
+          label = `<span class="u">${depthFrames.includes(f) ? "● " : ""}${(inter[0] / Math.max(1, uni[0])).toFixed(2)} / ${(inter[1] / Math.max(1, uni[1])).toFixed(2)} / ${(inter[2] / Math.max(1, uni[2])).toFixed(2)}</span>`; }
+      }
+      if (!v) { outline(ctx, M.ref, f, css("--ref"), [3, 2]); outline(ctx, M.input, f, css("--c3"), [1, 2]); outline(ctx, M.drawn, f, css("--drawn")); }
+      else if (data === "3") { outline(ctx, M.input, f, css("--drawn")); if (qf != null) outline(ctx, M.foot[qf], 0, css("--kept"), [3, 2]); }
+      else outline(ctx, M.input, f, css("--drawn"));
+      if (data === "3" && !v && qf != null && f === qf) outline(ctx, M.foot[qf], 0, css("--kept"));
+      cv.dataset.v = v; cv.dataset.f = f; t.appendChild(cv); t.insertAdjacentHTML("beforeend", `<span class="f">${f}</span>${label}`); r.appendChild(t);
+    }
+    tiles.appendChild(r);
+  }
+  document.getElementById("z-legend").innerHTML = data === "2"
+    ? `<span style="--sw:var(--drawn)">drawn (final) footprint</span><span style="--sw:var(--c3)">input object's screen position (dotted)</span><span class="dash" style="--sw:var(--ref)">requested footprint</span><span style="--sw:#eb6834">top-N readers</span>`
+    : data === "3" ? `<span style="--sw:var(--drawn)">input object</span><span style="--sw:var(--kept)">query footprint / own spot</span>`
+    : `<span style="--sw:var(--drawn)">drawn object</span><span class="dash" style="--sw:var(--ref)">reference footprint</span><span style="--sw:var(--c3)">input object's screen position (dotted)</span>`;
+}
+document.getElementById("z-tiles").addEventListener("mousemove", e => {
+  const cv = e.target.closest("canvas"), tip = document.getElementById("z-tip"); if (!cv || !zPix) { tip.style.display = "none"; return; }
+  const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * WZ), y = Math.floor((e.clientY - r.top) / r.height * HZ);
+  const v = +cv.dataset.v, f = +cv.dataset.f, M = masks[zPix.c];
+  const p = zPix.img.data[((zPix.row * HZ + y) * zPix.img.width + (v * FZ + f) * WZ + x) * 4];
+  const val = p === 0 ? "≤ 1" : Math.pow(10, (p - 1) * VZ.decades / 254).toFixed(1);
+  const i = (f * HZ + y) * WZ + x, tags = v ? (M.input[i] ? " · input object" : "") : (M.drawn[i] ? " · drawn" : "") + (M.ref[i] ? " · reference" : "") + (M.input[i] ? " · input-obj position" : "");
+  const vr = document.querySelector("#view-viz .viewer").getBoundingClientRect();
+  tip.style.display = "block"; tip.innerHTML = `${v ? "input" : "generated"} frame ${f} · token (${y}, ${x})<br><b>${val}×</b> even${tags}`;
+  tip.style.left = Math.min(e.clientX - vr.left + 12, vr.width - 200) + "px"; tip.style.top = (e.clientY - vr.top - 36) + "px";
+});
+document.getElementById("z-tiles").addEventListener("mouseleave", () => document.getElementById("z-tip").style.display = "none");
+document.getElementById("z-data").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#z-data button").forEach(x => x.setAttribute("aria-pressed", x === b)); document.getElementById("z-q").innerHTML = ""; zSetup(); });
+document.getElementById("z-blk").addEventListener("input", zDraw);
+if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { LUT = null; zDraw(); });
+zSetup();
+window.EV_READY = true;
+renderEvidence();
+const PL = D.plan, F = FZ, H = HZ, W = WZ;
+function fp(v) { return v == null ? "–" : (Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)); }   // hoisted: used by step 3 above
+const PMASKS = {};
+for (const c of Object.keys(PL.cases)) { const m = PL.cases[c].masks; PMASKS[c] = {ref: unpack(m.ref), drawn: unpack(m.drawn), input: unpack(m.input), q1: unpack(m.input).slice(0, H * W)}; }
+
+// one row of generated-frame tiles from a sprite row, with overlays and labels
+async function drawRow(viewer, {caseName, step, block, label, frames, fill, under, outlines}) {
+  if (!LUT) lut();
+  const img = await sprite(`${caseName}_key_s${step}.png`);
+  const r = document.createElement("div"); r.className = "row"; r.innerHTML = `<div class="lab">${label}</div>`;
+  const M = PMASKS[caseName];
+  for (const f of frames) {
+    const t = document.createElement("div"); t.className = "tile" + (PL.cases[caseName].hidden.includes(f) ? " hid" : "");
+    const cv = document.createElement("canvas"); cv.width = W * 2; cv.height = H * 2; const ctx = cv.getContext("2d");
+    const id = ctx.createImageData(W * 2, H * 2);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const p = img.data[((block * H + y) * img.width + f * W + x) * 4], col = LUT[p];
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const o = ((y * 2 + dy) * W * 2 + x * 2 + dx) * 4; id.data[o] = col[0]; id.data[o + 1] = col[1]; id.data[o + 2] = col[2]; id.data[o + 3] = 255; } }
+    ctx.putImageData(id, 0, 0);
+    if (fill) for (const [bits, color, perFrame] of fill(f)) { ctx.fillStyle = color;
+      for (let i = 0; i < H * W; i++) if (bits[(perFrame ? 0 : f * H * W) + i]) ctx.fillRect((i % W) * 2, Math.floor(i / W) * 2, 2, 2); }
+    for (const [bits, color, dash, perFrame] of outlines(f)) outline(ctx, bits, perFrame ? 0 : f, color, dash);
+    cv.dataset.case = caseName; cv.dataset.step = step; cv.dataset.block = block; cv.dataset.f = f;
+    t.appendChild(cv); t.insertAdjacentHTML("beforeend", `<span class="f">${f}</span>` + (under ? `<span class="u">${under(f)}</span>` : ""));
+    r.appendChild(t);
+  }
+  viewer.querySelector(".tiles").appendChild(r);
+}
+function tooltip(viewer) {
+  const tip = viewer.querySelector(".tip");
+  viewer.querySelector(".tiles").addEventListener("mousemove", async e => {
+    const cv = e.target.closest("canvas"); if (!cv) { tip.style.display = "none"; return; }
+    const img = await sprite(`${cv.dataset.case}_key_s${cv.dataset.step}.png`);
+    const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * W), y = Math.floor((e.clientY - r.top) / r.height * H);
+    const p = img.data[((+cv.dataset.block * H + y) * img.width + (+cv.dataset.f) * W + x) * 4];
+    const val = p === 0 ? "≤ 1" : Math.pow(10, (p - 1) * 3.3 / 254).toFixed(1);
+    const vr = viewer.getBoundingClientRect();
+    tip.style.display = "block"; tip.innerHTML = `${cv.dataset.case} · frame ${cv.dataset.f} · token (${y}, ${x})<br><b>${val}×</b> even`;
+    tip.style.left = Math.min(e.clientX - vr.left + 12, vr.width - 180) + "px"; tip.style.top = (e.clientY - vr.top - 36) + "px";
+  });
+  viewer.querySelector(".tiles").addEventListener("mouseleave", () => tip.style.display = "none");
+}
+const ALL = [...Array(F).keys()];
+
+// ---------- test 1, step 1: kept vs lost at block 1
+const V11 = document.querySelector('[data-viewer="t1s1"]');
+function t1s1() {
+  const step = segValue(V11.querySelector('[data-role="step"]'));
+  const FR = [0, 1, 2, 3, 4, 6, 8];
+  const rows = ["kept", "lost"].flatMap(c => [["read at the frame-0 object position (× even)", "atPos"], ["rest of the frame", "rest"], ["IoU of the top readers with that position", "iouPos"]]
+    .map(([lab, k]) => `<tr><td><span class="${c === "kept" ? "k" : "l"}">${c}</span> · ${lab}</td>` + FR.map(f => `<td>${fp(PL.cases[c].byStep[step].test1.frames[f][k])}</td>`).join("") + `</tr>`));
+  document.getElementById("t1-table").innerHTML = `<tr><th>frame</th>` + FR.map(f => `<th>${f}</th>`).join("") + `</tr>` + rows.join("");
+  V11.querySelector(".tiles").innerHTML = "";
+  (async () => { for (const c of ["kept", "lost"]) await drawRow(V11, {caseName: c, step, block: 1, label: c, frames: ALL,
+    under: f => { const r = PL.cases[c].byStep[step].test1.frames[f]; return `${fp(r.atPos)}× · iou ${fp(r.iouPos)}`; },
+    outlines: f => [[PMASKS[c].q1, "#eb6834", [], true], [PMASKS[c].input, css("--c3"), [1, 2]], [PMASKS[c].drawn, css("--drawn")]]}); })();
+}
+seg(V11.querySelector('[data-role="step"]'), PL.steps.map(s => [s, s]), 10, t1s1); tooltip(V11); t1s1();
+
+// ---------- test 1, step 2: what it touches
+const V12 = document.querySelector('[data-viewer="t1s2"]');
+function t1s2() {
+  const step = segValue(V12.querySelector('[data-role="step"]'));
+  const c = "lost", T = PL.cases[c].byStep[step].test1, K = PL.cases.kept.byStep[step].test1;
+  document.getElementById("t1-K").textContent = PL.cases.lost.keys;
+  document.getElementById("t1-mstar").textContent = T.targetMass.toFixed(3);
+  document.getElementById("t1-effect").innerHTML = `<tr><th></th><th>kept (for reference)</th><th>lost, before</th><th>lost, after the lift</th></tr>`
+    + `<tr><td>queries</td><td>${K.numQueries}</td><td>${T.numQueries}</td><td>${T.numQueries}</td></tr>`
+    + `<tr><td>mean reading of the input object, × even</td><td>${fp(K.before.ratioMean)}</td><td>${fp(T.before.ratioMean)}</td><td>${fp(T.after.ratioMean)}</td></tr>`
+    + `<tr><td>mean attention mass on the input object</td><td>${K.before.massMean.toFixed(3)}</td><td>${T.before.massMean.toFixed(3)}</td><td>${T.after.massMean.toFixed(3)}</td></tr>`
+    + `<tr><td>factor s (median / max over queries)</td><td>–</td><td>–</td><td>${fp(T.sMedian)} / ${fp(T.sMax)}</td></tr>`
+    + `<tr><td>queries already above the target (left alone)</td><td>–</td><td>–</td><td>${T.alreadyAbove}</td></tr>`
+    + `<tr><td>tokens touched elsewhere (frames 1–20, input video, other blocks)</td><td>–</td><td>–</td><td>0</td></tr>`;
+  V12.querySelector(".tiles").innerHTML = "";
+  drawRow(V12, {caseName: c, step, block: 1, label: "lost, block 1", frames: ALL,
+    fill: f => f === 0 ? [[PMASKS[c].q1, "rgba(235,104,52,0.5)", true]] : [],
+    under: f => f === 0 ? `${T.numQueries} queries lifted` : "untouched",
+    outlines: f => [[PMASKS[c].drawn, css("--drawn")]]});
+}
+seg(V12.querySelector('[data-role="step"]'), PL.steps.map(s => [s, s]), 10, t1s2); tooltip(V12); t1s2();
+
+// ---------- test 2, step 1
+const V21 = document.querySelector('[data-viewer="t2s1"]');
+function t2s1() {
+  const step = segValue(V21.querySelector('[data-role="step"]')), block = +segValue(V21.querySelector('[data-role="block"]'));
+  const FR = [1, 2, 4, 6, 8, 10, 12, 16, 20];
+  document.getElementById("t2-table").innerHTML = `<tr><th>frame</th>` + FR.map(f => `<th>${f}</th>`).join("") + `</tr>`
+    + ["kept", "lost"].map(c => `<tr><td><span class="${c === "kept" ? "k" : "l"}">${c}</span> · peak reading (× even)</td>` + FR.map(f => `<td>${fp(PL.cases[c].byStep[step].test2[block].frames[f - 1].peak)}</td>`).join("") + `</tr>`).join("");
+  V21.querySelector(".tiles").innerHTML = "";
+  (async () => { for (const c of ["kept", "lost"]) await drawRow(V21, {caseName: c, step, block, label: c, frames: ALL,
+    under: f => f === 0 ? "" : `peak ${fp(PL.cases[c].byStep[step].test2[block].frames[f - 1].peak)}×`,
+    outlines: f => [[PMASKS[c].ref, css("--ref"), [3, 2]], [PMASKS[c].input, css("--c3"), [1, 2]], [PMASKS[c].drawn, css("--drawn")]]}); })();
+}
+seg(V21.querySelector('[data-role="step"]'), PL.steps.map(s => [s, s]), 10, t2s1);
+seg(V21.querySelector('[data-role="block"]'), PL.test2.blocks.map(b => [b, b]), 2, t2s1); tooltip(V21); t2s1();
+
+// ---------- test 2, step 2: the real selection on the maps
+const V22 = document.querySelector('[data-viewer="t2s2"]');
+function t2s2() {
+  const c = segValue(V22.querySelector('[data-role="case"]')), step = segValue(V22.querySelector('[data-role="step"]')), block = segValue(V22.querySelector('[data-role="block"]'));
+  const T = PL.cases[c].byStep[step].test2[block];
+  const chosen = unpack(T.chosen), lowered = unpack(T.lowered);
+  
+  document.getElementById("t2-effect").innerHTML = `<tr><th>frame</th><th>peak ×</th><th>lifted tokens</th><th>lowered tokens</th><th>untouched</th><th>structure before → after (×)</th><th>s</th><th>IoU with requested</th><th>IoU with drawn</th></tr>`
+    + T.frames.map(r => `<tr><td>${r.frame}${PL.cases[c].hidden.includes(r.frame) ? " (hidden)" : ""}</td><td>${fp(r.peak)}</td><td>${r.chosen}</td><td>${r.lowered}</td><td>${r.untouched}</td><td>${r.chosen ? `${fp(r.before)} → ${fp(r.after)}` : "–"}</td><td>${r.chosen ? fp(r.s) : "–"}</td><td>${r.chosen ? fp(r.iouRequested) : "–"}</td><td>${r.chosen ? fp(r.iouDrawn) : "–"}</td></tr>`).join("");
+  const L = PL.cases.lost.byStep[step].test2[block].frames.filter(r => r.chosen);
+  const all = PL.cases.lost.byStep[step].test2[block].frames;
+  document.getElementById("t2-warning").textContent = L.length
+    ? `Computed on the lost maps (step ${step}, block ${block}): ${L.length} of ${all.length} frames have a structure already reading the input object at ≥ 1× even and are lifted (frames ${L.map(r => r.frame).join(", ")}; before ${fp(Math.min(...L.map(r => r.before)))}–${fp(Math.max(...L.map(r => r.before)))}×, factors ${fp(Math.min(...L.map(r => r.s)))}–${fp(Math.max(...L.map(r => r.s)))}); the other ${all.length - L.length} frames read it below even and are left alone — nothing is lifted from nothing.`
+    : `Computed on the lost maps (step ${step}, block ${block}): no frame has a structure already reading the input object at ≥ 1× even, so nothing would be touched at this step.`;
+  V22.querySelector(".tiles").innerHTML = "";
+  drawRow(V22, {caseName: c, step, block: +block, label: `${c}, block ${block}`, frames: ALL,
+    fill: f => f === 0 ? [] : [[chosen, "rgba(235,104,52,0.55)"], [lowered, "rgba(42,120,214,0.55)"]],
+    under: f => { if (f === 0) return "untouched"; const r = T.frames[f - 1]; return r.chosen ? `${fp(r.before)}→${fp(r.after)}× · s ${fp(r.s)}` : "no seed"; },
+    outlines: f => [[PMASKS[c].ref, css("--ref"), [3, 2]]]});
+}
+seg(V22.querySelector('[data-role="case"]'), [["lost", "lost"], ["kept", "kept"]], "lost", t2s2);
+seg(V22.querySelector('[data-role="step"]'), PL.steps.map(s => [s, s]), 0, t2s2);
+seg(V22.querySelector('[data-role="block"]'), PL.test2.blocks.map(b => [b, b]), 2, t2s2); tooltip(V22); t2s2();
+
+</script>
