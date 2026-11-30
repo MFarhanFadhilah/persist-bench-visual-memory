@@ -1,0 +1,54 @@
+# E3J - the model turns, we translate, inside the sampler (prereg/E3J.md). E3I's four cases, seed 0, 50 steps.
+# Session A: the white building (kept) and the high-rise (neg6). Session B (e3j_slide_inject_b.yaml): the dam tower
+# and the tree. Two sessions keep each under the VM's 6 h run limit.
+#
+# Target: e3j_target.mp4 / e3j_mask.npz in each case's media folder (experiments/jiwon/2026-11-29_slide-inject/scripts/
+# e3j_target.py): E3I's target (each input frame turned into the requested view) plus, in the hidden frames, the
+# rotation-only clip's own object slid by geometry to where the requested camera stands. A case with nothing to slide
+# (the tree) gets E3I's files. Held for steps 0-9 by hooks.inject, exactly as E3I (erode 1), then released.
+#
+# Three cameras after the release. During steps 0-9 the model reads a camera that only turns:
+#   slide10_rotonly     rotations only for all 50 steps (E3I's inject10_rotonly_full with the new target)
+#   slide10_then_x1     steps 0-9: the requested camera with its translations x0.001 (swap_camera in every block;
+#                       rotation-only to three decimals); steps 10-49: the dataset's camera, x1.0
+#   slide10_then_x018   the same swap for steps 0-9; steps 10-49: the requested camera with translations x0.1794
+# swap_camera needs a scale > 0, so the turn-only window is x0.001 there and exact only in slide10_rotonly.
+inherit: base.yaml
+experiment: E3J
+
+cases:
+  table: data/cases/dev.csv
+  uids:
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000      # E3M kept (the white building)
+    - Travel_Events_yd5rmt7dn0s_0000035_obj_0001     # Dev static negative, rank 6 (the high-rise, neg6)
+
+seeds: [0]
+
+conditions:
+  - name: slide10_rotonly
+    override:
+      sampling: {camera_rotation_only: true}
+      hooks: {inject: {video: e3j_target.mp4, mask: e3j_mask.npz, until_step: 10}}
+  - name: slide10_then_x1
+    override:
+      hooks: {inject: {video: e3j_target.mp4, mask: e3j_mask.npz, until_step: 10},
+              ablation: {mode: swap_camera, camera_translation_scale: 0.001, blocks: all,
+                         steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], branches: [cond, uncond]}}
+  - name: slide10_then_x018
+    override:
+      sampling: {camera_translation_scale: 0.1794}
+      hooks: {inject: {video: e3j_target.mp4, mask: e3j_mask.npz, until_step: 10},
+              ablation: {mode: swap_camera, camera_translation_scale: 0.001, blocks: all,
+                         steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], branches: [cond, uncond]}}
+
+hooks:
+  tweedie:
+    steps: [9, 10, 25, 40]           # 9: the last estimate formed under the turn-only camera (the validity check:
+    decode: [10, 25, 40]             # identical in the two swap conditions); 10, 25, 40 decoded as E3I
+
+compute:                             # the L4 as measured in E3I (38 min per finished clip with three decodes)
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 3.60

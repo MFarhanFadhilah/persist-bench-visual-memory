@@ -166,6 +166,72 @@ def test_inject_with_tweedie_chains_and_both_come_off():
         torch.testing.assert_close(a, b)
 
 
+class CameraBlock(torch.nn.Module):
+    """A block with ReCamMaster's camera seam: it encodes the camera it is handed (what swap_camera patches)."""
+
+    def __init__(self):
+        super().__init__()
+        self.cam_encoder = torch.nn.Linear(12, 1)
+
+    def forward(self, x, cam):
+        return self.cam_encoder(cam)
+
+
+def test_inject_with_the_camera_swapped_for_the_same_steps():
+    """E3J: the target is held for steps 0-9 while every block reads another camera in those steps, in both CFG
+    passes; from step 10 the blocks read the run's camera and the latents run free. Both come off."""
+    import warnings
+
+    torch.manual_seed(11)
+    z = torch.randn(1, 16, F, h, w, generator=torch.Generator().manual_seed(9))
+    pipe = FakePipe(z)
+    free = denoise(pipe)                                # the injection alone must not depend on the camera swap
+    pipe.dit.blocks = torch.nn.ModuleList([CameraBlock(), CameraBlock()])
+    originals = [b.cam_encoder for b in pipe.dit.blocks]
+    run_cam, other = torch.randn(1, F, 12), torch.randn(1, F, 12)
+    until = 10
+    info = tokens(known_left_half())
+    info.swap_camera = other
+    cfg = {"inject": {"video": "t.mp4", "mask": "t.npz", "until_step": until, "erode": 0},
+           "ablation": {"mode": "swap_camera", "camera_translation_scale": 0.001, "blocks": "all",
+                        "steps": list(range(until)), "branches": ["cond", "uncond"]}}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")                 # swap_camera's caution (a patch, not a removal)
+        hooks = HookManager(pipe, cfg, STEPS, info)
+    seen, held = [], []
+    try:
+        x = torch.randn(1, 16, F, h, w, generator=torch.Generator().manual_seed(0))
+        for i, _t in enumerate(hooks.progress(pipe.scheduler.timesteps)):
+            # two passes per step, as the pipeline: the pre-hook on block 0 counts them (cond, then uncond)
+            seen.append([[float(b(x, run_cam).detach().sum()) for b in pipe.dit.blocks] for _pass in range(2)])
+            v = 0.7 * x - 0.3 * torch.tanh(x)
+            x = pipe.scheduler.step(v, pipe.scheduler.timesteps[i], x)
+            held.append(x.clone())
+        rec = hooks.describe()
+    finally:
+        hooks.remove()
+    with torch.no_grad():
+        want_run = [float(e(run_cam).sum()) for e in originals]
+        want_other = [float(e(other).sum()) for e in originals]
+    assert want_run != pytest.approx(want_other)
+    for i, passes in enumerate(seen):
+        for got in passes:                              # both CFG passes, every block
+            assert got == pytest.approx(want_other if i < until else want_run), i
+    m = seams.latent_known_mask(known_left_half(), (1, 16, F, h, w)).expand_as(z)
+    eps = torch.randn(1, 16, F, h, w, generator=torch.Generator().manual_seed(0))
+    sig = pipe.scheduler.sigmas
+    for i in range(until):                              # held exactly as without the swap
+        want = (1 - sig[i + 1]) * z + sig[i + 1] * eps
+        torch.testing.assert_close(held[i][m], want[m])
+    for i in range(STEPS):
+        torch.testing.assert_close(held[i][~m], free[i][~m])
+    assert rec["inject"]["applied_steps"] == list(range(until)) and rec["inject"]["into_model_max_gap"] == 0.0
+    assert rec["ablation"]["mode"] == "swap_camera" and rec["ablation"]["steps"] == list(range(until))
+    assert rec["ablation"]["blocks"] == [0, 1] and rec["ablation"]["camera"]["translation_scale"] == 0.001
+    assert [b.cam_encoder for b in pipe.dit.blocks] == originals   # the encoders are the blocks' own again
+    assert "step" not in vars(pipe.scheduler)
+
+
 @pytest.mark.parametrize("bad, match", [({"until_step": 0}, "until_step"), ({"until_step": 51}, "until_step"),
                                         ({"until_step": 5, "erode": -1}, "erode"),
                                         ({"until_step": 5, "steps": [1]}, "takes")])
