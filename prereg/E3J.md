@@ -187,3 +187,33 @@ video frame per latent frame (as E3I and E3P).
   last 25 steps (the dam tower's step-10 preview showed it in 5 of 6 hidden frames, its finished clip in 2 of 6).
 - **Budget:** 12 clips, 223 min plus one model load (about 3.8 h, about $3.20); cap $4.00.
 - **Not seen before this amendment:** the camera-only clips' step-25 tracks (they are made by the readout).
+
+### Amendment 2 (29 Nov 2026, Jiwon, before any clip): record the attention, for the following ratio
+
+- **Change:** every clip logs `attention_groups.maps` at steps 10 and 25, all 30 blocks, the conditional pass,
+  with E3M's groups and sampling (near ring 2 tokens, at most 256 queries per group, seed 0). These are the
+  head-averaged maps of every generated-side region (object, near ring, background in each frame) over both videos.
+  Logging only observes, so its regions may use the reference mask (AGENTS.md rule 12); nothing changes what is
+  generated.
+  - **Step 10** is the first step after the release. It is also the step E3M's following ratios were reported at.
+  - **Step 25** is the last step these clips take.
+  - No masses, states or per-head maps: they are not needed for the following ratio and would cost time.
+- **Reading 5 (descriptive): the following ratio,** per block, at steps 10 and 25. It is defined as in E3M
+  (`report_figures.py`, `verify_pass2.py`):
+  - for each hidden frame's region of the requested view's object (and, as the control, its background), take the
+    region's attention over the input video, as a distribution within each input frame;
+  - take its enrichment on the input object's position in the same input frame, over its enrichment on the object's
+    position taken from another input frame;
+  - average over every pair of visible input frames whose object footprints overlap by less than 0.2 IoU.
+  - 1 means no following; E3M's white building (the dataset's camera) read 10.0 at block 18 and a median of 6.5 over
+    blocks 15-25 at step 10, with its background at 0.44. The readout reproduces these numbers from E3M's logs (checked
+    before this amendment).
+  - Reported per case and condition: block 18 and the median of blocks 15-25, for the object region and the
+    background, beside E3M's baseline at the same steps where it has maps (the building and the tower).
+  - A case without at least one pair of visible input frames with separated footprints gets no ratio.
+- **Tested before the run** (`tests/test_hooks.py::test_group_logs_at_the_stop_step_are_complete_after_an_early_stop`,
+  CPU): logs at the step a run stops after are written in every block, so the clip's files finish.
+- **Launch in two rounds of 6 clips**, each followed by an upload to the bucket. If GCP's 6 h run limit stops the VM,
+  what finished is already uploaded. The second round reloads the model (about 7 min).
+- **Budget:** the dry run plans 264 min of GPU time with the logging (factor 1.2 over E3J's clips, an estimate), plus
+  two model loads: about 4.6 h, about $3.90; cap $4.50. 6.2 GiB of logs on a 200 GB disk.

@@ -224,6 +224,26 @@ def test_attention_log_matches_actual_attention():
                                    om[:, sel].mean(1), atol=1e-3)
 
 
+def test_group_logs_at_the_stop_step_are_complete_after_an_early_stop(tmp_path):
+    """E3J: masses and maps logged at the step a run stops after are written in every block (the model runs before
+    the scheduler step that raises), so the clip's files finish and none is left half-written."""
+    pipe = TinyPipe(n_blocks=2)
+    every = {"steps": [1, 2], "blocks": "all"}
+    cfg = {"attention_groups": {"near_radius": 1, "max_queries_per_group": 12, "query_chunk": 32, "key_chunk": 1000,
+                                "masses": every, "maps": every},
+           "tweedie": {"steps": [2], "stop_after": 2}}
+    hm = HookManager(pipe, cfg, 4, group_tokens(), out_dir=tmp_path)
+    with pytest.raises(EarlyStop) as e:
+        pipe(x0_input(), hm.progress)
+    arr = hm.export_arrays()
+    hm.remove()
+    assert e.value.step == 2
+    assert arr["attn_groups_masses_written"].all() and arr["attn_groups_maps_written"].all()
+    assert list(arr["attn_groups_maps_steps"]) == [1, 2] and arr["attn_groups_maps_written"].shape == (2, 2)
+    maps = np.load(tmp_path / "attn_groups_maps.npy")
+    assert np.isfinite(maps[1, :, :, F:]).any()                      # step 2's rows were really filled
+
+
 def test_tweedie_and_early_stop():
     pipe = TinyPipe()
     x = x0_input()

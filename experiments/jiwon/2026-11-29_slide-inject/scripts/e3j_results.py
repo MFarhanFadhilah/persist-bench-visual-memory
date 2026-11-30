@@ -13,7 +13,10 @@ Per case and condition (slide10_rotonly, slide10_then_x1, slide10_then_x018):
 - reading 2: in the hidden latents, the tracked object's IoU with the pasted footprint and with that camera-only
   clip's own footprint;
 - reading 3: PSNR against the requested footage on E3I's known pixels, video frames 20-80, minus the camera-only
-  clip's; the same at the decoded step 10; PSNR on the unknown pixels (descriptive).
+  clip's; the same at the decoded step 10; PSNR on the unknown pixels (descriptive);
+- reading 5 (amendment 2, descriptive): the following ratio per block at steps 10 and 25, for the requested view's
+  object region and its background in the hidden frames (as E3M: report_figures.py / verify_pass2.py), beside E3M's
+  baseline at the same steps where it has maps (the building and the tower).
 Writes $E3M_RESULTS/analysis/e3j_results.json and figures/e3j_strip_<case>.jpg. A case or clip that is not there yet
 is skipped.
 """
@@ -26,6 +29,7 @@ import _paths  # noqa: E402  (puts the repository on sys.path; locations come fr
 import cv2
 import numpy as np
 
+from vmem.analysis.e3m import BACKGROUND, OBJECT, Clip
 from vmem.data.inputs import load_mask
 from vmem.data.tokens import TokenGrid, latent_frames_from_video_frames, parse_frame_ranges
 
@@ -75,6 +79,58 @@ def tracked(name, run, uid, video="video.mp4"):
 
 def iou(a, b):
     return float((a & b).sum() / max((a | b).sum(), 1))
+
+
+def following(c, kind, step):
+    """E3M's following ratio, per block: for each hidden frame's generated region (kind), the region's attention over
+    the input video as a distribution within each input frame; its enrichment on the input object's position in the
+    same input frame, over its enrichment on the object's position taken from another frame, over every pair of
+    visible input frames whose object footprints overlap by less than 0.2 IoU (1: no following). NaN without maps."""
+    if "maps" not in c.steps or step not in c.steps["maps"]:
+        return None
+    _, inp_obj = c.object_grids()
+    vis = [t for t in c.input_visible if inp_obj[t].sum() >= 4]
+    pairs = [(t, u) for t in vis for u in vis if t != u and iou(inp_obj[t], inp_obj[u]) < 0.2]
+    if not pairs:
+        return None
+    maps = c.array("maps")
+    si = c.steps["maps"].index(step)
+    out = []
+    for j, _b in enumerate(c.blocks["maps"]):
+        rr = []
+        for f in c.hidden:
+            g = c.gid(0, f, kind)
+            if c.sizes[g] == 0:
+                continue
+            x = np.asarray(maps[si, j, g, c.frames:], np.float64)
+            a = x / x.reshape(c.frames, -1).sum(1)[:, None, None]
+
+            def enr(t, msk, a=a):
+                return a[t][msk].sum() / (msk.sum() / (c.height * c.width))
+            rr.append(np.mean([enr(t, inp_obj[t]) for t, _ in pairs]) / np.mean([enr(t, inp_obj[u]) for t, u in pairs]))
+        out.append(float(np.nanmean(rr)) if rr else float("nan"))
+    return out
+
+
+def following_summary(path, steps=(10, 25)):
+    """The following ratio of one logged clip: per step and region, every block, block 18 and the median of 15-25."""
+    if not (Path(path) / "logs.npz").exists():
+        return None
+    try:
+        c = Clip.load(path)
+    except (KeyError, ValueError, StopIteration):
+        return None
+    res = {}
+    for step in steps:
+        for kind, name in ((OBJECT, "object"), (BACKGROUND, "background")):
+            v = following(c, kind, step)
+            if v is None:
+                continue
+            blocks = c.blocks["maps"]
+            mid = [v[blocks.index(b)] for b in range(15, 26) if b in blocks]
+            res.setdefault(str(step), {})[name] = {"perBlock": v, "block18": v[blocks.index(18)] if 18 in blocks else None,
+                                                   "median15_25": float(np.nanmedian(mid)) if mid else None}
+    return res or None
 
 
 def building_class(v):
@@ -186,6 +242,7 @@ def main(argv=None) -> int:
                 sel = [pasted[f] for f in range(len(pasted))]
                 vals = [psnr(final[f], ref[f], sel[f]) for f in range(len(sel)) if sel[f].any()]
                 q["psnrOnPaste"] = float(np.nanmean(vals)) if vals else None
+            q["following"] = following_summary(clip)                    # reading 5
             r["conditions"][cond] = q
             rows.append((cond, final))
             print(f"{role:<4} {cond:<18} valid {ok!s:<5} IoU hidden {iou_h:.3f} (present {present:.2f}, in place "
@@ -207,6 +264,13 @@ def main(argv=None) -> int:
             chk["x0001VsRotationOnlyRel"] = float(np.linalg.norm(a - c0) / max(np.linalg.norm(c0), 1e-12))
             chk["readAsRotationOnly"] = bool(chk["x0001VsRotationOnlyRel"] <= 0.01)
         r["step9"] = chk
+        r["followingE3MBaseline"] = following_summary(_paths.RESULTS / "outputs" / "E3M" / "baseline" / f"{uid}_s0")
+        for cond, q in r["conditions"].items():
+            fo = q.get("following") or {}
+            line = " | ".join(f"step {s}: object b18 {v['object']['block18']:.2f}, median 15-25 {v['object']['median15_25']:.2f}"
+                              for s, v in fo.items() if "object" in v)
+            if line:
+                print(f"{role:<4} {cond:<18} following: {line}")
         if chk:
             print(f"{role:<4} step 9: {chk}")
         if "slide10_rotonly" in r["conditions"]:
