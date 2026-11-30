@@ -125,3 +125,56 @@ and 2, the same settings and code (vmem/ unchanged since d61aebb); the pair's en
   its own. The claim is made for a seed only when that seed's two calls agree with it; two seeds that disagree are
   reported as such.
 - **Budget.** 8 previews x ~8.7 min plus a model load, ~1.3 h, ~$1.0; cap $1.50.
+
+### Result of amendment 2 (as reported on Jiwon's E3P page, https://claude.ai/artifact/34ri9iFvai559pL3gSUDjh)
+
+Recorded here on 29 Nov 2026 by Shifeng from that page, not recomputed: `analysis/e3p_results.json` with the window
+runs is not in the bucket. TODO: verify against Jiwon's `e3p_results.json` before the report. Seed 1: `win_b09-14` in
+place (iou_hidden 0.41, iou_visible 0.76; green and purple blotches at the tower in frames 64-80), `ex_b09-14` not.
+Seed 2: `win_b09-14` not in place (the tower leaves at latent 6, as in the baseline), `ex_b09-14` not. Neither half is
+in place at either seed. No clip flagged; the eye check of the seven window clips not in place found a coherent scene
+with the tower sliding off in each. Reading: blocks 9-14 are **needed** at both seeds; they are **enough** at seed 1
+only. At seed 2 the window works only together with other blocks.
+
+### 3 — 29 Nov 2026: H2 and H3 together, what blocks 9-14 need besides themselves (Shifeng, with Hans)
+
+Registered after amendment 2's result above and before any clip of these conditions. Owner of this amendment:
+Shifeng (Hans's H3 draft, `hans_e2` branch `notebooks/hans_e2/drafts/E2-H3.md`, 28 Nov; Jiwon owns E3P and is
+informed). Configs: `configs/e3p_h3.yaml` (seeds 1 and 2) and `configs/e3p_h3_s2.yaml` (seed 2 only). Same case,
+settings, readout, in-place rule, image-broken flag and eye check (amendment 1); vmem/ unchanged since d61aebb, so the
+pair's ends and the amendment-2 clips are reused, not regenerated.
+
+- **H2 (Shifeng):** the camera reading that decides where the object is placed is made in blocks 9-14: they are needed
+  (supported at both seeds, amendment 2) and, with blocks 0-8 also on x1.0, enough (seed 1 only).
+- **H3 (Hans):** block 18, or blocks 15-20 around it, also take part in placement. hans_e1's deferred head-blurring
+  guidance targets block 18 heads 5, 8, 10, 11 (chosen on the kept clip's attention), and block 18 is where the E3M
+  analysis found the strongest direct reading of the input object.
+- **Conditions** (`swap_camera`, x0.1794, every step the preview runs, both CFG passes; every other block keeps x1.0):
+
+  | condition | x0.1794 in blocks | seeds | question |
+  |---|---|---|---|
+  | `ex_b15-20` | all but 15-20 | 1, 2 | are 15-20 needed? |
+  | `ex_b18` | all but 18 | 1, 2 | is block 18 alone needed? |
+  | `win_b09-20` | 9-20 | 1, 2 | do 9-14 plus 15-20 make a window that is enough at seed 2? |
+  | `win_b09-14_b18` | 9-14 and 18 | 1, 2 | does block 18 alone add what 9-14 lack at seed 2? |
+  | `pre_b00-14` | 0-14 | 2 | the comparison: do 9-14 plus 0-8 suffice at seed 2 (in place at seed 1 in the sweep)? |
+
+  9 previews. Windows of 15-20 or 18 alone (Hans's `win_b15-20`, `win_b18`) are not run: `suf_b15-29` (x0.1794 in
+  15-29) was not in place at seed 1, so a window inside it adds little for its cost.
+- **Reading, per seed** (the pair holds at both seeds):
+  - `ex_b15-20` not in place: blocks 15-20 are needed (H3 supported for placement). In place: not needed, placement
+    is made before block 15 (H2 alone). The same for `ex_b18` and block 18 alone.
+  - Seed 2 (where 9-14 alone is not enough): `win_b09-20` in place and `pre_b00-14` not: what 9-14 lack comes from
+    15-20 (H3 supported). `pre_b00-14` in place and `win_b09-20` not: it comes from 0-8 (H2 with early blocks, not H3).
+    Both in place: either side can complete 9-14. Neither: the placement needs a wider stretch. `win_b09-14_b18`
+    against `win_b09-20` tells whether block 18 alone carries 15-20's share.
+  - Seed 1 (where 9-14 alone is enough): `win_b09-20` and `win_b09-14_b18` should be in place; not in place means
+    adding later blocks undoes it, which is reported, not explained.
+  - A claim is made only when both seeds agree; otherwise reported as split. A clip that is image broken
+    (amendment 1) counts as not in place and is listed.
+- **Expected** (written before any clip): `ex_b15-20` and `ex_b18` in place at both seeds (H3 not supported for
+  placement, given `suf_b15-29`), and at seed 2 `pre_b00-14` in place. Then block 18's heads remain a candidate for
+  keeping the object in the hidden frames, which step-10 previews cannot show (E3D; E2-G2 or full-step clips).
+- **Not a memory measurement.** As the rest of E3P: placement at step 10, one case, two seeds.
+- **Budget.** 9 previews x ~8.8 min (amendment 2's L4 timing) plus two model loads, ~1.5 h, ~$1.3; caps $1.50 and
+  $0.50.

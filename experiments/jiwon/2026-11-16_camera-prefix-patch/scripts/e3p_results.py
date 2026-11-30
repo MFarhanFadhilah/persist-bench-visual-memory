@@ -30,8 +30,11 @@ UID = "Film_Animation_vwTFMeeFads_0000017_obj_0003"
 PREFIX = [2, 5, 8, 11, 14, 17, 23, 29]
 RUNS = ([(c, 1) for c in ["baseline", "units"] + [f"pre_b00-{b:02d}" for b in PREFIX] + ["suf_b09-29", "suf_b15-29"]]
         + [("baseline", 2), ("units", 2)]
-        + [(c, s) for c in ["win_b09-14", "win_b09-11", "win_b12-14", "ex_b09-14"] for s in (1, 2)])   # amendment 2
+        + [(c, s) for c in ["win_b09-14", "win_b09-11", "win_b12-14", "ex_b09-14"] for s in (1, 2)]   # amendment 2
+        + [(c, s) for c in ["ex_b15-20", "ex_b18", "win_b09-20", "win_b09-14_b18"] for s in (1, 2)]   # amendment 3
+        + [("pre_b00-14", 2)])                                                                    # amendment 3
 WINDOW = ["win_b09-14", "win_b09-11", "win_b12-14", "ex_b09-14"]
+H3 = ["ex_b15-20", "ex_b18", "win_b09-20", "win_b09-14_b18", "pre_b00-14"]
 TRACKER = Path(__file__).resolve().parents[2] / "2026-10-29_e3k-cut-e3s-screen" / "scripts" / "track_output_object.py"
 OFF, VISIBLE, HIDDEN, PRESENT_TOKENS = 0.2, list(range(1, 15)), list(range(15, 21)), 30
 IN_PRESENT, IN_IOU, BROKEN_DB = 0.5, 0.15, 15.0
@@ -153,6 +156,21 @@ for seed in (1, 2):                          # amendment 2: the x0.1794 camera i
                          "the window works only together with blocks 0-8" if not win and not ex else
                          "the sweep's switch was a boundary effect, not a window")
     reading.setdefault("window", {})[f"s{seed}"] = rd
+for seed in (1, 2):                          # amendment 3: H2 and H3, what blocks 9-14 need besides themselves
+    h = {c: R[f"{c}_s{seed}"] for c in H3 if f"{c}_s{seed}" in R}
+    if not h:
+        continue
+    call = {c: r["inPlace"] and not r["imageBroken"] for c, r in h.items()}
+    rd = {"inPlace": call,
+          "needed": {blk: not call[c] for blk, c in (("15-20", "ex_b15-20"), ("18", "ex_b18")) if c in call},
+          "imageBroken": sorted(f"{c}_s{seed}" for c, r in h.items() if r["imageBroken"]),
+          "eyeCheckList": sorted(f"{c}_s{seed}" for c, r in h.items() if r["brokenFlag"] or not r["inPlace"])}
+    if "win_b09-20" in call and "pre_b00-14" in call:      # seed 2: where 9-14 alone is not enough
+        late, early = call["win_b09-20"], call["pre_b00-14"]
+        rd["completes9to14"] = ("blocks 15-20 (H3)" if late and not early else
+                                "blocks 0-8 (H2 with the early blocks, not H3)" if early and not late else
+                                "either side" if late and early else "neither: a wider stretch is needed")
+    reading.setdefault("h3", {})[f"s{seed}"] = rd
 out["reading"] = reading
 print(json.dumps(reading, indent=1))
 if videos:                                   # the frame strip for the eye check (amendment 1): frames 0 8 16 32 48 64 80
