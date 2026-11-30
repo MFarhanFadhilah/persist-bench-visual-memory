@@ -24,6 +24,8 @@ removes it and the result goes to the dated folder that owns it.
 
 ## Recently closed - do not re-run
 
+- E3I amendment 10 / E3W amendment 3, the high-rise (28 Nov 22:41 - 23:33 UTC, vmem 4133fcc, seed 0): `rotonly` step-10 preview (10.0 min) and `inject10_rotonly_full` 50 steps (38.2 min), both exited 0; `outputs/E3I/{rotonly,inject10_rotonly_full}/Travel_Events_yd5rmt7dn0s_0000035_obj_0001_s0/` in the bucket and `~/e3m_results`. Read 29 Nov: the camera alone puts the high-rise in place at step 10 (IoU 0.47); the 50-step injection is in place by the rule (0.22) but not by eye; E3W amendment 3 is "not testing" (no input-only depth at any scale). prereg/E3I.md and prereg/E3W.md, results.
+
 - E3P sweep (17 Nov, 14 previews): gates pass; b* = 11, `suf_b09-29` in place, `suf_b15-29` not: the camera becomes the layout in blocks 9-14, not 0-8 (prereg/E3P.md, result).
 - E3D (16 Nov 23:03 - 17 Nov 00:39 UTC, 11 step-10 previews, `outputs/E3D/`): ran; readout pending (`experiments/jiwon/2026-11-16_stable-flow-dropout/`).
 - E3B test 1 (`boost_b1_t3.5`): no effect on the track; H1 falsified (finding 35).
