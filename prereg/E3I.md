@@ -366,3 +366,250 @@ All before any clip, 26 Nov 2026:
       at step 10", not as kept.
     - **Budget:** two runs on vmem-e3m (two model loads, ~7 min each): (a) ~9 min + 1 decode; (b) ~34 min + 3 decodes.
       About 65 min, ~$0.95; cap $1.30. The VM is shared with Shifeng: start it only while it is stopped.
+
+## Result (27 Nov 2026; run 09:03-10:08 UTC on vmem-e3m, vmem 8ebdb13; `$E3M_RESULTS/analysis/e3i_results.json`)
+
+**Validity check: passed.** All four injected clips recorded steps 0-9 applied, `into_model_max_gap` 0.0, sigma
+0.952 at release, and target hashes equal to the files built here (kept: video f68a72d5a6f79252, mask
+ebfc2bc99d2b9ec4; lost: 51baa45a3219bce7, 0cd0422b6148dc05). The two `rotonly` clips recorded
+`camera_rotation_only`.
+
+**Step-10 estimates, against the reference footage:**
+
+| Case | Condition | In place (hidden) | Present | IoU hidden | PSNR known / unknown, frames 20-80 |
+|---|---|---|---|---|---|
+| kept | free | yes | 1.00 | 0.30 | 12.5 / 11.5 dB |
+| kept | inject10 | yes | 1.00 | 0.38 | 15.1 / 12.1 dB |
+| kept | inject10_rotonly | yes | 1.00 | 0.32 | 12.9 / 10.2 dB |
+| lost | free | no | 0.83 | 0.00 | 12.1 / 14.5 dB |
+| lost | inject10 | no | 0.33 | 0.18 | 18.3 / 16.9 dB |
+| lost | inject10_rotonly | **yes** | 1.00 | **0.84** | 20.0 / 21.3 dB |
+
+**IoU per latent frame:**
+
+- lost `free`: falls from 0.84 to 0 by latent 6 (the slide, as E3M).
+- lost `inject10`: 0.84-0.95 through latent 13 while the target holds the tower, then 0.71 / 0.58 / 0.48 and 0
+  from latent 17.
+- lost `inject10_rotonly`: 0.84-0.96 through the clip (hidden latents 0.74-0.92).
+- kept `inject10`: 0.61-0.95 in latents 1-11 (`free`: 0.38-0.57), back to 0.33-0.42 in the hidden frames.
+
+**Readings:**
+
+1. **Primary.** With the rotation-only camera, the injection keeps the lost tower in place through the hidden frames
+   (IoU 0.84, present 1.00), and the kept building stays in place (0.32). With the dataset's camera
+   (`inject10`), the tower is placed right only while the target holds it. Once the target no longer sees it, the
+   camera's translation carries it out.
+2. **The model takes up the injected layout,** even at 0.4-4.8 % of the signal: known-pixel delta vs `free`
+   - `inject10`: kept +2.6 dB (partly kept), lost +6.2 dB (kept);
+   - `inject10_rotonly`: kept +0.4 dB (snapped back), lost +8.0 dB (kept).
+
+   Step 9 and step 10 agree within 0.3 dB: nothing changes at release.
+3. **The camera input decides which case gains.**
+   - Far scene (the tower, ~620 units away; its 23-unit path barely shows): removing the translation is decisive.
+   - Nearer scene (the building, ~26 units; its 12-unit path shows as clear parallax): removing it costs, and the
+     dataset's camera works better.
+
+   This matches the depth-scale reading (E3T, E3O): the translation to tell the model is about (the depth it
+   assumes) / (the true depth). That is about 0 for the far tower and about 1 for the building.
+4. **What the model supplies:** where the target was unknown, lost `rotonly` matches the reference far better than
+   `free` (21.3 vs 14.5 dB), the hidden tower included. Eye: in place and coherent through frame 80. The kept
+   building's unknown regions are blurry in every condition (step-10 previews).
+
+**Caveats:**
+
+- Step-10 previews: whether the layout survives the free steps 10-49 is untested. Presence at step 10 can exceed a
+  finished clip's.
+- One seed and two cases.
+- PSNR is low overall because previews are blurry; the comparisons are within a case.
+
+## Result, amendment 7a (27 Nov 2026; run 14:28-15:45 UTC on vmem-e3m, vmem 35833bb; `$E3M_RESULTS/analysis/e3i_results_full.json`)
+
+**Validity check: passed.** Both clips recorded steps 0-9 applied, `into_model_max_gap` 0.0 and the target hashes
+above; 50 steps, no early stop.
+
+| Case | Condition | In place (hidden) | Present | IoU hidden | PSNR known / unknown, frames 20-80 | Known at steps 10 / 25 / 40 |
+|---|---|---|---|---|---|---|
+| kept | baseline (E3M) | yes | 1.00 | 0.33 | 11.8 / 10.9 dB | 12.5 / 12.2 / 11.9 |
+| kept | inject10_rotonly_full | yes | 1.00 | 0.33 | 11.9 / 10.1 dB | 12.9 / 12.5 / 12.2 |
+| lost | baseline (E3M) | no | 0.83 | 0.00 | 11.7 / 13.8 dB | 12.1 / 11.9 / 11.8 |
+| lost | inject10_rotonly_full | **yes** | 1.00 | **0.82** | 19.9 / 20.3 dB | 20.0 / 20.0 / 20.0 |
+
+**Readings:**
+
+1. **Primary.** The rescue survives the free steps: the lost tower is in place in the finished clip's hidden frames
+   (IoU 0.82; per latent 0.84-0.97 through latent 17, then 0.80 / 0.72 / 0.71). The kept building stays in place,
+   no better and no worse than the baseline.
+2. **The layout is kept to the end:** lost +8.2 dB vs the baseline (kept), unchanged from step 10 (20.0 dB at 10, 25
+   and 40, 19.9 at the end). Kept +0.2 dB (snapped back), as at step 10.
+3. **The camera input:** as at step 10, removing the translation decides the far tower and does nothing for the
+   building.
+4. **What the model supplies:** lost unknown-region PSNR 20.3 vs 13.8 dB. Eye: coherent and sharp through frame 80.
+
+**Also checked:** a stopped run's step-10 clip and the full run's stored step-10 estimate differ at 37.6 / 39.6 dB,
+the same size as the E3M-vs-E3I preview difference, so that difference is the preview path, not generation.
+
+**Caveats:** one seed and two cases. The kept case gains nothing from `rotonly`. The two more bad cases (7b) are not
+run yet.
+
+## Result, amendment 7b (27 Nov 2026; run 21:23-22:06 UTC on vmem-e3m, vmem 35833bb; `$E3M_RESULTS/analysis/e3i_results_more.json`)
+
+**Gate:** both targets passed (neg4 31.1 dB vs 13.9 inverted; neg6 34.6 vs 8.6). **Validity:** both injected clips
+recorded steps 0-9 applied, gap 0.0, target hashes neg4 06b1b42ab2696653 / 1fb63cd4ed7f37a2, neg6 c4b07e48c08733eb /
+0a571089746fd71d, rotation-only camera.
+
+| Case | Camera asked of the model | Condition | In place (hidden) | IoU hidden | PSNR known / unknown, frames 20-80 |
+|---|---|---|---|---|---|
+| neg4 (snowy forest, one tree) | ends 91 from its start (path 95), turns 118 deg | free | no | 0.00 | 11.8 / 14.6 dB |
+| neg4 | | inject10_rotonly | no | 0.00 | 14.0 / 12.6 dB |
+| neg6 (city park, a high-rise) | ends 47 from its start (path 47), turns 10 deg | free | no | 0.00 | 12.0 / 11.6 dB |
+| neg6 | | inject10_rotonly | no | 0.00 | 13.9 / 12.1 dB |
+
+Read with the input start, as registered (amendment 9a withdrew amendment 8's turned start). Every clip's frame 0
+is the input's frame 0, 7° (neg4) and 12° (neg6) away from the requested view's. So the object starts off its
+requested place: IoU 0.05 / 0.00 at latent 0. It never reaches the place: IoU <= 0.11 in every latent frame, 0 in the
+hidden ones. SAM2 holds the object in the clip for 0-6 latent frames, then loses it in the smear. Same calls under
+the withdrawn turned start.
+
+**Readings:**
+
+1. **Primary.** Neither condition puts the object in place in either case: the step-10 rescue of the lost tower does
+   not carry over to these two.
+2. Known-pixel delta vs `free`: neg4 +2.2 dB, neg6 +1.9 dB (partly kept).
+3. **The camera input.** Both cases ask for far more travel than the first pair: their cameras end 91 and 47 units
+   from where they start, against 12 and 16 (straight-line distance; vwTFM's path is 23.25, as in E3P), and
+   ReCamMaster trained on <= ~10. `free` collapses into a wash after frame 0 in both (eye): a camera failure.
+   Without the travel, `inject10_rotonly` keeps a coherent scene (eye: a blurry snowy slope; a blurry park with
+   buildings), but turning in place cannot reach a view taken 47-91 units away unless the object is far compared
+   with that travel.
+4. **What the injection could carry:** the requested view turns away from the input fast. The target knows the tree
+   only in the first ~20 frames (0 % from frame 40) and 8 % of the high-rise at frame 40 (the tower: until ~frame 50).
+
+**Caveats:** step-10 previews, one seed. Object depths were not measured, so the reading that rotation-only works
+only for objects far compared with the travel is not tested here.
+
+## Result, amendment 9 (d) and (e) (28 Nov 2026; CPU, on existing footage and clips)
+
+**(d) Rotation-only geometry** (`e3i_rotonly_geometry.py`; `$E3M_RESULTS/analysis/e3i_rotonly_geometry.json`):
+
+| Case | Rotation-only outcome | Perfect rotation-only IoU, hidden frames | Offset | Parallax | Depth / camera's end distance |
+|---|---|---|---|---|---|
+| lost | in place (0.84 step 10, 0.82 at 50) | 0.84 | 10 px | 0.8° | ~695 / 15.6 |
+| kept | in place (0.32 / 0.33) | 0.38 | 48 px | 4.9° | ~39 / 12.4 |
+| neg4 | not in place | 0.00 | behind the turned camera | 116° | ~55 / 90.8 |
+| neg6 | not in place | 0.00 | 106 px | 11.7° | ~194 / 47.1 |
+
+Registered reading: explained, in all four cases. The predicted IoU is < 0.15 exactly where rotation-only failed and
+>= 0.15 where the object stayed in place, and the predicted values are close to the observed ones. In neg4 and neg6
+no rotation-only render, however good, puts the object in place: there the camera's travel is a large fraction of the
+object's distance (neg4: the camera walks past the tree).
+
+**(e) Frame 0** (`e3i_frame0.py`; `$E3M_RESULTS/analysis/e3i_frame0.json`). Registered reading: **general**.
+
+- **Counted:** the 10 non-E3I clips whose cameras differ by >= 3° at frame 0: kept in E3K (4), E3M and E3R; Ll9U
+  (21.6°) and YMZw (3.4°) in E3R and E3S.
+- **Result:** every one's frame 0 is the input's, 17.5-22.3 dB closer to it than to the requested view's. The E3I
+  clips agree (8.8-22.2 dB).
+- **Listed, not counted:** the dam tower (1.1°, 42 clips) and E3O (0°).
+- **Consequences:**
+  - ReCamMaster ignores the first pose's rotation at frame 0, so every case whose requested view starts turned begins
+    wrong, in every condition.
+  - The tracker's start must be the input's mask.
+  - Injecting the requested view at latent 0 is overridden.
+
+## Result, amendment 9 (b) and (c) (28 Nov 2026; run 04:14-05:42 UTC on vmem-e3m, vmem da24897; `$E3M_RESULTS/analysis/e3i_results_control.json`, `e3i_filler_test.json`)
+
+**Validity (b): passed.** Both records show `camera_rotation_only: true`, no inject record, 50 of 50 steps, config
+hash 14beb090a70d. The targets (for the readings and the filler test) carry the hashes above. **Cost:** the VM ran
+04:13-05:43 UTC, ~1.5 h, ~$1.3 at $0.85/h (cap $1.80).
+
+**(b) The camera without the injection** (`e3i_results.py control`; tracker started from the input's mask):
+
+| Case | Condition | In place (hidden) | Present | IoU hidden | PSNR known / unknown, frames 20-80 | Known at steps 10 / 25 / 40 |
+|---|---|---|---|---|---|---|
+| kept | baseline (E3M) | yes | 1.00 | 0.33 | 11.8 / 10.9 dB | 12.5 / 12.2 / 11.9 |
+| kept | rotonly_full | yes | 1.00 | 0.33 | 10.1 / 10.2 dB | 10.2 / 10.1 / 10.1 |
+| kept | inject10_rotonly_full | yes | 1.00 | 0.33 | 11.9 / 10.1 dB | 12.9 / 12.5 / 12.2 |
+| lost | baseline (E3M) | no | 0.83 | 0.00 | 11.7 / 13.8 dB | 12.1 / 11.9 / 11.8 |
+| lost | rotonly_full | **yes** | 1.00 | **0.86** | 14.5 / 17.4 dB | 14.7 / 14.5 / 14.5 |
+| lost | inject10_rotonly_full | yes | 1.00 | 0.82 | 19.9 / 20.3 dB | 20.0 / 20.0 / 20.0 |
+
+**Registered reading, lost tower: the rescue is the camera's.** `rotonly_full` keeps the tower in place without any
+injection (IoU 0.86 in the hidden frames, against 0.82 with it; the 9d geometry predicted 0.84). The injection's own
+part on the known pixels is +5.4 dB over `rotonly_full`: it **adds layout beyond the camera**. Described, not
+registered: between the start and the hidden frames the camera alone lets the tower drift (IoU 0.41-0.49 at latents
+5-11, eye: the towers slide right and come back), while the injected clip holds it (0.93-0.97). So 7a's reading 1
+("the rescue survives") stands for the clip, but the in-place call is not the injection's doing, and E3I has no case
+yet where the injection decides the primary outcome.
+
+**Kept building (descriptive):**
+
+- In place in all three conditions (0.33; per latent the three differ, the hidden-frame means coincide; geometry
+  predicted 0.38).
+- Unknown pixels: `rotonly_full` 10.2 dB, between `inject10_rotonly_full` (10.1) and the baseline (10.9). Known
+  pixels: +1.8 dB with the injection (would read "partly" under the lost tower's rule).
+- **Eye check, frames 16-48** (`e3i_control_sheet.py`; `$E3M_RESULTS/figures/e3i_control_kept_16_48.jpg`, rows input / reference / baseline / rotonly_full / injected):
+  `rotonly_full` shows **no people**. The injected clip shows several distorted figures from frame 16. Registered
+  reading: **the people come with the injection**, not with the camera. (The baseline, with the dataset's camera, also
+  shows one figure at frames 24-48. The input has two people at frames 40-48; the reference footage has none.)
+
+**(c) Filler in the held cells** (`e3i_filler_test.py`): the encoding is deterministic (floor 0 in every case).
+Contaminated share (> 0.1 of the latent's RMS) by distance from the unknown region, in cells:
+
+| Case | 1 (edge) | 2 | 3 | 4 | 5 | 6-9 | Contaminated share of the held cells, erode 1 | Smallest erode enough |
+|---|---|---|---|---|---|---|---|---|
+| kept | 97 % | 43 % | 6.4 % | 1.5 % | 0.4 % | <= 0.5 % | 2.6 % | 4 |
+| lost | 99 % | 64 % | 1.8 % | 0.2 % | 0.2 % | <= 0.2 % | 2.3 % | 3 |
+| neg4 | 73 % | 23 % | 11 % | 9.4 % | 5.3 % | 2.0-5.4 % | 3.8 % | none up to 6 |
+| neg6 | 81 % | 15 % | 1.7 % | 0 % | 0 % | 0 % | 0.7 % | 3 |
+
+**Registered reading: erode 1 is not enough in any case.** Every injected clip of E3I held filler in rings 2-3 (kept 2-4; neg4 2-9 and probably beyond):
+0.7-3.8 % of its held cells; median change in ring 2 0.04-0.12 of the latent's RMS. Later injections use erode 3
+(lost, neg6) and 4 (kept); in neg4 no width tested is enough: its contamination reaches deep into the known region
+(5 % at 5-8 cells), which a spatial erode cannot remove. Not tested: the cause of neg4's deep contamination (the
+causal VAE's time direction, cells whose pixels were unknown in earlier frames, is the likely one; `TODO: verify`),
+and how much the held filler changed any reading above. The streaks in the targets' unknown region are the inpainting
+filler, never meant to be held; (c) shows that a rim of it, 1-3 cells wide past the erode, was held.
+
+**Caveats:** one seed, two cases for (b). The kept clips' people are read by eye.
+
+## Result, amendment 10 (28-29 Nov 2026; run 22:41-23:33 UTC on vmem-e3m, vmem 4133fcc; `$E3M_RESULTS/analysis/e3i_results_highrise.json`, `e3i_results_highrise_full.json`, `figures/e3i_strip_highrise.jpg`, `e3i_strip_highrise_full.jpg`)
+
+**Validity: passed.**
+- (a) `rotonly`: the record shows `camera_rotation_only: true`, no inject record, and a stop after step 10 (11
+  steps taken; step 9 decoded beside it). 10.0 min.
+- (b) `inject10_rotonly_full`: inject applied at steps 0-9, gap 0, all 50 steps, target hashes c4b07e48c08733eb /
+  0a571089746fd71d (as 7b). 38.2 min.
+
+**Registered readings** (`e3i_results.py highrise` and `highrise_full`; SAM2 from the input's frame-0 mask):
+1. **Primary.**
+   - (a) **The camera alone, step 10: in place.** Present in 6 of 6 hidden frames, IoU 0.47 (latents 15-20: 0.39,
+     0.52, 0.62, 0.58, 0.47, 0.27).
+   - (b) **The injection to 50 steps: in place by the rule.** Present in 6 of 6, IoU 0.22 (0.16, 0.16, 0.15, 0.19,
+     0.27, 0.38). The eye check below doubts it.
+   - 9d predicted 0.00 for a perfect rotation-only render. So, as registered, the camera-only clip already makes part
+     of the camera's move, as the dam tower's did (E3W amendment 2).
+2. **The injection at step 10, with the camera held fixed: adds layout beyond the camera.** 7b's
+   `inject10_rotonly` against (a): known pixels 13.9 against 10.2 dB, +3.7 dB. Its object is not in place: absent in
+   every hidden frame (the tracker loses it at latent 3).
+3. **Descriptive:** (b) against 7b's step-10 `inject10_rotonly`.
+   - Known pixels 14.5 against 13.9 dB; (b)'s estimates at steps 10 / 25 / 40: 13.9 / 15.4 / 14.9 dB. Unknown pixels
+     11.8 against 12.1 dB.
+   - The object is tracked through all 21 latents in (b) (54-76 tokens), lost at latent 3 in the step-10 preview.
+
+**Eye check (not registered).**
+- (a): the track is on a pale tower behind the tree, the input's high-rise. It stays near its frame-0 screen spot
+  to about frame 60, and the requested footprint moves onto it in frames 64-80. It is drawn fainter than in the
+  requested footage. The in-place call stands.
+- (b): inside the requested footprint the finished frames show mostly the tree's branches and sky. The clearest tower
+  is drawn to the footprint's right, and the track seems to follow the tree in front. So (b)'s "in place" is doubtful
+  by eye. The frames also show artefacts (a duplicated cyclist, warped buildings).
+- 7b's step-10 injected clip smears after the injection, where the tracker loses the object.
+
+**So.**
+- On the high-rise, too, the camera alone (rotations only) places the object at step 10, against 9d's 0.00 for a
+  perfect turn. ReCamMaster's rotation-only clip already carries part of the camera's translation.
+- The injection adds known-pixel agreement (+3.7 dB at step 10) but does not place the object better: lost at step
+  10, and at 50 steps in place by the rule but not by eye.
+- As for the dam tower, the rescue is the camera's. E3I still has no case where the injection decides placement.
+- Caveat (registered): a step-10 preview reads placement, not hidden-frame presence. (a) is "drawn at step 10", not
+  kept.

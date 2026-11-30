@@ -5,7 +5,12 @@ Saves the masks and the token grid, and prints how the tracked object compares w
 
     python track_output_object.py <case: kept|lost|Ll9U|YMZw|lost_boost1|lost_boost2|lost_s10|kept_s10>
     python track_output_object.py <name> --run <experiment>/<condition> --uid <uid> --subset <static|dynamic>
-                                  [--video video.mp4] [--seed 0] [--hidden 61-80]
+                                  [--video video.mp4] [--seed 0] [--hidden 61-80] [--prompt reprojected]
+
+--prompt reprojected (E3I amendment 8): prompt with the input's frame-0 mask turned into the requested view at frame 0
+(the per-frame camera-to-camera rotation, vmem.data.reproject, as the E3I targets), for cases whose two views already
+differ at frame 0 so that the input mask is not where the output's frame 0 shows the object. Input mask and cameras
+only; the default stays the input's own mask.
 
 The second form tracks any clip under $E3M_RESULTS/outputs/<run>/<uid>_s<seed>/ (e.g. an E3D step-10 preview, an
 E3S2 screening clip) and saves it as output_masks/<name>.npz. The requested-view grid comes from the case media's
@@ -48,8 +53,8 @@ CFG = "configs/sam2.1/sam2.1_hiera_s.yaml"
 G = TokenGrid()
 name = sys.argv[1]
 if "--run" in sys.argv:
-    arg = {k: sys.argv[sys.argv.index(k) + 1] for k in ("--run", "--uid", "--subset", "--video", "--seed", "--hidden")
-           if k in sys.argv}
+    arg = {k: sys.argv[sys.argv.index(k) + 1] for k in ("--run", "--uid", "--subset", "--video", "--seed", "--hidden",
+                                                         "--prompt") if k in sys.argv}
     subset, uid, run, video = arg["--subset"], arg["--uid"], arg["--run"], arg.get("--video", "video.mp4")
     seed, hidden_spec = int(arg.get("--seed", 0)), arg.get("--hidden")
 else:
@@ -66,6 +71,20 @@ picked = [0] + [4 * t for t in range(1, G.f)]                            # one v
 frames = [every[i] for i in picked]
 assert frames[0].shape[:2] == (G.height, G.width), frames[0].shape
 prompt = load_mask(MEDIA + uid + "/source_mask.npz", G)[0]          # input object at frame 0, model resolution
+if "--run" in sys.argv and arg.get("--prompt", "input") == "reprojected":
+    from pathlib import Path
+
+    from vmem.data.reproject import c2c, warp
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "2026-11-19_offset-cameras" / "scripts"))
+    import e3o_measure  # noqa: E402  (model_K: intrinsics after the model's crop, as the E3I targets)
+
+    K = e3o_measure.model_K(Path(MEDIA) / uid)
+    T0 = c2c(np.load(MEDIA + uid + "/input_c2w.npy")[0], np.load(MEDIA + uid + "/target_c2w.npy")[0])
+    img, known = warp(prompt.astype(np.uint8) * 255, np.zeros(prompt.shape, np.float32), K, K, T0)
+    prompt = (img > 127) & known
+    print(f"{name}: prompt = input frame-0 mask turned into the requested view ({prompt.sum()} px)")
+elif "--run" in sys.argv and arg.get("--prompt", "input") != "input":
+    raise SystemExit(f"--prompt {arg['--prompt']!r}: use input (default) or reprojected")
 torch.set_num_threads(8)
 predictor = build_sam2_video_predictor(CFG, CKPT, device="cpu")
 t0 = time.time()
