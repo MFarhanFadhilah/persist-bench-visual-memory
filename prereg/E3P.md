@@ -129,7 +129,9 @@ and 2, the same settings and code (vmem/ unchanged since d61aebb); the pair's en
 ### Result of amendment 2 (as reported on Jiwon's E3P page, https://claude.ai/artifact/34ri9iFvai559pL3gSUDjh)
 
 Recorded here on 29 Nov 2026 by Shifeng from that page, not recomputed: `analysis/e3p_results.json` with the window
-runs is not in the bucket. TODO: verify against Jiwon's `e3p_results.json` before the report. Seed 1: `win_b09-14` in
+runs is not in the bucket. Verified 29 Nov 2026 by recomputing it from the bucket's clips with the same readout
+(`e3p_results.py`, SAM2.1 hiera-small on CPU): every in-place verdict, b* = 11 and both window readings match the page
+(seed 1 `win_b09-14`: iou_hidden 0.41, iou_visible 0.75). Seed 1: `win_b09-14` in
 place (iou_hidden 0.41, iou_visible 0.76; green and purple blotches at the tower in frames 64-80), `ex_b09-14` not.
 Seed 2: `win_b09-14` not in place (the tower leaves at latent 6, as in the baseline), `ex_b09-14` not. Neither half is
 in place at either seed. No clip flagged; the eye check of the seven window clips not in place found a coherent scene
@@ -178,3 +180,32 @@ pair's ends and the amendment-2 clips are reused, not regenerated.
 - **Not a memory measurement.** As the rest of E3P: placement at step 10, one case, two seeds.
 - **Budget.** 9 previews x ~8.8 min (amendment 2's L4 timing) plus two model loads, ~1.5 h, ~$1.3; caps $1.50 and
   $0.50.
+
+### Result of amendment 3 (read 29 Nov 2026; `analysis/e3p_results.json`, `figures/e3p_strip.png`)
+
+Run on vmem-e3m (L4) 30 Nov 00:16-01:40 UTC, 9 previews, both configs exited 0; recomputed locally with the same
+readout. No clip image broken (PSNR flag); the eye check of the four new clips not in place (all seed 2) found a coherent
+scene in each, `win_b09-20` blurrier than the baseline in frames 48-80 but not collapsed, so none is excluded.
+
+| condition | seed 1 in place (iou_hidden) | seed 2 in place (iou_hidden; present_hidden; size) |
+|---|---|---|
+| `ex_b15-20` | yes (0.76) | **no** (0.02; 1.00; 1.44x) |
+| `ex_b18` | yes (0.41) | yes (0.25) |
+| `win_b09-20` | yes (0.36) | **no** (0.00; 0.00; as the baseline) |
+| `win_b09-14_b18` | yes (0.46) | **no** (0.00; 0.67; as `win_b09-14`) |
+| `pre_b00-14` | yes (0.30, sweep) | **no** (0.01; 1.00; 1.37x) |
+
+References: `units` in place at both seeds (0.41, 0.28); `baseline` not (0.00, 0.00).
+
+- **Block 18 alone: not needed at either seed** (`ex_b18` in place at both). The seeds agree: H3's block-18 claim is not
+  supported for placement, and adding block 18 to 9-14 changes nothing at seed 2.
+- **Blocks 15-20: split.** Not needed at seed 1 (`ex_b15-20` in place, the highest iou_hidden of the sweep); needed at
+  seed 2 (`ex_b15-20` not in place). By the registered rule no claim is made.
+- **What completes 9-14: seed 1 either side; seed 2 neither.** At seed 2 neither 0-14 nor 9-20 is enough; only all
+  30 blocks (`units`) place the object. The placement at seed 2 needs a wider stretch than either side of 9-14.
+- **Against the expectation.** `ex_b18` came out as expected; `ex_b15-20` and `pre_b00-14` at seed 2 did not.
+- **Observed, not registered.** At seed 2 the two kinds of missing blocks fail differently. Without 0-8 (`win_b09-20`)
+  the tower leaves at latent 6 as in the baseline. Without 15-20 (`pre_b00-14`, `ex_b15-20`, nearly the same numbers)
+  the tower stays in the hidden frames but is drawn ~1.4x too large and off its place (first off at latent 12). One
+  case and one seed: a lead for which stage sets scale versus presence, not a finding.
+
