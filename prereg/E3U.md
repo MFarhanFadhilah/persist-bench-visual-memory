@@ -103,3 +103,71 @@ blocks.
   via OS Login or instance metadata, and `storage.objects.create` on the bucket) or the project's owner to run it.
 
 ## Amendments
+
+1. **19 Nov, before the first clip: access and launcher.** Jiwon granted `sh2769@cornell.edu` start/stop,
+   SSH and bucket write (the item under *Open before the first clip* is settled). The working setup (repo,
+   ReCamMaster, weights, Python packages) is in `/home/jiwon` and is not readable by other users, so, as
+   Jiwon asked, the run was made as that user from its own worktree `~/vmem-e3u` (detached at `b2979e3`;
+   Jiwon's `~/vmem` checkout untouched), launched by `~/launch_e3u.sh`, adapted from `~/launch_e3p.sh`
+   (dry run, run, copy `~/persist` to the bucket, power off; idle watchdog 15 min). Paths were passed as
+   `--set` (they are not part of the config hash). Config, case, prompt and seed are unchanged. The VM
+   started only after about 2.5 h of `ZONE_RESOURCE_POOL_EXHAUSTED` retries in `us-central1-a`.
+2. **19 Nov, after stage 1 ran: result.** Session `20261119-192800_vmem-e3m`, 4/4 clips done (about 34 min
+   each), config hash `110a937561e6`, repo `b2979e3`, ReCamMaster `fcf98bc`, scorer tier none. Clips:
+   `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3U/<condition>/People_Blogs_4AEMa_Zt4_4_0000007_obj_0000_s0/`.
+   - **Manipulation check: passed.** Every steered condition has 1,200 calls (50 steps x 12 blocks x 2
+     branches) on 7,800 tokens (latent frames 16-20, whole frames); `|u|` 4.1-7.0 (object), 2.8-5.8 (near),
+     1 (random); `s` after the edit is 0 in every call.
+   - **Frames (inspected, every condition).** `mute_b12_23`: every hidden frame is a flat blue field; no
+     scene and no object. `mute_near_b12_23`: every hidden frame is a flat orange, grainy field.
+     `mute_random_b12_23`: like the baseline, the object is there. The breakdown is not confined to the
+     edited frames: in `mute_b12_23` latent frame 15 is already half-washed, and in `mute_near_b12_23`
+     latent frame 15 is mostly orange.
+   - **PSNR against the baseline** (one video frame per latent frame, whole frame; secondary):
+
+     | latent frame | 0 | 4 | 8 | 12 | 13 | 15 | 16-20 (hidden) |
+     |---|---|---|---|---|---|---|---|
+     | `mute_b12_23` | 35.0 | 20.2 | 19.4 | 17.0 | 16.9 | 14.9 | 11.5-12.0 |
+     | `mute_random_b12_23` | 35.9 | 31.2 | 24.5 | 28.4 | 29.0 | 29.2 | 27.9-28.7 |
+     | `mute_near_b12_23` | 35.3 | 24.8 | 18.0 | 15.8 | 15.6 | 9.8 | 7.2-7.6 |
+
+   - **Write-back.** `s_before` at each muted block, as a share of the input object's contrast (`s_object`),
+     averaged over steps and branches, object direction: block 12 (the stream before any edit) -0.85, 13-16
+     within ±0.14, 17 +0.43, 18 -0.48, 21 +1.06, 22 -0.80, 23 +0.56. Random direction: within ±0.5 of a
+     unit direction at every block. Before the edit the hidden frames sit, on average over all their tokens,
+     below the background along `d`, so the mute moves whole frames, not just object tokens; blocks 17-23
+     write the direction back in large, alternating amounts.
+   - **Primary outcome: not computed.** SAM2 was not run: it is not installed where the clips were analysed,
+     and the input mask is on the VM. In both the object and the near-ring mute no hidden frame shows a scene
+     to track, so by the rule's own clause (a blob that is visibly not the object counts as removed) both
+     have no object in the hidden frames; the random control visibly keeps it.
+   - **Decision.** `mute_b12_23` does **not** meet the rule: `mute_near_b12_23` also falls below 50%, so by
+     the registered wording the result is "object-versus-background structure is needed", not "the object
+     direction is needed". The frames support a weaker reading still: muting either direction over whole
+     hidden frames destroys the whole scene, not the object, so this run cannot say whether the object's
+     memory is in `u`. The random control rules out "any rank-1 edit in these blocks breaks the frames".
+     **Stage 2 is not run** (its condition is not met).
+   - **Not yet checked:** the stop condition "baseline differs visibly from E3M's kept clip" (the baseline
+     looks like the kept case, but has not been compared with E3M's clip numerically), and the visible-frame
+     tracked area.
+
+## Follow-up (proposed 29 Nov, not registered; needs its own pre-registration before any clip)
+
+Stage 1 changed whole frames because `d` carries a large frame-wide component in the hidden frames (the
+mean `s` of all hidden tokens is of the order of the object's own contrast), while the object is small (the
+building is about 5% of the input's first frame, roughly 80 of 1,560 tokens). The next run should make the
+edit specific before asking the question again, using input-view information only (rule 12; where the object
+sits in the generated view comes from the reference view and cannot be used):
+
+- **No GPU first:** from E3M's logged group states, measure `s` of the hidden frames' non-object groups
+  along `u` by block and step. If it is close to the object groups', `u` is mostly a frame-wide direction in
+  the hidden frames, and a token-restricted edit is the right next step.
+- **Selective mute:** edit only hidden-frame tokens whose `s` is above the input background's 95th
+  percentile of `s` (an input-defined threshold, no location), blocks 12-23, gain 0; with the same rule for
+  the random and near-ring controls.
+- **Common-mode removed:** mute along `d` made orthogonal to the hidden frames' own mean offset
+  `mean(edit) - mean(background)`, so a frame-wide shift is left alone.
+- **Dose:** gain 0.5, or one 4-block window, to find an edit that leaves the visible frames within the
+  stage-1 limit before testing the object.
+
+The outcome stays the SAM2 tracked area, with the visible-frame limit checked first.
