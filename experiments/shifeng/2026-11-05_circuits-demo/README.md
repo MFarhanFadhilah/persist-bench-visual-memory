@@ -47,6 +47,8 @@ Run from `scripts/`. Order: `decode.py <CIRCUITS_WORK>` (maps -> work/maps_*.npy
 `defuse.py kept|lost`, `export.py`, `export2.py`, `export3.py` (-> work/data.json, the page's data).
 `headwrite.py kept` then `export_wts.py` (-> work/wts_data.json). `circuits.py <case>` and `gate_heads.py` print the
 head-level numbers quoted on the page; `nmf_q.py` is the exploratory NMF of the maps (not on the page).
+`report_figures.py` (added 2 Dec) draws the static figures of the summary report from `work/data.json` and
+`work/wts_data.json` (-> `work/figures/a1..a4_*.png`).
 
 Group ids follow `vmem/analysis/e3m.py`: gid = (video * 21 + frame) * 3 + kind; video 0 = output, 1 = input;
 kind 0 object, 1 near ring, 2 background. Route definitions follow E3M's `path_strengths`.
