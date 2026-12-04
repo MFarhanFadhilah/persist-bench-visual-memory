@@ -224,3 +224,17 @@ video frame per latent frame (as E3I and E3P).
   earlier following ratio was compared at (E3M's report figures and findings), and the first step after the release.
 - Reading 5 is reported at step 10 only, beside E3M's baseline at step 10.
 - **Budget:** 243 min of GPU time plus two model loads (about 4.3 h, about $3.60); cap $4.20. 3.2 GiB of logs.
+
+### Amendment 4 (30 Nov 2026, Jiwon, while running): a second session for the last clips
+
+- **Logistics only; nothing in the design changes** (same code `ae50f30`, config, seed, targets and readings).
+  Written after the first clip's record had been checked and its following ratio looked at, before any reading of
+  any clip.
+- **Why:** the session started two hours late on the VM's clock. The VM came up at 05:55 UTC, but copying the targets
+  stalled until 07:57 (the launching laptop slept), and the clips began at 08:13. At 20.9 min a clip, GCP's 6 h run
+  limit stops the VM at 11:55 UTC with about two clips left (likely `slide10_then_x018` on the high-rise and the tree).
+- **Change:** a second session finishes them. When the VM has stopped it is started again (only if it is stopped),
+  and the same launcher runs; `vmem.experiments.run` skips the clips already done. The clip that the stop cuts is
+  rerun from the start, with the same seed. Every clip still records its own commit, config hash and seed.
+- **Cost:** the first session's VM time is 6 h (about $5.10, of which about 2 h idle before the first clip), over the
+  cap of $4.20; the second session adds about 1 h (about $0.85).

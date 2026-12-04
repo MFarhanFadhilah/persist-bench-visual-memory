@@ -156,6 +156,7 @@ td.dim { color: var(--faint); }
       <button class="tab" role="tab" type="button" id="tab-e3o" aria-controls="e3o"><span class="code">E3O</span><span class="q">Does ReCamMaster estimate depth?</span><span class="when">19 Nov · 18 step-10 clips</span></button>
       <button class="tab" role="tab" type="button" id="tab-e3i" aria-controls="e3i"><span class="code">E3I</span><span class="q">Does an injected layout keep the object in place?</span><span class="when">27-28 Nov · 11 step-10 + 5 full clips</span></button>
       <button class="tab" role="tab" type="button" id="tab-e3w" aria-controls="e3w"><span class="code">E3W</span><span class="q">The model turns, geometry slides: does the object land?</span><span class="when">28-29 Nov · no new clips</span></button>
+      <button class="tab" role="tab" type="button" id="tab-e3j" aria-controls="e3j"><span class="code">E3J</span><span class="q">The model turns, we translate in the sampler: does the object stay?</span><span class="when" id="e3j-when">30 Nov · step-25 clips</span></button>
     </div>
   </header>
 
@@ -687,6 +688,17 @@ td.dim { color: var(--faint); }
       <div class="scroll"><table id="e3w-all-table"></table></div>
     </section>
     <section>
+      <h2>The translation step, frame by frame</h2>
+      <p class="note">The camera is split in two. ReCamMaster is given only the requested camera's rotations, so its clip is the view from the input camera's first position <i>P</i><sub>0</sub>, turned by <i>R<sub>k</sub></i>. The slide then moves the clip's object from that camera to the requested camera, which stands at <i>P<sub>k</sub></i> with the same <i>R<sub>k</sub></i>. Because the two cameras share their rotation, the step is a pure translation (one camera-to-camera matrix, <span class="mono">inv(c2w_requested) @ c2w_turn</span>; its rotation part is the identity to within 1e-15 on these cameras):</p>
+      <div class="eq"><math display="block"><mrow><mi>t</mi><mo>=</mo><msubsup><mi>R</mi><mi>k</mi><mo>&#x22A4;</mo></msubsup><mo>(</mo><msub><mi>P</mi><mn>0</mn></msub><mo>&#x2212;</mo><msub><mi>P</mi><mi>k</mi></msub><mo>)</mo><mo>,</mo><mspace width="1.5em"></mspace><msup><mi>u</mi><mo>&#x2032;</mo></msup><mo>=</mo><msub><mi>c</mi><mi>x</mi></msub><mo>+</mo><mi>f</mi><mfrac><mrow><mi>x</mi><mo>+</mo><msub><mi>t</mi><mi>x</mi></msub><mo>/</mo><mi>z</mi></mrow><mrow><mn>1</mn><mo>+</mo><msub><mi>t</mi><mi>z</mi></msub><mo>/</mo><mi>z</mi></mrow></mfrac><mo>,</mo><mspace width="1em"></mspace><msup><mi>v</mi><mo>&#x2032;</mo></msup><mo>=</mo><msub><mi>c</mi><mi>y</mi></msub><mo>+</mo><mi>f</mi><mfrac><mrow><mi>y</mi><mo>+</mo><msub><mi>t</mi><mi>y</mi></msub><mo>/</mo><mi>z</mi></mrow><mrow><mn>1</mn><mo>+</mo><msub><mi>t</mi><mi>z</mi></msub><mo>/</mo><mi>z</mi></mrow></mfrac></mrow></math></div>
+      <p class="note"><i>t</i> is the camera's travel since frame 0, reversed, in the camera's own axes (x right, y down, z ahead); (<i>x</i>, <i>y</i>) is the pixel's position in normalized coordinates, <i>f</i> the focal length, and <i>z</i> the object's tracked depth in that frame's turned camera, one value for the whole object (amendment 2). Sideways travel shifts the object by about <i>f</i>&#xB7;<i>t</i>/<i>z</i> pixels; forward travel scales it. The background stays put, and the step moves the tracked outline after generation, not the frames. The high-rise has no depth, so it gets no shift.</p>
+      <div class="charts2">
+        <div><h3>The camera's travel since frame 0</h3><div class="legend" id="e3w-travel-legend"></div><div class="chart" id="e3w-travel-chart"></div></div>
+        <div><h3>The shift applied at the clip's object centre</h3><div class="legend" id="e3w-shift-legend"></div><div class="chart" id="e3w-shift-chart"></div></div>
+      </div>
+      <details><summary>Per-frame numbers: travel, translation, depth, shift</summary><div class="scroll"><table id="e3w-trans-table"></table></div></details>
+    </section>
+    <section>
       <h2>The depths, from every source</h2>
       <div class="scroll"><table id="e3w-depth-table"></table></div>
       <p class="note">The input-only tracked depths agree with the requested view's own tracks for the building and, one track short of 20, for the tower. The mask-centroid depth was close for both; 9d's 695 for the tower is the outlier. E3O's plane sweep (132) mixes surfaces inside the mask and is not used.</p>
@@ -730,6 +742,50 @@ td.dim { color: var(--faint); }
         <li>Where it was tested, depth was not the bottleneck: with the right depth the slide still harms the tower, because its clip already carries the translation, and the building's remaining gap is the model's own drawing (its centre still about 27 px off after the slide).</li>
         <li>The slide moves the tracked mask, not the frame; it says where the object would land, not what the picture would look like.</li>
         <li>Step-10 previews (the high-rise) read placement, not hidden-frame presence. The share carried uses mask centroids and a pure turn built from the requested view's mask (analysis only).</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="panel" id="e3j" role="tabpanel" aria-labelledby="tab-e3j" hidden>
+    <header>
+      <div class="eyebrow" id="e3j-eyebrow">E3J · the model turns, we translate, inside the sampler · 30 Nov 2026</div>
+      <h1>Slide the object to where the requested camera stands and hold it for steps 0-9: does it stay there?</h1>
+      <p class="lede">ReCamMaster's rotation-only camera drops the camera's translation and never applies it. E3J applies it by hand. It slides the rotation-only clip's object by geometry to where the requested camera stands (E3W's slide), pastes it into E3I's target and holds that in the latents for steps 0-9. After that, the model runs on its own to step 25 under one of three cameras.</p>
+      <div class="facts" id="e3j-facts">
+        <span>Config <b class="mono">configs/e3j_slide_inject.yaml</b> · seed 0 · CFG 5 · every clip stops after step 25, and its video is the step-25 estimate</span>
+        <span>Commit <b class="mono">ae50f30</b> · one L4</span>
+        <span>Pre-registration <b class="mono">prereg/E3J.md</b> + 4 amendments</span>
+      </div>
+    </header>
+    <section>
+      <div class="verdicts" id="e3j-verdicts"></div>
+    </section>
+    <section>
+      <h2>The three cameras</h2>
+      <div class="scroll"><table id="e3j-cams"></table></div>
+    </section>
+    <section>
+      <h2>Every clip read so far</h2>
+      <p class="note"><b>IoU</b>: the tracked object (SAM2 from the input's frame-0 mask) against the requested view's object, mean over the hidden latents. <b>Camera only</b>: the same case's rotation-only clip without any injection, at the same step where one exists (E3I's <span class="mono">rotonly_full</span> step-25 estimate for the building and the tower; for the high-rise, only E3I's step-10 preview exists). <b>Paste / rotation-only footprint</b>: in the hidden latents, how much the object overlaps where it was pasted, and where the camera-only clip had it. <b>Known pixels</b>: PSNR against the requested footage on E3I's known pixels, frames 20-80, and the gain over the camera-only clip.</p>
+      <div class="scroll"><table id="e3j-table"></table></div>
+    </section>
+    <section>
+      <h2>The videos, case by case</h2>
+      <p class="note">Strips: video frames at latents 0, 8, 12, 16, 18 and 20. The requested view's object is outlined in white; where it was pasted is outlined in green (hidden frames only). Each button plays that case's videos together from frame 0. The input and the requested view are 81 frames of the footage at the model's 832 × 480.</p>
+      <div id="e3j-cases" class="scenes"></div>
+    </section>
+    <section>
+      <h2>Following ratio at step 10 (descriptive)</h2>
+      <p class="note">As in E3M. For each hidden frame's region of the requested view's object, take its attention over the input video. Within each input frame, compare how much it lands on the object's position in that same frame with how much it lands on the object's position taken from another frame. This is averaged over pairs of visible input frames whose footprints barely overlap (IoU < 0.2). 1 means no following. The background region is the control. Part of the ratio is built in here: until step 9, the hidden frames held the pasted object in that region.</p>
+      <div class="scroll"><table id="e3j-following"></table></div>
+    </section>
+    <section>
+      <h2>What this does and does not say</h2>
+      <ul>
+        <li>One seed, four cases. The white building is the only case where the paste is nearer the requested place than the rotation-only clip's object is (0.516 against 0.325). The tower's and the high-rise's pastes are at a worse place, so those cases can show whether the slide moves the object, not whether it helps.</li>
+        <li>Every clip stops after step 25, and its video is the step-25 clean-video estimate. Hidden-frame presence can still change in the last 25 steps.</li>
+        <li>The two switch conditions run steps 0-9 at translations x0.001, not exactly 0. At step 9 they differ from the rotation-only clip by more than the registered 1 %, so they are read as "x0.001 camera". Why x0.001 is that far from 0 has not been checked.</li>
+        <li>The high-rise's depth is weak (3 tracks) and its paste sits 100-127 px from the requested object. The tree has no camera-only clip, so nothing was pasted and its target is E3I's.</li>
       </ul>
     </section>
   </div>
@@ -934,7 +990,7 @@ function sweepTable(rows, tableId, withBars) {
 })();
 
 // ---------------------------------------------------------------- tabs (#e3p, #e3d, #e3t, #e3o, #e3i)
-const TABS = ["e3p", "e3d", "e3t", "e3o", "e3i", "e3w"];
+const TABS = ["e3p", "e3d", "e3t", "e3o", "e3i", "e3w", "e3j"];
 const redraws = [];
 function showTab(id) {
   if (!TABS.includes(id)) id = "e3p";
@@ -1677,9 +1733,137 @@ function attachPath(host, scene, key, video) {
         return [`<b>${x.name}</b>`, `${x.hidden[0]}-${x.hidden[x.hidden.length - 1]}`, `${fmt(100 * x.turnFront, 0)}% / ${fmt(100 * x.turnInFrame, 0)}%`, `${fmt(x.pivot, 1)} units`, `${fmt(x.travel, 1)} units`,
           fmt(x.depthReq, 0), `${fmt(x.poses.input.turn, 2)}° / ${fmt(x.poses.input.heading, 1)}°`, `${x.tracked.valid} of ${x.tracked.tracks}`]; }));
   }
+  // the translation step, frame by frame
+  const TR = W.translation;
+  if (TR) {
+    const CASES = [["kept", "white building", "--s1"], ["lost", "dam tower", "--s2"], ["neg6", "high-rise", "--s3"]].filter(([k]) => TR[k]);
+    const nice = v => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1e-9)))); return Math.ceil(v / p / (v / p > 5 ? 2 : 1)) * p * (v / p > 5 ? 2 : 1); };
+    const shift = r => r.du == null ? null : Math.hypot(r.du, r.dv);
+    const tMax = nice(Math.max(...CASES.flatMap(([k]) => TR[k].rows.map(r => r.travel))));
+    legend(document.getElementById("e3w-travel-legend"), CASES.map(([, n, c]) => [c, n]));
+    lineChart(document.getElementById("e3w-travel-chart"), { label: "Camera travel since frame 0, by latent frame", height: 230, right: 96,
+      x: { min: 0, max: 20, ticks: [0, 5, 10, 15, 20], label: "latent frame (hidden from 15-16)", name: "latent" },
+      y: { min: 0, max: tMax, ticks: [0, tMax / 2, tMax], fmt: x => x.toFixed(0) },
+      vrefs: [{ x: 15 }],
+      series: CASES.map(([k, n, c]) => ({ name: n, color: c, points: TR[k].rows.map(r => ({ x: r.k, y: r.travel })) })) });
+    const withShift = CASES.filter(([k]) => TR[k].rows.some(r => r.du != null));
+    const sMax = nice(Math.max(...withShift.flatMap(([k]) => TR[k].rows.map(shift).filter(v => v != null))));
+    legend(document.getElementById("e3w-shift-legend"), withShift.map(([, n, c]) => [c, n]));
+    lineChart(document.getElementById("e3w-shift-chart"), { label: "Pixels the slide moves the object centre, by latent frame", height: 230, right: 96,
+      x: { min: 0, max: 20, ticks: [0, 5, 10, 15, 20], label: "latent frame (hidden from 15-16)", name: "latent" },
+      y: { min: 0, max: sMax, ticks: [0, sMax / 2, sMax], fmt: x => x.toFixed(0) },
+      vrefs: [{ x: 15 }],
+      series: withShift.map(([k, n, c]) => ({ name: n, color: c, points: TR[k].rows.map(r => ({ x: r.k, y: shift(r) })) })) });
+    const tRows = [];
+    CASES.forEach(([k, n]) => TR[k].rows.forEach(r => tRows.push([`${n}`, String(r.k), fmt(r.travel, 2), r.t.map(v => fmt(v, 2)).join(" / "),
+      r.z == null ? "none" : fmt(r.z, 1), r.du == null ? "–" : `${sgn(r.du, 1)} / ${sgn(r.dv, 1)}`, r.scale == null ? "–" : `×${fmt(r.scale, 3)}`])));
+    table("e3w-trans-table", ["Case", "Latent", "Travel since frame 0", "t in camera axes: x / y / z", "Depth used", "Shift at the centre: right / down (px)", "Size"], tRows);
+  }
   if (hrw) table("e3w-scale-table", ["High-rise, by scale", "Tracks", "≥ 12 frames", "Valid (20 needed)", "Requested view's tracks, valid (oracle)", "Synthetic gate, 50 / 200 units"],
     hrw.byScale.map((s, i) => { const g = (hrw.gateAll || [])[i] || [];
       return [s.scale === 1 ? "full" : s.scale === 0.5 ? "half" : "quarter", String(s.tracks), String(s.long), String(s.valid), String(hrw.oracle[i].valid),
         g.map(x => x.depth == null ? `none (${x.valid} valid)` : `${fmt(x.depth, 1)}${x.pass ? "" : " ✗"}`).join(" / ") + (g.length && g.every(x => x.pass) ? " · pass" : " · fail")]; }));
+})();
+
+// ---------------------------------------------------------------- E3J: the model turns, we translate, inside the sampler
+(function e3j() {
+  const J = DATA.e3j; if (!J) return;
+  const CS = J.cases, find = role => CS.find(c => c.role === role);
+  const cond = (c, k) => (c && c.conditions.find(q => q.condition === k)) || null;
+  const pct = x => x == null ? "–" : `${fmt(100 * x, 0)}%`;
+  const all = CS.flatMap(c => c.conditions), n = all.length;
+  document.getElementById("e3j-when").textContent = `30 Nov · ${n} of 12 step-25 clips`;
+  document.getElementById("e3j-eyebrow").textContent += n < 12 ? ` · ${n} of 12 clips read, provisional` : " · all 12 clips";
+  const SWAP = "the requested camera, translations x0.001 (every block, both passes)";
+  const CAM = { slide10_rotonly: ["rotations only", "rotations only"], slide10_then_x1: [SWAP, "the dataset's camera, x1.0"],
+                slide10_then_x018: [SWAP, "the requested camera, translations x0.1794"] };
+  table("e3j-cams", ["Condition", "Steps 0-9, target held", "Steps 10-25, free"], J.conds.map(k => [`<span class="mono">${k}</span>`, CAM[k][0], CAM[k][1]]));
+  const R1 = { works: "good", partly: "warn", "no gain": "none", harm: "bad" };
+  const R2 = { "snapped back": "bad", "kept where injected": "warn" };
+
+  // verdicts
+  const v = document.getElementById("e3j-verdicts");
+  const card = (k, val, text) => { const d = el("div", { class: "verdict" }); d.innerHTML = `<div class="k">${k}</div><div class="v">${val}</div><p>${text}</p>`; v.append(d); };
+  const kb = find("kept"), kr = cond(kb, "slide10_rotonly");
+  if (kr) {
+    card("White building · reading 1", chip(R1[kr.reading1] || "none", kr.reading1 || "–"),
+      `The registered case. IoU in the hidden frames is ${fmt(kr.iouHidden, 3)} with the slide and ${fmt(kb.cameraOnly.iouHidden, 3)} with the camera alone (${sgn(kr.gainOverCameraOnly, 3)}). "Works" needs 0.45, and the paste itself reaches ${fmt(kb.ceiling, 3)}.`);
+    card("White building · where it went", chip(R2[kr.reading2] || "warn", kr.reading2),
+      `In the hidden frames it overlaps the rotation-only clip's footprint by ${fmt(kr.iouWithRotationOnlyFootprint)} and the paste by ${fmt(kr.iouWithPaste)}. Once released, the building goes back to where the camera puts it.`);
+  }
+  const lb = find("lost"), lr = cond(lb, "slide10_rotonly");
+  if (lr) card("Dam tower · control", chip(R2[lr.reading2] || "warn", lr.reading2),
+    `The slide moved it: the tower overlaps the paste by ${fmt(lr.iouWithPaste)} and the rotation-only footprint by ${fmt(lr.iouWithRotationOnlyFootprint)}. The paste is at a worse place, so its IoU drops by ${fmt(Math.abs(lr.gainOverCameraOnly), 3)} to ${fmt(lr.iouHidden, 3)}.`);
+  const hb = find("neg6"), hr = cond(hb, "slide10_rotonly");
+  if (hr) card("High-rise · control", hr.inPlace ? chip("warn", "in place by the rule") : chip("bad", "not in place"),
+    `IoU ${fmt(hr.iouHidden, 3)}; the camera-only clip reaches ${fmt(hb.cameraOnly.iouHidden, 3)} at step 10, a different step. It did not follow the paste (overlap ${fmt(hr.iouWithPaste)}), which sat 100-127 px off on a weak depth.`);
+  const tb = find("neg4"), tr = cond(tb, "slide10_rotonly");
+  if (tr) card("Tree", tr.presentHidden ? chip("warn", "present") : chip("bad", "absent"),
+    `Nothing to slide (no camera-only clip), so this is E3I's injection, read at step 25. IoU ${fmt(tr.iouHidden, 3)}, present in ${pct(tr.presentHidden)} of the hidden frames.`);
+  const s9 = CS.filter(c => c.step9 && c.step9.x0001VsRotationOnlyRel != null);
+  if (s9.length) card("Step 9 · x0.001 against rotation-only", s9.every(c => c.step9.readAsRotationOnly) ? chip("good", "the same") : chip("warn", "read as an x0.001 camera"),
+    `At step 9, the switch clips differ from the rotation-only clip by ${s9.map(c => `${fmt(100 * c.step9.x0001VsRotationOnlyRel, 1)}% (${c.name})`).join(", ")} in relative size. The registered limit is 1%.`);
+  const sw = CS.filter(c => c.step9 && c.step9.switchClipsIdentical != null);
+  card("Validity", all.every(q => q.valid) ? chip("good", "passed") : chip("bad", "failed"),
+    `${n} clips: injection at steps 0-9 with gap 0 and the registered target hashes, 26 steps, stop after 25, the camera as registered.` +
+    (sw.length ? ` The two switch clips are identical at step 9 in ${sw.filter(c => c.step9.switchClipsIdentical).length} of ${sw.length} cases.` : " The step-9 check between the two switch clips waits for the x0.1794 clips."));
+
+  // every clip
+  const rows = [];
+  CS.forEach(c => {
+    const co = c.cameraOnly;
+    if (co) rows.push([`<b>${c.name}</b> · <span class="muted">camera only (${co.run}, step ${co.step})</span>`, fmt(co.iouHidden, 3), co.inPlace ? "yes" : "no", pct(co.presentHidden), "", "", "", "", ""]);
+    c.conditions.forEach(q => rows.push([`<b>${c.name}</b> · <span class="mono">${q.condition}</span>`,
+      `${fmt(q.iouHidden, 3)}${co ? ` <span class="muted">(${sgn(q.gainOverCameraOnly, 3)})</span>` : ""}`, q.inPlace ? "yes" : "no", pct(q.presentHidden),
+      q.reading1 ? chip(R1[q.reading1] || "none", q.reading1) : "–",
+      c.pasted ? `${fmt(q.iouWithPaste)} / ${fmt(q.iouWithRotationOnlyFootprint)}` : "–",
+      q.reading2 ? chip(R2[q.reading2] || "warn", q.reading2) : "–",
+      `${fmt(q.psnrKnownLate, 1)} dB${q.deltaKnownVsCameraOnly != null ? ` <span class="muted">(${sgn(q.deltaKnownVsCameraOnly, 1)})</span>` : ""}`,
+      `${fmt(q.minutes, 1)} min`]));
+  });
+  table("e3j-table", ["Case · clip", "IoU, hidden (vs camera only)", "In place (Hans)", "Present, hidden", "Reading 1", "Paste / rotation-only footprint",
+    "Reading 2", "Known pixels (vs camera only)", "GPU time"], rows);
+
+  // the videos
+  function playVideos(label, items) {
+    const box = el("div", { class: "stripwrap" }), bar = el("div", { class: "stripbar" });
+    const show = el("button", { class: "play", type: "button" }, label);
+    const again = el("button", { class: "play", type: "button", hidden: "" }, "Play all from frame 0");
+    const grid = el("div", { class: "vidgrid", hidden: "" });
+    const vids = () => [...grid.querySelectorAll("video")];
+    const playAll = () => { vids().forEach(x => { x.pause(); x.currentTime = 0; }); vids().forEach(x => x.play().catch(() => {})); };
+    show.addEventListener("click", () => {
+      if (!grid.hidden) { grid.hidden = true; grid.innerHTML = ""; show.textContent = label; again.hidden = true; return; }
+      items.forEach(([cap, src]) => {
+        const f = el("figure"), x = el("video", { src, controls: "", muted: "", loop: "", playsinline: "", preload: "auto" }); x.muted = true;
+        f.append(x, el("figcaption", {}, cap)); grid.append(f);
+      });
+      grid.hidden = false; show.textContent = "Hide the videos"; again.hidden = false; playAll();
+    });
+    again.addEventListener("click", playAll);
+    bar.append(show, again); box.append(bar, grid); return box;
+  }
+  const host = document.getElementById("e3j-cases");
+  CS.forEach(c => {
+    const w = el("div", { class: "stripwrap" }), h = c.hidden;
+    w.append(el("h3", {}, `${c.name} <span class="muted" style="font-weight:400">· hidden latents ${h[0]}-${h[h.length - 1]} · ${c.pasted ? `slide depth: ${c.depthRule} (${c.depthTracks} tracks)` : "nothing pasted"}</span>`));
+    w.append(el("div", { class: "scroll" }, `<img src="e3j/strips/${c.role}.jpg" alt="${c.name}: the requested view and each E3J clip" loading="lazy">`));
+    const truth = ["<b>requested</b> view (the truth)", `e3i/videos/${c.role}_reference.mp4`];
+    const target = [`<b>target</b> held in steps 0-9${c.pasted ? ", the slid object pasted" : " (E3I's)"}`, `e3j/videos/${c.role}_target.mp4`];
+    const cam = c.cameraOnly ? [[`<b>camera only</b>, no injection, step ${c.cameraOnly.step}`, `e3j/videos/${c.role}_camera_only.mp4`]] : [];
+    w.append(playVideos("Play the videos (step 25)", [["<b>input</b> view", `e3i/videos/${c.role}_input.mp4`], truth, target, ...cam,
+      ...c.conditions.map(q => [`<b>${q.condition}</b>, step 25`, `e3j/videos/${c.role}_${q.condition}.mp4`])]));
+    w.append(playVideos("Play the step-10 estimates (the first free step)", [truth, target,
+      ...c.conditions.map(q => [`<b>${q.condition}</b>, step 10`, `e3j/videos/${c.role}_${q.condition}_s10.mp4`])]));
+    host.append(w);
+  });
+
+  // following ratio
+  const F = [], pair = o => o ? [fmt(o.b18), fmt(o.mid)] : ["–", "–"];
+  CS.forEach(c => {
+    if (c.e3m && c.e3m.object) F.push([`<b>${c.name}</b> · <span class="muted">E3M baseline (the dataset's camera)</span>`, ...pair(c.e3m.object), ...pair(c.e3m.background)]);
+    c.conditions.forEach(q => F.push([`<b>${c.name}</b> · <span class="mono">${q.condition}</span>`, ...pair(q.following.object), ...pair(q.following.background)]));
+  });
+  table("e3j-following", ["Case · clip", "Object, block 18", "Object, median 15-25", "Background, block 18", "Background, median 15-25"], F);
 })();
 </script>

@@ -451,12 +451,113 @@ def e3w_data():
                           "tracked": {k: x["tracked"].get(k) for k in ("tracks", "valid")},
                           "slidePx": (x.get("hidden") or {}).get("slide_px"), "nineD": x.get("nineD"),
                           "depth9d": x.get("depthHidden_9d")}
+    # the translation step frame by frame (amendment 2's tracked depth; the high-rise has none): the camera's travel
+    # since frame 0, the slide's translation t = R_k^T (P0 - P_k) in the camera's axes (the slide's rotation is the
+    # identity), the depth used, and where the clip's object centre moves (vmem.data.reproject, as the slide itself)
+    import sys
+    sys.path.insert(0, str(E3O_SCRIPTS))
+    import e3o_measure as m3
+
+    from vmem.data import reproject
+    translation = {}
+    for role, uid, z_used, track in (("kept", dep["kept"]["uid"], dep["kept"]["zPerLatent"]["tracked"], "e3i_rotonly_full_kept"),
+                                     ("lost", dep["lost"]["uid"], dep["lost"]["zPerLatent"]["tracked"], "e3i_rotonly_full_lost"),
+                                     ("neg6", hr["uid"], [None] * 21, "e3i_rotonly_neg6")):
+        d = _paths.MEDIA / "static" / uid
+        K, cin, creq = m3.model_K(d), np.load(d / "input_c2w.npy"), np.load(d / "target_c2w.npy")
+        P0 = cin[0][:3, 3]
+        zf = np.load(_paths.MASKS / f"{track}.npz")
+        masks = np.unpackbits(zf["masks"])[: int(np.prod(zf["shape"]))].reshape(zf["shape"]).astype(bool)
+        per = []
+        for k in range(21):
+            f = 4 * k
+            src = np.eye(4)
+            src[:3, :3], src[:3, 3] = creq[f][:3, :3], P0                  # the pure turn the clip was rendered from
+            T = reproject.c2c(src, creq[f])
+            z = z_used[k]
+            row = {"k": k, "travel": float(np.linalg.norm(creq[f][:3, 3] - P0)), "t": [float(x) for x in T[:3, 3]],
+                   "rotErr": float(np.abs(T[:3, :3] - np.eye(3)).max()), "z": z}
+            if z and masks[f].any():
+                ys, xs = np.nonzero(masks[f])
+                cx, cy = xs.mean() + 0.5, ys.mean() + 0.5                      # pixel-centre convention, as K
+                qx, qy, zt = reproject.project(np.array(cx), np.array(cy), np.array(1.0 / z), K, K, T)
+                row.update({"du": float(qx) - cx, "dv": float(qy) - cy, "scale": 1.0 / float(zt)})
+            per.append(row)
+        translation[role] = {"focal": float(K[0, 0]), "rows": per}
     return {"rows": rows, "latents": [0, 8, 12, 16, 18, 20], "first": first, "firstReading": warp["reading"],
+            "translation": translation,
             "amend1": amend1, "amend1Reading": turn["reading"], "amend2": amend2, "amend2Reading": dep["reading"],
             "reassess": reassess, "highrise": {"reading": hr["reading"]}}
 
 
+E3J_SCRIPTS = HERE.parents[1] / "2026-11-29_slide-inject" / "scripts"
+
+
+def faststart(src, dst):
+    """Copy a clip with its index moved to the front, so the page starts playing it before it has all of it."""
+    import subprocess
+
+    import imageio_ffmpeg
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-y", "-i", str(src), "-c", "copy",
+                    "-movflags", "+faststart", str(dst)], check=True)
+
+
+def e3j_data():
+    """E3J (prereg/E3J.md + amendments 1-4): analysis/e3j_results.json (run e3j_results.py first), each case's
+    e3j_target.mp4 and figures/e3j_strip_<case>.jpg. Writes e3j/videos/<case>_{target,camera_only,<condition>,
+    <condition>_s10}.mp4 (the held target; the camera-only clip it is read against; each clip's video, its step-25
+    estimate, and its decoded step 10) and e3j/strips/<case>.jpg. The input and requested videos are E3I's
+    (e3i/videos/<case>_{input,reference}.mp4). A clip that is not there yet is left out."""
+    a = _paths.ANALYSIS
+    f = a / "e3j_results.json"
+    if not f.exists():
+        return None
+    import sys
+    sys.path.insert(0, str(E3J_SCRIPTS))
+    import e3j_results as J
+    res, tg = json.loads(f.read_text()), json.loads((a / "e3j_target.json").read_text())
+    out = SITE / "e3j"
+    for d in ("strips", "videos"):
+        (out / d).mkdir(parents=True, exist_ok=True)
+    keep = ("valid", "iouHidden", "presentHidden", "inPlace", "iouPerLatent", "gainOverCameraOnly", "reading1",
+            "iouWithPaste", "iouWithRotationOnlyFootprint", "reading2", "psnrKnownLate", "psnrKnownLate_s10",
+            "deltaKnownVsCameraOnly", "layout", "minutes", "commit")
+    cases = []
+    for role, spec in J.CASES.items():
+        r = res.get(role)
+        if not r:
+            continue
+        uid, t = spec["uid"], tg[role]
+        faststart(_paths.MEDIA / "static" / uid / "e3j_target.mp4", out / "videos" / f"{role}_target.mp4")
+        cam = None
+        if spec["camera_only"]:
+            run, name, step = spec["camera_only"]
+            faststart(_paths.RESULTS / "outputs" / run / f"{uid}_s0" / name, out / "videos" / f"{role}_camera_only.mp4")
+            co = r.get("cameraOnly") or {}
+            cam = {"run": run, "step": step, **{k: co.get(k) for k in ("iouHidden", "presentHidden", "inPlace", "iouPerLatent")}}
+        conds = []
+        for cond in J.CONDS:
+            q = (r.get("conditions") or {}).get(cond)
+            clip = _paths.RESULTS / "outputs" / "E3J" / cond / f"{uid}_s0"
+            if not q or not (clip / "video.mp4").exists():
+                continue
+            faststart(clip / "video.mp4", out / "videos" / f"{role}_{cond}.mp4")
+            faststart(clip / "tweedie_s10.mp4", out / "videos" / f"{role}_{cond}_s10.mp4")
+            fo = (q.get("following") or {}).get("10") or {}
+            conds.append({"condition": cond, **{k: q.get(k) for k in keep},
+                          "following": {k: {"b18": v["block18"], "mid": v["median15_25"]} for k, v in fo.items()}})
+        shutil.copy(_paths.FIGURES / f"e3j_strip_{role}.jpg", out / "strips" / f"{role}.jpg")
+        base = ((r.get("followingE3MBaseline") or {}).get("10")) or {}
+        cases.append({"role": role, "uid": uid, "name": r["name"], "hidden": r["hiddenLatents"], "pasted": r["pasted"],
+                      "depthRule": r.get("depthRule"), "depthTracks": t.get("depthTracks"), "ceiling": r.get("ceiling"),
+                      "cameraOnly": cam, "conditions": conds, "step9": r.get("step9"),
+                      "releaseCameraMatters": r.get("releaseCameraMatters"),
+                      "e3m": {k: {"b18": v["block18"], "mid": v["median15_25"]} for k, v in base.items()}})
+    return {"cases": cases, "conds": list(J.CONDS)}
+
+
 data["camera"] = camera_data()
+data["e3j"] = e3j_data()
 data["e3t"] = e3t_data()
 data["e3o"] = e3o_data()
 data["e3i"] = e3i_data()

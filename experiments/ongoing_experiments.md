@@ -7,6 +7,7 @@ removes it and the result goes to the dated folder that owns it.
 
 | launched (UTC) | run | owner | question | pre-registered reading |
 |---|---|---|---|---|
+| 2026-11-30 08:10 | E3J, the model turns, we translate (`configs/e3j_slide_inject.yaml`, vmem ae50f30, seed 0, 12 clips stopped after step 25, attention maps at step 10) on vmem-e3m; stopped at 11:55 by the VM's 6 h limit, 10 of 12 clips in the bucket; the second session (prereg amendment 4) never started: no L4 until 13:10, then the education billing account closed (~13:15), so the VM and the bucket are unreachable; round 1's 6 clips are local | Jiwon | camera thread: if we slide the rotation-only clip's object to where the requested camera stands and hold it for steps 0-9, does it end in its place, and does the camera after the release matter? | reading 1: in place by Hans's rule in the hidden frames; reading 2: nearer the paste than the camera-only clip; reading 3: PSNR on the known pixels; plus the following ratio at step 10 against E3M (prereg/E3J.md + amendments 1-3) |
 | 2026-11-19 (launching) | E3P amendment 2: `win_b09-14`, `win_b09-11`, `win_b12-14`, `ex_b09-14` (`configs/e3p_window.yaml`, lost case, seeds 1 and 2, step-10 previews) | Jiwon | camera thread: are blocks 9-14 enough on their own, and needed, for the x0.1794 camera to keep the tower in place? | per seed: win in place and ex not -> 9-14 enough and needed; both in place -> enough, not needed; neither -> works only with 0-8 (prereg/E3P.md amendment 2) |
 
 ## Prepared, awaiting go
