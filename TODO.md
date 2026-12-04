@@ -8,9 +8,12 @@ Find them all with `grep -rn "TODO T" .`.
 
 Owners: Hans = Muhammad Farhan Fadhilah · Jiwon = Jiwon Jeong · Shifeng = Shifeng Hong.
 
+T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z).
+
 ## Hans
 
 ### Result files
+- [ ] **T49** (Hans) — result files behind §7.2–7.3 that exist only as text pasted into `prereg/hans_e1_PREREG.md`: the depth check's `depth_stats.csv` (ρ −0.449 / −0.484), the Phase 5 screen's read-out, and Phase 6's `p6_verdict.txt` — `experiments/08_scaling_ablations/results/`
 - [ ] **T35** (Hans) — `e2c_readout.csv`, the per-case IoUs behind slide 19 (on the team Drive, not in git) — `experiments/07_translation_downscaling/results/`
 
 ### Figures & media
@@ -26,22 +29,24 @@ Owners: Hans = Muhammad Farhan Fadhilah · Jiwon = Jiwon Jeong · Shifeng = Shif
 - [ ] **T31** (Hans) — `report/README.md`: figure numbering is stale ("Figure 2" = following-by-block, now Figure 4), and its build notes should say the deck stays out of git (T08)
 
 ### Infrastructure
+- [ ] **T48** (Hans) — `experiments/08_scaling_ablations/notebooks/p6_colab.ipynb` cell 6 does not parse: a typo in the copy, or a cell that never ran? The notebook stays unmodified as a run record — answer here or fix it at the source
 - [x] **T38** (Hans) — Hans's tests against this branch's `vmem/` (from `b9c46bb`, not `main`'s): checked 4 Dec. The 161 copied test ids give the same result at `origin/hans_e2 @ 6d4fb77` on `main`'s `vmem/` and in `tests/experiments/` here (160 passed, 1 skipped for missing archive data). Hans: review — `docs/reproducibility.md`
 
 ## Jiwon
 
 ### Result files
-- [ ] **T01** (Jiwon) — `e3o_results.json`, `e3o_amended.json` (absent from git and the bucket) — `experiments/05_depth_test/results/`; backs §5.3, Table 3. The `stereo_*.npz` arrays are media-sized and go to the media home (T26)
+- [ ] **T01** (Jiwon) — `e3o_results.json`, `e3o_amended.json` (absent from git and the bucket) — `experiments/05_depth_test/results/`; backs §5.3, Table 2. The `stereo_*.npz` arrays are media-sized and go to the media home (T26)
 - [ ] **T02** (Jiwon) — `e3i_results_control.json` and `e3i_rotonly_geometry.json` — `experiments/07_translation_downscaling/results/`; backs the rotation-only hidden IoU 0.00 → 0.86 (slide 5, §8.2)
 - [ ] **T05** (Jiwon) — `e3d_results.json` — only if T12 puts E3D into the report
-- [ ] **T34** (Jiwon) — κ 10.73 (peak at block 18; §2, §4.1, slides 10 and 23) exists only on a claude.ai result page (E3R) — export it as a file into `experiments/02_attention_tracking/results/`
-- [ ] **T41** (Jiwon) — "152 of 360 heads attend and follow, 85 in blocks 15–25" (§4.1) exists only on a claude.ai result page — export it as a file into `experiments/02_attention_tracking/results/`
-- [ ] **T42** (Jiwon) — lost-tower attention shares 58% / 20% / 2% / ~1%, chance ~6% (§4.1, slide 13) exist only on a claude.ai result page (E3R) — export them as a file into `experiments/02_attention_tracking/results/`
+- [x] **T34** (Jiwon) — κ 10.7 (peak at block 18; §2, §4.1, slides 10 and 23): done, it is `fig1` in `experiments/02_attention_tracking/results/numbers.json` (Phase 0 missed it)
+- [ ] **T41** (Jiwon) — "152 of 360 heads attend and follow, 85 in blocks 15–25" (§4.1): the numbers are in `docs/e3m_notes.md` finding 11, but no result file holds them — export one into `experiments/02_attention_tracking/results/`
+- [ ] **T42** (Jiwon) — lost-tower attention shares 58% / 20% / 2% / ~1%, chance ~6% (§4.1, slide 13): in `docs/e3m_notes.md` finding 13 (`breakdown.py`), but no result file holds them — export one into `experiments/02_attention_tracking/results/`
 
 ### Figures & media
 - [ ] **T36** (Jiwon) — inputs to rebuild figures with `report/figures/scripts/make_figures.py`: Fig. 1 needs the `outputs/E3P` step-10 clips and `p4/g1_masks`; Fig. 3 needs the bucket's `analysis/figures/obj_s10.png`; Figs. 5a and 7 crop the deck — put them in the media home (T26) and list them in `report/README.md`
 
 ### Answers needed
+- [ ] **T52** (Jiwon) — the report spells the author "Jiwon Jong" (`report/main.tex:52`, `\shortauthors`, Author contributions); git and this README use "Jiwon Jeong". Which is right?
 - [ ] **T10** (Jiwon) — push `prereg/E3J.md` and `experiments/jiwon/2026-11-29_slide-inject/` (with `e3j_target.py`): slide 22 cites them and no remote branch has them. Confirm E3J is §8.2's "four cases at one seed". E3J stays out of this branch until then
 - [ ] **T12** (Jiwon) — Is E3D (the per-block sweep, §4.2) in the report or not?
 - [ ] **T45** (Jiwon) — remove the redactions if Guangzhao agrees (T44): restore `prereg/E3M.md` and `configs/e3_maps.yaml` from `b9c46bb`, and the case tables from their sources, as listed in [`docs/redactions.md`](docs/redactions.md)
@@ -49,12 +54,12 @@ Owners: Hans = Muhammad Farhan Fadhilah · Jiwon = Jiwon Jeong · Shifeng = Shif
 ### Report fixes
 - [ ] **T15** (Jiwon) — §5.3: plane-sweep median 4.5 vs "5–6" (5.6 is from mask-track triangulation)
 - [ ] **T16** (Jiwon) — §5.3: "6–10 px at 1 unit" covers the 0.5 and 1 unit offsets
-- [ ] **T17** (Jiwon) — Table 6: "fades" → "slides off" (the E3P eye checks)
+- [ ] **T17** (Jiwon) — Table 4: "fades" → "slides off" (the E3P eye checks)
 - [ ] **T20** (Jiwon) — §7.4 / §8.2: resolve the `\todo` at `report/main.tex:881` (source: E3I amendment 9b)
 - [ ] **T23** (Jiwon) — §1 / §4.1: tracking was logged on the downscaled run (×0.1794, seed 1) — `\todo` at `report/main.tex:139`
 - [ ] **T30** (Jiwon) — §8.2: `\todo{Add a one-line preliminary result}` at `report/main.tex:888` (E3J / E3W)
 - [ ] **T32** (Jiwon) — deck speaker notes: slide 23 cites old slide numbers (18, 28, 24, 26); slides 14 and 16 cite a "backup slide at the end" that is not in the 23-slide deck
-- [ ] **T33** (Jiwon) — slide 17 gives 28.6 / 10.6 / < 1 vs 4–7 tokens (median over blocks ≥ 6); Table 3 gives 29 / 11 / 0.5 vs 4–8 / 3.6–4.8 / 7–11. Same experiment, different summaries: align them or label both
+- [ ] **T33** (Jiwon) — slide 17 gives 28.6 / 10.6 / < 1 vs 4–7 tokens (median over blocks ≥ 6); Table 2 gives 29 / 11 / 0.5 vs 4–8 / 3.6–4.8 / 7–11. Same experiment, different summaries: align them or label both
 
 ## Shifeng
 
@@ -64,13 +69,16 @@ Owners: Hans = Muhammad Farhan Fadhilah · Jiwon = Jiwon Jeong · Shifeng = Shif
 ## Jiwon + Shifeng
 
 ### Result files
-- [ ] **T03** (Jiwon + Shifeng) — `e3p_results.json`, `figures/e3p_strip.png`, and the amendment 2 and 3 readouts — `experiments/09_blockwise_camera/results/`; backs Table 6, slides 20–21
+- [ ] **T03** (Jiwon + Shifeng) — `e3p_results.json`, `figures/e3p_strip.png`, and the amendment 2 and 3 readouts — `experiments/09_blockwise_camera/results/`; backs Table 4, slides 20–21
 
 ### Answers needed
 - [ ] **T46** (Jiwon + Shifeng) — review the merged `prereg/E3P.md` (amendment 2 from `b9c46bb`, amendment 3 from `9320664`, joined by hand in date order)
 
 ### Infrastructure
 - [ ] **T47** (Jiwon + Shifeng) — `vmem/analysis/e3m.py` `Clip.load` was changed two ways: Jiwon's E3R `key_maps` lookup (in this branch's `vmem/`, from `b9c46bb`) and Shifeng's `grid` argument (`441e3bd`), which the object-direction script needs. They touch the same lines, so the `vmem.patch` saved in `experiments/10_residual_stream/object_direction/` applies to `vmem @ 492d68f` only. Reconcile them in `vmem/` on `main` — until then the object direction runs on `vmem @ 441e3bd` and its test is not in `tests/`
+
+### Report fixes
+- [ ] **T51** (Jiwon + Shifeng) — §7.4 says "Blocks 9--14 alone keep the tower in place". E3P amendment 2's registered reading: blocks 9–14 are needed at both seeds but enough at seed 1 only (slide 20's notes say so; Table 4's caption says seed 1, the text does not)
 
 ## Hans + Jiwon
 
@@ -86,7 +94,7 @@ Owners: Hans = Muhammad Farhan Fadhilah · Jiwon = Jiwon Jeong · Shifeng = Shif
 ## All three
 
 ### Result files
-- [ ] **T06** (all) — every other result file the preregs and logs cite but which is not in git. Phase 0 split it into T34, T35, T41, T42 and T43; tick this when they are done
+- [ ] **T06** (all; Jiwon for the two named here) — every other result file the preregs and logs cite but which is not in git. Named so far: `e3k_results.json` (`experiments/03_block18_knockout/results/`; tracked area 0.98, SSIM 0.70 / 0.88 / 0.94) and `e3b_results.json` (`experiments/04_lost_object_displaced/results/`). Phase 0 split the rest into T35, T41, T42, T43 and T49
 
 ### Figures & media
 - [ ] **T08** (slides owner — to confirm) — the deck `Final Project Presentation.pptx` is 101 MB, above GitHub's 100 MB limit and the 5 MB rule, so it is not committed. Needed: a PDF export with the GIFs flattened (< 5 MB) → `report/`, and the `.pptx` itself in the media home (T26); slide images not in any branch → `report/figures/`
@@ -99,7 +107,7 @@ Owners: Hans = Muhammad Farhan Fadhilah · Jiwon = Jiwon Jeong · Shifeng = Shif
 - [x] **T40** (Jiwon) — is E3S2 one of §5.1's "two further failure cases"? No: they are E3S's two candidates (Ll9U, YMZw; `experiments/jiwon/2026-10-29_e3k-cut-e3s-screen/log.md` lines 9–19 @ `b9c46bb`). E3S2 was skipped on 17 Nov (case media not on the VM) and never ran, so it stays behind
 
 ### Report fixes
-- [ ] **T18** (all) — Table 7: "Phases 3–4" → "Depth check; Phase 4"; add E3I, E3U and E3W rows; update every path to the new layout
+- [ ] **T18** (all) — the Appendix A table: "Phases 3–4" → "Depth check; Phase 4"; add E3I, E3U and E3W rows; update every path to the new layout
 - [ ] **T19** (all) — Appendix A: mark §5.4 and parts of §7.2 and §8.2 as exploratory, not pre-registered (includes the `\todo{file}` at `report/main.tex:967`)
 - [ ] **T21** (all) — Author contributions: credit Shifeng for E3P amendment 3 (§7.4)
 
