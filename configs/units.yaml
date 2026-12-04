@@ -1,0 +1,35 @@
+# hans_e1 camera-units run - does the lost tower stay put when the requested camera's translations are scaled
+# to ReCamMaster's size? Pre-registration: notebooks/hans_e1/PREREG.md (amendment 2026-11-15).
+#
+# The scaling is in the CASE TABLE, not here: run this only with
+#   --set cases.table=<table from camera_units.py --build-table ... --scale 0.1794>
+# (the notebook builds it and checks it). That table's `camera` column points at copies of target_c2w.npy whose
+# translations are scaled by 0.1794 about the input camera's first pose; rotations and everything else unchanged.
+# This equals main's sampling.camera_translation_scale = 0.1794 (prereg/E0C.md's factor), which this branch lacks.
+#
+# Both clips (the kept clip must still follow its camera: do no harm), seed 0, stop after step 10: check B showed
+# the step-10 preview gives the same tower position as the finished clip (camera readings need full runs).
+inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
+experiment: hans_e1_units
+
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<scaled table>; see above
+  uids:
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000    # kept
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # lost
+
+seeds: [0]
+
+hooks:
+  tweedie:
+    stop_after: 10                   # as screen.yaml
+
+conditions:
+  - name: translation_x0.1794        # the factor is in the table; the name records it
+
+compute:                             # as screen.yaml
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units (its Resources panel shows the rate)
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 1.00
