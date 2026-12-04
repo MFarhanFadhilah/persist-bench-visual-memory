@@ -54,4 +54,4 @@ The case tables in [`data/cases/`](../../data/cases/) (committed). No clips.
 
 - Table 1 and Table 5 can be recomputed only from Guangzhao's `per_case_scores.csv`. Until he agrees to its
   publication, the score columns of the case tables are redacted ([T44](../../TODO.md), [T45](../../TODO.md)).
-- See [`TODO.md`](../../TODO.md) for T22 (Hans): §3.2 should report the inter-annotator and judge kappa.
+- The blind human check (`vmem/analysis/human_check.py`) was prepared but never run; the report makes no claim from it (T22, won't do).

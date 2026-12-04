@@ -102,14 +102,15 @@ Seeds, pins, judge tiers and the scripts that run only at their source commit: [
 
 ## 🚧 Status
 
-**Submission snapshot, work in progress.** 46 items are open in [`TODO.md`](TODO.md), grouped by owner: missing
+**Submission snapshot, work in progress.** Hans's part complete; see [`TODO.md`](TODO.md#handoff-hans-4-dec) Handoff.
+42 items are open in [`TODO.md`](TODO.md), grouped by owner: missing
 result files, figure inputs, report fixes and questions. Every gap is marked where it occurs as `TODO T##`.
 
-> **TODO T08 (Hans):** the deck is 101 MB and not committed; the Slides link points to `TODO.md` until a PDF export is in `report/`.
+> **TODO T08 (Google Slides maintainer):** the deck is 101 MB and not committed; the Slides link points to `TODO.md` until a PDF export is in `report/`.
 >
-> **TODO T09 (Hans):** host the GIFs of slides 5, 19 and 20 and show them here.
+> **TODO T09 (Google Slides maintainer):** host the GIFs of slides 5, 19 and 20 and show them here.
 
-> **TODO T27 (Hans, after team agreement):** decide whether this repository goes public before its URL goes into the report (it holds
+> **TODO T27 (the team):** decide whether this repository goes public before its URL goes into the report (it holds
 > per-case scores in its history, T44).
 
 ## 🌿 Other branches

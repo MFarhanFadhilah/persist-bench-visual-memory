@@ -62,7 +62,8 @@ E3I log: [`logs/2026-11-26_injected-reprojection.md`](logs/2026-11-26_injected-r
 Hans's clips (step-10 previews and full clips) are on the team Drive (`hans_e1_*` folders), not in the bucket. E3I 9b:
 `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3I/rotonly_full/`.
 
-> **TODO T26 (all):** move the clips behind reported numbers to a permanent home and replace these paths.
+> **TODO T26 (Jiwon):** E3I's clips: move them to a permanent home and replace these paths. Hans's clips stay where they are
+> (T26, Hans's part handed off).
 
 ## Results
 
