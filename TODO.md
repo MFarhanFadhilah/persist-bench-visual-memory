@@ -26,7 +26,7 @@ Owners: Hans = Muhammad Farhan Fadhilah · Jiwon = Jiwon Jeong · Shifeng = Shif
 - [ ] **T31** (Hans) — `report/README.md`: figure numbering is stale ("Figure 2" = following-by-block, now Figure 4), and its build notes should say the deck stays out of git (T08)
 
 ### Infrastructure
-- [ ] **T38** (Hans) — Hans's tests had only run against `main`'s `vmem/`; this branch uses the `vmem/` of `origin/model/e3m-attention-maps @ b9c46bb`. Review the Phase 4 result recorded in `docs/reproducibility.md` — `tests/experiments/`
+- [x] **T38** (Hans) — Hans's tests against this branch's `vmem/` (from `b9c46bb`, not `main`'s): checked 4 Dec. The 161 copied test ids give the same result at `origin/hans_e2 @ 6d4fb77` on `main`'s `vmem/` and in `tests/experiments/` here (160 passed, 1 skipped for missing archive data). Hans: review — `docs/reproducibility.md`
 
 ## Jiwon
 
