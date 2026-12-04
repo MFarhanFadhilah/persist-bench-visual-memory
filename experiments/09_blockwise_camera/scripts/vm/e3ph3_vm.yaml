@@ -1,0 +1,10 @@
+# E3P amendment 3 on the GCP VM vmem-e3m: configs/e3p_h3.yaml with this machine's paths (for the auto-stop helpers;
+# the run itself passes the same paths as --set).
+inherit: /home/jiwon/vmem-e3ph3/configs/e3p_h3.yaml
+paths:
+  recammaster_repo: /home/jiwon/ReCamMaster
+  models_root: /home/jiwon/models
+  data_root: /home/jiwon/data
+  persist_root: /home/jiwon/persist
+  stage_root: /home/jiwon/stage
+  metrics_root: /home/jiwon/stage/persistbench

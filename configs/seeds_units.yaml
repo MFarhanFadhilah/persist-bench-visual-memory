@@ -1,0 +1,29 @@
+# hans_e1 seed spread at the scaled camera - how much does the lost clip change with the starting noise alone,
+# once its camera translations are scaled by 0.1794? Pre-registration: prereg/hans_e1_PREREG.md (second
+# amendment of 2026-11-15). Seed 0 is the camera-units run's lost clip (units.yaml); this adds seeds 1 and 2.
+#
+# Run only with --set cases.table=<the lost-only scaled table> (camera_units.py --build-table ... --uids <lost>):
+# the scaling is in that table. Lost clip only, stop after step 10, no hooks.
+inherit: base.yaml
+experiment: hans_e1_seeds_units
+
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<lost-only scaled table>
+  uids:
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # lost
+
+seeds: [1, 2]
+
+hooks:
+  tweedie:
+    stop_after: 10                   # as screen.yaml
+
+conditions:
+  - name: translation_x0.1794        # the factor is in the table; the name records it
+
+compute:                             # as screen.yaml
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units (its Resources panel shows the rate)
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 1.00

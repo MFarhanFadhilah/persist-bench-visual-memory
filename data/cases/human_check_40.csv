@@ -1,41 +1,41 @@
 uid,subset,video,pool,object_permanence_visible,object_permanence_invisible,csv_success
-Travel_Events_ySWQRS2EZZY_0000032_obj_0000,static,Travel_Events_ySWQRS2EZZY,positive,1.0,1.0,True
-Travel_Events_v9EwEzC4aj0_0000001_obj_0024,static,Travel_Events_v9EwEzC4aj0,partial,1.0,0.9565217391304348,True
-Travel_Events_u651Di24YAI_0000142_obj_0005,static,Travel_Events_u651Di24YAI,positive,1.0,1.0,True
-Science_Technology_oTYuVJg758o_0000007_obj_0006,static,Science_Technology_oTYuVJg758o,positive,1.0,1.0,True
-People_Blogs_S2Kyfh8ik3w_0000024_obj_0001,static,People_Blogs_S2Kyfh8ik3w,positive,1.0,1.0,True
-Entertainment_Q55ClWf3RSk_0000010_obj_0001,static,Entertainment_Q55ClWf3RSk,positive,1.0,1.0,True
-People_Blogs_XDpeNwRxKUs_0000000_obj_0014,static,People_Blogs_XDpeNwRxKUs,positive,1.0,1.0,True
-People_Blogs_SOWQaWkOdnc_0000008_obj_0000,static,People_Blogs_SOWQaWkOdnc,positive,1.0,1.0,True
-People_Blogs_qY303rKYWwM_0000007_obj_0005,static,People_Blogs_qY303rKYWwM,partial,1.0,0.5116279069767442,True
-Film_Animation_WdsXZqv1Rrg_0000009_obj_0002,static,Film_Animation_WdsXZqv1Rrg,positive,1.0,1.0,True
-Travel_Events_wTtUmUE0eko_0000010_obj_0002,static,Travel_Events_wTtUmUE0eko,partial,1.0,0.3478260869565217,False
-Film_Animation_rRQpSzaQwHU_0000007_obj_0020,static,Film_Animation_rRQpSzaQwHU,negative,1.0,0.0,False
-Science_Technology_el2VkHe_wEI_0000012_obj_0012,static,Science_Technology_el2VkHe_wEI,partial,0.9777777777777776,0.4705882352941176,False
-Travel_Events_yd5rmt7dn0s_0000251_obj_0009,static,Travel_Events_yd5rmt7dn0s,negative,1.0,0.0,False
-Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001,static,Autos_Vehicles_w4-_aKB8W7s,negative,1.0,0.0,False
-Travel_Events_SpLyi5kIacs_0000094_obj_0011,static,Travel_Events_SpLyi5kIacs,negative,1.0,0.0,False
-Travel_Events_maIVxjn8Hzs_0000347_obj_0012,static,Travel_Events_maIVxjn8Hzs,partial,0.9615384615384616,0.2941176470588235,False
-Travel_Events_R_rM_y5P9KY_0000001_obj_0025,static,Travel_Events_R_rM_y5P9KY,partial,1.0,0.125,False
-People_Blogs_r9Cw76zHxLY_0000221_obj_0015,static,People_Blogs_r9Cw76zHxLY,negative,1.0,0.0,False
-People_Blogs_p5g7R15lp9M_0000007_obj_0067,static,People_Blogs_p5g7R15lp9M,negative,1.0,0.0,False
-People_Blogs_ZbuM8UcXVDc_0000012_obj_0007,dynamic,People_Blogs_ZbuM8UcXVDc,partial,1.0,0.92,True
-Film_Animation_K7q_4qeFm0c_0000019_obj_0007,dynamic,Film_Animation_K7q_4qeFm0c,positive,1.0,1.0,True
-Travel_Events_qDu78Qv1Hyc_0000014_obj_0002,dynamic,Travel_Events_qDu78Qv1Hyc,positive,1.0,1.0,True
-Pets_Animals_hd6rYiU42vU_0000002_obj_0001,dynamic,Pets_Animals_hd6rYiU42vU,positive,1.0,1.0,True
-Comedy_9Op83FsiAM0_0000004_obj_0003,dynamic,Comedy_9Op83FsiAM0,positive,1.0,1.0,True
-People_Blogs_W8vOMVk5Y_s_0000002_obj_0012,dynamic,People_Blogs_W8vOMVk5Y_s,positive,1.0,1.0,True
-Education_piH6BAsOmvk_0000031_obj_0010,dynamic,Education_piH6BAsOmvk,positive,1.0,1.0,True
-Entertainment_MVIeWSiPPsk_0000004_obj_0010,dynamic,Entertainment_MVIeWSiPPsk,positive,1.0,1.0,True
-Entertainment_SfP7jCNvCXs_0000001_obj_0001,dynamic,Entertainment_SfP7jCNvCXs,partial,1.0,0.55,True
-Travel_Events_gGWW9fgkhH0_0000073_obj_0001,dynamic,Travel_Events_gGWW9fgkhH0,positive,1.0,1.0,True
-People_Blogs_tDuxZMv52bo_0000016_obj_0011,dynamic,People_Blogs_tDuxZMv52bo,negative,1.0,0.0,False
-Film_Animation_LBeIpl-rBf8_0000003_obj_0008,dynamic,Film_Animation_LBeIpl-rBf8,negative,1.0,0.0,False
-Travel_Events_KQsqjy-tBs4_0000177_obj_0001,dynamic,Travel_Events_KQsqjy-tBs4,negative,0.9666666666666668,0.0,False
-People_Blogs_9FZAwef-JSM_0000004_obj_0009,dynamic,People_Blogs_9FZAwef-JSM,negative,1.0,0.0,False
-People_Blogs_sZFH_iOT64c_0000024_obj_0002,dynamic,People_Blogs_sZFH_iOT64c,partial,1.0,0.1666666666666666,False
-People_Blogs_XNrAkhdrODw_0000017_obj_0002,dynamic,People_Blogs_XNrAkhdrODw,partial,1.0,0.4482758620689655,False
-Autos_Vehicles_t1dCrhFMKno_0000035_obj_0001,dynamic,Autos_Vehicles_t1dCrhFMKno,negative,0.9,0.0,False
-Entertainment_LmQaBp9xyV8_0000024_obj_0019,dynamic,Entertainment_LmQaBp9xyV8,partial,1.0,0.2682926829268293,False
-People_Blogs_BWbCSe8bHLw_0000014_obj_0037,dynamic,People_Blogs_BWbCSe8bHLw,negative,1.0,0.0,False
-People_Blogs_VEne8gZAP00_0000016_obj_0004,dynamic,People_Blogs_VEne8gZAP00,negative,1.0,0.0,False
+Travel_Events_ySWQRS2EZZY_0000032_obj_0000,static,Travel_Events_ySWQRS2EZZY,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Travel_Events_v9EwEzC4aj0_0000001_obj_0024,static,Travel_Events_v9EwEzC4aj0,partial,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Travel_Events_u651Di24YAI_0000142_obj_0005,static,Travel_Events_u651Di24YAI,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Science_Technology_oTYuVJg758o_0000007_obj_0006,static,Science_Technology_oTYuVJg758o,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+People_Blogs_S2Kyfh8ik3w_0000024_obj_0001,static,People_Blogs_S2Kyfh8ik3w,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Entertainment_Q55ClWf3RSk_0000010_obj_0001,static,Entertainment_Q55ClWf3RSk,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+People_Blogs_XDpeNwRxKUs_0000000_obj_0014,static,People_Blogs_XDpeNwRxKUs,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+People_Blogs_SOWQaWkOdnc_0000008_obj_0000,static,People_Blogs_SOWQaWkOdnc,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+People_Blogs_qY303rKYWwM_0000007_obj_0005,static,People_Blogs_qY303rKYWwM,partial,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Film_Animation_WdsXZqv1Rrg_0000009_obj_0002,static,Film_Animation_WdsXZqv1Rrg,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Travel_Events_wTtUmUE0eko_0000010_obj_0002,static,Travel_Events_wTtUmUE0eko,partial,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+Film_Animation_rRQpSzaQwHU_0000007_obj_0020,static,Film_Animation_rRQpSzaQwHU,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+Science_Technology_el2VkHe_wEI_0000012_obj_0012,static,Science_Technology_el2VkHe_wEI,partial,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+Travel_Events_yd5rmt7dn0s_0000251_obj_0009,static,Travel_Events_yd5rmt7dn0s,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001,static,Autos_Vehicles_w4-_aKB8W7s,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+Travel_Events_SpLyi5kIacs_0000094_obj_0011,static,Travel_Events_SpLyi5kIacs,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+Travel_Events_maIVxjn8Hzs_0000347_obj_0012,static,Travel_Events_maIVxjn8Hzs,partial,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+Travel_Events_R_rM_y5P9KY_0000001_obj_0025,static,Travel_Events_R_rM_y5P9KY,partial,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+People_Blogs_r9Cw76zHxLY_0000221_obj_0015,static,People_Blogs_r9Cw76zHxLY,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+People_Blogs_p5g7R15lp9M_0000007_obj_0067,static,People_Blogs_p5g7R15lp9M,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+People_Blogs_ZbuM8UcXVDc_0000012_obj_0007,dynamic,People_Blogs_ZbuM8UcXVDc,partial,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Film_Animation_K7q_4qeFm0c_0000019_obj_0007,dynamic,Film_Animation_K7q_4qeFm0c,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Travel_Events_qDu78Qv1Hyc_0000014_obj_0002,dynamic,Travel_Events_qDu78Qv1Hyc,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Pets_Animals_hd6rYiU42vU_0000002_obj_0001,dynamic,Pets_Animals_hd6rYiU42vU,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Comedy_9Op83FsiAM0_0000004_obj_0003,dynamic,Comedy_9Op83FsiAM0,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+People_Blogs_W8vOMVk5Y_s_0000002_obj_0012,dynamic,People_Blogs_W8vOMVk5Y_s,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Education_piH6BAsOmvk_0000031_obj_0010,dynamic,Education_piH6BAsOmvk,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Entertainment_MVIeWSiPPsk_0000004_obj_0010,dynamic,Entertainment_MVIeWSiPPsk,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Entertainment_SfP7jCNvCXs_0000001_obj_0001,dynamic,Entertainment_SfP7jCNvCXs,partial,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+Travel_Events_gGWW9fgkhH0_0000073_obj_0001,dynamic,Travel_Events_gGWW9fgkhH0,positive,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",True
+People_Blogs_tDuxZMv52bo_0000016_obj_0011,dynamic,People_Blogs_tDuxZMv52bo,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+Film_Animation_LBeIpl-rBf8_0000003_obj_0008,dynamic,Film_Animation_LBeIpl-rBf8,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+Travel_Events_KQsqjy-tBs4_0000177_obj_0001,dynamic,Travel_Events_KQsqjy-tBs4,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+People_Blogs_9FZAwef-JSM_0000004_obj_0009,dynamic,People_Blogs_9FZAwef-JSM,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+People_Blogs_sZFH_iOT64c_0000024_obj_0002,dynamic,People_Blogs_sZFH_iOT64c,partial,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+People_Blogs_XNrAkhdrODw_0000017_obj_0002,dynamic,People_Blogs_XNrAkhdrODw,partial,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+Autos_Vehicles_t1dCrhFMKno_0000035_obj_0001,dynamic,Autos_Vehicles_t1dCrhFMKno,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+Entertainment_LmQaBp9xyV8_0000024_obj_0019,dynamic,Entertainment_LmQaBp9xyV8,partial,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+People_Blogs_BWbCSe8bHLw_0000014_obj_0037,dynamic,People_Blogs_BWbCSe8bHLw,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False
+People_Blogs_VEne8gZAP00_0000016_obj_0004,dynamic,People_Blogs_VEne8gZAP00,negative,"[redacted: per-case PersistBench score, pending permission (T44)]","[redacted: per-case PersistBench score, pending permission (T44)]",False

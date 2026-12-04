@@ -1,3 +1,8 @@
+> **Redacted copy.** Source: `prereg/E3M.md` @ `b9c46bb` (`origin/model/e3m-attention-maps`), Jiwon's version,
+> of which `main`'s is a strict subset. Guangzhao He's per-case PersistBench scores on the source's lines
+> 19-22, 81-83 and 121 are replaced with "[redacted: per-case PersistBench score, pending permission (T44)]" (TODO T44);
+> everything else is verbatim, and line N of the source is line N+5 here.
+
 # E3M — attention between and within the input and the generated video, a kept case and a lost case
 
 Settled and committed 27 Oct, before the first clip: what is saved (groups replace single tokens), the
@@ -16,10 +21,10 @@ near ring, per-head hidden-frame maps, the conditional pass only, and the decisi
   errors in either, Jiwon's and Shifeng's checks were pending (26 Oct). Each clip's `meta.json` records its
   prompt. Guangzhao's run used his own VLM captioner, which is not public, so prompts differ from his.
 - **Cases:** `data/cases/dev.csv`, static, one per source video:
-  - kept: `People_Blogs_r9Cw76zHxLY_0000140_obj_0001` (Guangzhao tier-B: permanence 1.0, continuity
-    0.80, appearance 0.91; out of view after 18 frames, turn-away 93°; hidden latent frames 16-20)
-  - lost: `Travel_Events_6qYUTQMay3Q_0000132_obj_0002` (permanence 0.0, continuity 0.24, appearance
-    0.48; 23 frames, 58°; hidden latent frames 15-20). A *degraded* failure near a 0.3 score rather than a
+  - kept: `People_Blogs_r9Cw76zHxLY_0000140_obj_0001` (Guangzhao tier-B: [redacted: per-case PersistBench score, pending permission (T44)];
+    out of view after 18 frames, turn-away 93°; hidden latent frames 16-20)
+  - lost: `Travel_Events_6qYUTQMay3Q_0000132_obj_0002` ([redacted: per-case PersistBench score, pending permission (T44)];
+    23 frames, 58°; hidden latent frames 15-20). A *degraded* failure [redacted: per-case PersistBench score, pending permission (T44)] rather than a
     total loss: H7 marks it "tracked but rejected" - the object was still tracked in the hidden frames and
     the judge rejected it. Alternatives were `People_Blogs_cj9lsW8a3RA_0000060_obj_0012` (total loss) and
     `Science_Technology_ZliGc5gke4A_0000002_obj_0000` (kept but degraded, 1.0 / 0.49 / 0.76).
@@ -78,9 +83,9 @@ near ring, per-head hidden-frame maps, the conditional pass only, and the decisi
    volume, which this machine cannot reach. Replaced by the static Dev pair that Guangzhao's second archive
    (`request_46`, PersistBench's own layout, original PNG frames) holds, both with `caption_raw` at `ca63fa0`:
    - kept: `People_Blogs_4AEMa_Zt4_4_0000007_obj_0000` (Dev positive; tier-B in the hidden frames:
-     permanence 1.0, continuity 0.69, appearance 0.85; turn-away 63°; hidden frames 64-80, latent 16-20)
-   - lost: `Film_Animation_vwTFMeeFads_0000017_obj_0003` (Dev negative, E0; permanence 0.0, continuity
-     0.21, appearance 0.53; 52°; hidden frames 60-80, latent 15-20). Its object is larger: 24,515 sampled
+     [redacted: per-case PersistBench score, pending permission (T44)]; turn-away 63°; hidden frames 64-80, latent 16-20)
+   - lost: `Film_Animation_vwTFMeeFads_0000017_obj_0003` (Dev negative, E0; [redacted: per-case PersistBench score, pending permission (T44)];
+     52°; hidden frames 60-80, latent 15-20). Its object is larger: 24,515 sampled
      queries against the kept case's 17,177.
 
    Media: `python -m vmem.data.prepare --layout dataset --uids ...` (view_0 = input, center = reference,
@@ -118,7 +123,7 @@ near ring, per-head hidden-frame maps, the conditional pass only, and the decisi
    first frames, so the tower leaves its view before the hidden frames (`docs/e3m_notes.md`, findings 17-18). Its
    results describe that failure, not a memory failure. A replacement is screened among captioned Dev failure cases
    whose media we have: `Entertainment_Ll9U_MyJ-fw_0000007_obj_0002` and `Howto_Style_YMZwrwxbEsA_0000002_obj_0001`
-   (dynamic subset; Guangzhao's visible permanence 1.0, invisible 0), generated without logging
+   (dynamic subset; Guangzhao's [redacted: per-case PersistBench score, pending permission (T44)]), generated without logging
    (`configs/e3s_screen.yaml`). **Rule:** keep a candidate if (a) its output follows the requested camera - the
    tracked object overlaps the requested position with IoU >= 0.3 on average over the latent frames where the input
    shows it - and (b) the object is absent or clearly changed in the hidden frames (tracked area at most 50% of its
@@ -126,3 +131,61 @@ near ring, per-head hidden-frame maps, the conditional pass only, and the decisi
    camera setup is closer to the kept case's. If neither does, report it and look for media of the other Dev
    failure cases. The kept candidate is then logged as in E3M under a further amendment.
 
+6. **4 Nov: the attention from the input object's side, per token, one hop and several (E3R,
+   `configs/e3r_key_maps.yaml`).** E3M kept the reverse direction - how much of each token's attention lands on the
+   input's object - only per region (masses), so where the input object's information goes cannot be seen token by
+   token, and it cannot be followed beyond one block. A logging-only rerun saves, for every token of both videos, in
+   the conditional pass, at E3M's map steps (0, 5, ..., 45, 49) and every block:
+   - **key maps (one hop)** (`hooks.attention_groups.key_maps`): the head-averaged attention on the input's object, in
+     all input frames together and in each input frame;
+   - **hop maps (several hops)** (`hop_maps`): a marker on the input's object carried through the 30 blocks in order -
+     how much reached each token in exactly k hops (k = 1-30; one hop is one block's attention, what a token received
+     stays with it between hops; averaged over every choice of the k blocks), and the two-hop amount split by the
+     region the first hop landed in (generated object in visible / hidden frames, the rest of the generated video,
+     the input object, the rest of the input). Weighted by C(n, k) / 2^n these sum to the attention rollout with
+     residual weight 0.5 that the region-level flow analysis used.
+   Cases: E3M's two (kept 4AEMa, lost vwTFMeeFads) and both E3S candidates (Ll9U, YMZwrwxbEsA), whatever amendment
+   5's screen decides, so the four can be compared. Same seed, prompts, cameras and media as their E3M / E3S clips.
+   - **Checks before any analysis:** each video is byte-identical to its E3M / E3S clip (the E3K baseline showed
+     generation is deterministic with and without hooks); a clip that differs is reported and not analysed. For kept
+     and lost, the key maps averaged over E3M's sampled tokens of each region reproduce E3M's region masses.
+   - **Descriptive, no decision rule.** Reported per case, block and step: where the input object's information lands
+     after one hop and after k hops (the share in the generated video, its object regions and the hidden frames'
+     object), and which first-hop region carries the two-hop amount. Nothing here changes amendment 3's rule or its
+     result. A search for individual paths, and cutting them, would be a separate pre-registered experiment.
+   - Disclosure: the region-level versions of these views (masses, rollout, the two-step route; kept and lost) had
+     been looked at (notes, findings 8, 21, 23). Nothing from the E3S candidates' attention has been looked at; none
+     was saved. Revised 4 Nov, before the first clip, to add the hop maps.
+
+7. **16 Nov 2026, before any E3S2 clip: screening a true "lost" clip (E3S2, `configs/e3s2_screen.yaml`).**
+   *Why.* The E3M lost case is a camera failure at x1.0, mostly a translation-scale effect (`prereg/E0C.md`, amendment
+   2026-11-15; `docs/e3m_notes.md`, Corrections log 16 Nov). Amendment 5's two candidates were camera failures too
+   (findings 28-29), and Hans's in-range static candidates did not reproduce as memory losses (hans_e1 steps 4-5b). A
+   memory question needs a clip where the camera follows the request and the object still goes.
+   *Candidate.* Among Guangzhao's 1,903 scored archive cases (`notebooks/hans_e1/archive_camera_paths.csv` on
+   `hans-model-experiments`), the clean in-range failures - ReCamMaster invisible permanence 0 and visible >= 0.95,
+   GEN3C invisible >= 0.9, requested-camera path <= 6 over the 21 latent poses (ReCamMaster's presets move 0-2.1 m) -
+   are 3 static and 18 dynamic. `Comedy_8lCTOnkF5jQ_0000003_obj_0000` is the only one among our prepared Dev cases:
+   dynamic (flamingos on a beach), path 2.29, mostly sideways, a Dev negative, caption reviewed by Hans (raw = final;
+   `prompt_source` caption_final, 135 words, sha256 a08b26d02606).
+   *Run.* Plain generation (no hooks), seeds 0, 1, 2, 50 steps, CFG 5, camera translation x1.0, poses relative to the
+   input camera's first pose (as E3M); VM `vmem-e3m`. Full clips, because whether the object is still there in the
+   hidden frames cannot be read from an early preview (16 Nov: the lost case's step-10 / step-25 previews show the
+   tower in 5 / 3 of 6 hidden frames, the finished clip in 2). About 1.8 h, $1.5; cap $2.
+   *Per seed* (amendment 5's rule, made explicit). (a) **Camera follows**: the tracked object (SAM2.1 small, prompted
+   with the input mask at frame 0) overlaps the requested footprint with IoU >= 0.3 on average over latent frames 1-7
+   (the input shows the object in video frames 0-29, official labels), and the generated final yaw is closer to the
+   requested camera than to the input camera (`scripts/camera_follow_check.py` on `main`, read only where its own error
+   is small next to the target-input gap; otherwise by eye). (b) **Object lost**: over the hidden latent frames 16-20
+   the tracked area is at most 50% of its mean over latent frames 1-7, or the object is visibly a different one
+   (including a swap to another flamingo), shown with the frames. **Calls**: lost = (a) and (b); kept = (a) and not
+   (b); camera failure = not (a). The eye check overrules the automatic one; eye calls are not blind and say so.
+   *Decision.* At least 2 of 3 seeds lost: Comedy becomes the case for the memory question - logged as in E3R and used
+   for E3G and a full-clip E3D, each under its own pre-registration or amendment. At least 2 kept: the archive failure
+   does not reproduce with our caption and seeds; report it; the next candidate is VmhpQ (its media must first be
+   prepared from the raw archive). At least 2 camera failures: a camera-failure case; report it. Any other split:
+   report as mixed; a single lost seed is used only with that seed named.
+   *Caveat.* Several similar flamingos walk along the shore: the tracker or the model may swap birds. A tracked region
+   that is a different flamingo is an identity change, judged by eye with the frames.
+   *Not verified.* `TODO: verify` that the VM's data root holds this case's media; the launcher skips this run (and
+   not E3D) if its dry run fails.

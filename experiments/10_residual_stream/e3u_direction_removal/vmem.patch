@@ -1,0 +1,414 @@
+diff --git a/vmem/data/tokens.py b/vmem/data/tokens.py
+index 7a01794..32cf665 100644
+--- a/vmem/data/tokens.py
++++ b/vmem/data/tokens.py
+@@ -308,6 +308,45 @@ def token_groups(gen_object: np.ndarray | None, input_object: np.ndarray | None,
+     return out
+ 
+ 
++def steer_token_sets(src_grid: np.ndarray, grid: TokenGrid, hidden_latent: list[int],
++                     near_radius: int = 2) -> dict[str, np.ndarray]:
++    """Token sets for ``steer_direction`` (:mod:`vmem.models.steering`), from the input view only (AGENTS.md
++    rule 12): the hidden latent frames (input-view visibility) and the input mask. Never the reference mask.
++
++    * ``edit``: every generated-video token of the hidden latent frames - what the steering changes;
++    * ``object``: the input video's object tokens;
++    * ``near``: the input's near ring (the mask grown by ``near_radius`` tokens, minus the mask), in the input
++      frames that show the object;
++    * ``background``: the input's other tokens in those frames;
++    * ``input``: every input-video token, whose spread along the direction bounds an amplification.
++
++    ``object``, ``near`` and ``background`` are the groups :func:`token_groups` gives the input video, so the
++    directions are the ones ``vmem.analysis.object_direction`` measured (object or near minus background,
++    token-weighted over the input frames that show the object).
++    """
++    if not hidden_latent:
++        raise ValueError("steer_direction needs hidden_frames: there is nothing to steer")
++    obj = np.asarray(src_grid, dtype=bool)
++    showing = np.flatnonzero(obj.reshape(grid.f, -1).any(1))
++    if showing.size == 0:
++        raise ValueError("the input mask has no object tokens: there is no direction to steer along")
++    offset = grid.f * grid.per_frame
++    kinds = token_groups(None, obj, grid, near_radius=near_radius)[offset:] % 3      # 0 object, 1 near, 2 bg
++    frames = np.repeat(np.arange(grid.f), grid.per_frame)
++    in_view = np.isin(frames, showing)
++
++    def pick(kind: int) -> np.ndarray:
++        return (offset + np.flatnonzero(in_view & (kinds == kind))).astype(np.int64)
++
++    edit = np.concatenate([np.arange(k * grid.per_frame, (k + 1) * grid.per_frame) for k in hidden_latent])
++    out = {"edit": edit.astype(np.int64), "object": pick(0), "near": pick(1), "background": pick(2),
++           "input": np.arange(offset, 2 * offset, dtype=np.int64)}
++    for name in ("near", "background"):
++        if out[name].size == 0:
++            raise ValueError(f"the input has no {name} tokens next to the object: cannot build the directions")
++    return out
++
++
+ def group_labels(num_frames: int) -> list[str]:
+     """``video/fNN/kind`` for every group id of :func:`token_groups`, in id order."""
+     return [f"{video}/f{frame:02d}/{kind}" for video in VIDEOS for frame in range(num_frames)
+diff --git a/vmem/experiments/run.py b/vmem/experiments/run.py
+index 0fcee40..588896b 100644
+--- a/vmem/experiments/run.py
++++ b/vmem/experiments/run.py
+@@ -268,6 +268,14 @@ def main(argv=None):
+         if abl and not abl.get("blocks"):
+             print(f"REFUSING: condition {j.condition!r} has an ablation with no blocks (TODO in config?)")
+             return 2
++        if abl and abl.get("mode") == "steer_direction":
++            from vmem.models import steering  # torch-free: settings are checked on a laptop
++
++            try:
++                steering.settings(abl)
++            except ValueError as exc:
++                print(f"REFUSING: condition {j.condition!r}: {exc}")
++                return 2
+         if not j.case.source_video or not j.case.camera:
+             msg = (f"{j.case.uid}: no source_video/camera in {cases_cfg['table']} yet "
+                    f"(case media not prepared)")
+diff --git a/vmem/models/ablation.py b/vmem/models/ablation.py
+index 137d74d..8910e45 100644
+--- a/vmem/models/ablation.py
++++ b/vmem/models/ablation.py
+@@ -20,6 +20,7 @@ config surface, ``hooks.ablation.mode``, and both honour ``blocks``, ``steps`` a
+ | ``mask_source_attention`` | target queries cannot attend to source keys | everything else |
+ | ``scale_source_attention`` | source keys re-weighted by ``scale`` | everything else |
+ | ``mask_object_attention`` | chosen queries cannot attend to chosen keys | everything else |
++| ``steer_direction`` | rescales the hidden frames' component along a residual direction (E3U) | everything else |
+ 
+ ``identity_attention`` means the kernel returns its value input, so every token attends only to
+ itself. That, not a zero kernel, is the definition of removing 5d, because it keeps the per-token
+@@ -50,7 +51,8 @@ from vmem.models.attention_scale import attention_with_source_scale, attention_w
+ from vmem.models.patching import Patcher, parse_layers
+ 
+ # Modes implemented as forward hooks on an output (vmem.models.hooks); they need no module swap.
+-HOOK_MODES = ("zero_branch", "zero_attn")
++# steer_direction (vmem.models.steering) edits the residual stream a block outputs.
++HOOK_MODES = ("zero_branch", "zero_attn", "steer_direction")
+ # Modes that must replace a module, because they change what is computed, not only its output.
+ SWAP_MODES = (
+     "identity_attention",
+@@ -114,6 +116,11 @@ CAUTIONS = {
+         "drops the chosen keys before the softmax, so the remaining keys absorb their attention; any effect is "
+         "only meaningful against the same cut of random input keys (keys: random_input)"
+     ),
++    "steer_direction": (
++        "edits the residual stream instead of removing a term, so any effect is only meaningful against the same "
++        "edit along the random and near-ring directions; an amplification (gain > 1 or add) compounds over the "
++        "chosen blocks unless clamp bounds it"
++    ),
+ }
+ 
+ 
+diff --git a/vmem/models/hooks.py b/vmem/models/hooks.py
+index f92691a..01693a1 100644
+--- a/vmem/models/hooks.py
++++ b/vmem/models/hooks.py
+@@ -52,9 +52,11 @@ import numpy as np
+ import torch
+ 
+ from vmem.models import ablation as ablation_modes
+-from vmem.models import attention_groups, attention_maps, seams
++from vmem.models import attention_groups, attention_maps, seams, steering
+ from vmem.models.specs import resolve_blocks, resolve_steps  # noqa: F401  (re-exported; callers import them here)
+ 
++STEER_LOG_COLUMNS = ("step", "block", "branch", "batch", "s_before", "s_after", "s_object", "clamped", "u_norm")
++
+ 
+ class EarlyStop(Exception):
+     def __init__(self, step: int, x0: torch.Tensor):
+@@ -83,6 +85,8 @@ class TokenInfo:
+     groups: np.ndarray | None = None
+     group_queries: np.ndarray | None = None
+     hidden_latent: list | None = None
++    # for steer_direction (vmem.models.steering): name -> token idx, vmem.data.tokens.steer_token_sets
++    steer: dict | None = None
+ 
+ 
+ @dataclass
+@@ -135,6 +139,10 @@ class HookManager:
+         self.x0_change: list[float | None] = []
+         self.x0_sigmas: list[float] = []
+         self.attn: _AttnStore | None = None
++        self.steer_settings: steering.SteerSettings | None = None
++        # One row per steered call: step, block, branch (0 cond, 1 uncond), batch element, then the record
++        # steering.steer returns (STEER_LOG_COLUMNS). Small: 50 steps x 12 blocks x 2 branches.
++        self.steer_log: list[list[float]] = []
+         # Replaced by _attach_ablation; "no ablation configured" is never active.
+         self.ablation_active = (lambda: False)
+         try:
+@@ -235,6 +243,12 @@ class HookManager:
+             query_tokens, drop_tokens = self.tokens.ablation_tokens, self.tokens.ablation_keys
+         elif a.get("keys") is not None:
+             raise ValueError(f"ablation.keys applies to mask_object_attention only, not {mode!r}")
++        if mode == "steer_direction":
++            self._attach_steer(a, blocks, is_active)
++            return
++        stray = [k for k in steering.SETTING_KEYS if a.get(k) is not None]
++        if stray:
++            raise ValueError(f"ablation {stray} apply to steer_direction only, not {mode!r}")
+         if mode in ablation_modes.SWAP_MODES:
+             if a.get("token_mask"):
+                 raise ValueError(
+@@ -271,6 +285,39 @@ class HookManager:
+             target = blk.projector if mode == "zero_branch" else blk.self_attn
+             self._handles.append(target.register_forward_hook(hook))
+ 
++    def _attach_steer(self, a: dict, blocks: list[int], is_active):
++        """``steer_direction``: a forward hook on each chosen block's output (the residual stream). It is
++        registered before any logging hook on the same block, so ``attention_groups.states`` records the
++        stream *after* the edit - the manipulation check."""
++        if a.get("token_mask"):
++            raise ValueError("ablation.token_mask does not apply to steer_direction: it always edits the hidden "
++                             "frames' generated tokens")
++        s = steering.settings(a)
++        if self.tokens is None or not self.tokens.steer:
++            raise ValueError("steer_direction needs the case's hidden frames and input mask "
++                             "(vmem.data.tokens.steer_token_sets)")
++        self.steer_settings = s
++        on_device: dict = {}
++        block_of = {id(self.dit.blocks[b]): b for b in blocks}
++
++        def hook(module, inputs, output):
++            if not is_active():
++                return None
++            b = block_of[id(module)]
++            dev = output.device
++            if dev not in on_device:
++                on_device[dev] = {k: torch.as_tensor(v, dtype=torch.long, device=dev)
++                                  for k, v in self.tokens.steer.items()}
++            rand = steering.random_direction(output.shape[-1], s.seed, b) if s.direction == "random" else None
++            new, records = steering.steer(output, on_device[dev], s, rand)
++            branch = 0 if self.branch == "cond" else 1
++            for i, r in enumerate(records):
++                self.steer_log.append([self.step, b, branch, i] + [r.get(c, np.nan) for c in STEER_LOG_COLUMNS[4:]])
++            return new
++
++        for b in blocks:
++            self._handles.append(self.dit.blocks[b].register_forward_hook(hook))
++
+     # ------------------------------------------------------------ attention
+     def _attach_attention(self, a: dict):
+         if self.tokens is None or len(self.tokens.query_idx) == 0:
+@@ -514,6 +561,14 @@ class HookManager:
+                 "num_ablated_tokens": (None if self.tokens is None or self.tokens.ablation_tokens is None
+                                        else int(len(self.tokens.ablation_tokens))),
+             }
++            if self.steer_settings is not None:
++                st = self.steer_settings
++                out["ablation"].update(
++                    direction=st.direction, gain=st.gain, add=st.add,
++                    clamp=None if st.clamp is None else list(st.clamp), near_radius=st.near_radius, seed=st.seed,
++                    num_ablated_tokens=int(len(self.tokens.steer["edit"])),
++                    num_steered_calls=len({(r[0], r[1], r[2]) for r in self.steer_log}),
++                )
+         if self.attn is not None:
+             out["attention_log"] = {"blocks": self.attn.blocks, "steps": self.attn.steps,
+                                     "num_query_tokens": int(len(self.tokens.query_idx)),
+@@ -536,6 +591,9 @@ class HookManager:
+             out.update(self.maps.finish())
+         if self.group_log is not None:
+             out.update(self.group_log.finish())
++        if self.steer_log:
++            out["steer_log"] = np.array(self.steer_log, dtype=np.float64)
++            out["steer_log_columns"] = np.array(STEER_LOG_COLUMNS)
+         if self.tweedie:
+             ks = sorted(self.tweedie)
+             out["tweedie_steps"] = np.array(ks)
+diff --git a/vmem/models/recammaster.py b/vmem/models/recammaster.py
+index 6f60757..911026a 100644
+--- a/vmem/models/recammaster.py
++++ b/vmem/models/recammaster.py
+@@ -25,6 +25,7 @@ from vmem.data.tokens import (
+     sample_group_queries,
+     select_query_tokens,
+     source_object_key_mask,
++    steer_token_sets,
+     token_groups,
+ )
+ from vmem.models import attention_groups, attention_maps
+@@ -125,7 +126,8 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
+     amaps = hooks.get("attention_maps") or {}
+     agroups = hooks.get("attention_groups") or {}
+     knockout = abl.get("mode") == "mask_object_attention"
+-    if not alog and not abl.get("token_mask") and not knockout and not amaps and not agroups:
++    steer = abl.get("mode") == "steer_direction"
++    if not alog and not abl.get("token_mask") and not knockout and not steer and not amaps and not agroups:
+         return None
+     hidden_lat = latent_frames_from_video_frames(parse_frame_ranges(case.hidden_frames), grid)
+     q_frames = hidden_lat if (alog.get("query_frames") == "hidden" and hidden_lat) else None
+@@ -155,6 +157,17 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
+             raise ValueError(f"{case.uid}: mask_object_attention needs the input mask (source_mask)")
+         abl_keys = knockout_keys(mask_to_token_grid(src, grid), grid, kind=abl.get("keys", "input_object"),
+                                  seed=int(abl.get("seed", 0)))
++    steer_sets = None
++    if steer:
++        # Input view only (AGENTS.md rule 12): hidden frames from input-view visibility, directions from the input
++        # mask. Never the reference mask.
++        if src is None:
++            raise ValueError(f"{case.uid}: steer_direction needs the input mask (source_mask)")
++        try:
++            steer_sets = steer_token_sets(mask_to_token_grid(src, grid), grid, hidden_lat,
++                                          near_radius=int(abl.get("near_radius", 2)))
++        except ValueError as exc:
++            raise ValueError(f"{case.uid}: {exc}") from None
+ 
+     # Attention maps: object tokens where the object is in each video - the reference mask on the
+     # generated side (logging only observes, so rule 12 allows it), the input mask on the input side -
+@@ -189,7 +202,7 @@ def build_token_info(case, cfg: dict, grid: TokenGrid) -> TokenInfo | None:
+     return TokenInfo(num_frames=grid.f, per_frame=grid.per_frame, query_idx=qidx, query_frame=qfr,
+                      source_object=src_obj, ablation_tokens=abl_tokens, ablation_keys=abl_keys, query_source=qsrc,
+                      height=grid.h, width=grid.w, map_tokens=chosen,
+-                     groups=groups, group_queries=queries, hidden_latent=hidden_lat)
++                     groups=groups, group_queries=queries, hidden_latent=hidden_lat, steer=steer_sets)
+ 
+ 
+ def generate(pipe, case, cfg: dict, hooks: HookManager | None):
+diff --git a/vmem/models/steering.py b/vmem/models/steering.py
+new file mode 100644
+index 0000000..55b9d75
+--- /dev/null
++++ b/vmem/models/steering.py
+@@ -0,0 +1,141 @@
++"""Steering along a direction in the residual stream (``hooks.ablation.mode: steer_direction``, E3U).
++
++``vmem.analysis.object_direction`` found that the input object's direction, ``u = mean(input object) -
++mean(input background)`` in the residual stream after a block, is still carried by the generated video in the
++frames where the input no longer shows the object (``docs/object_direction/``). Carrying is not using; this mode
++changes how much of that direction the hidden frames hold and lets the clip show what follows.
++
++After each chosen block, at every call the ablation selection allows (``blocks``, ``steps``, ``branches``), for
++every generated token ``x`` of the hidden latent frames::
++
++    d = u / |u|                     # recomputed from this call's own input tokens
++    s = (x - mean(input background)) . d
++    x <- x + (s' - s) d,            s' = gain * s + add * mean_s(input object)
++
++so only the component along ``d``, measured from the background, changes. ``gain: 0`` mutes it (the token
++looks like background along ``d``), ``gain: 1`` with ``add: 0`` changes nothing, ``gain: 2`` doubles the
++contrast. ``add`` injects a multiple of the input object's own mean contrast, for tokens that carry none.
++
++**Clamp.** An amplification compounds: the next block reads the amplified stream and is amplified again, so
++``gain: 2`` over 12 blocks could reach ``2**12`` and break the clip for a reason that has nothing to do with
++memory. With ``clamp: [lo, hi]`` (percentiles), an amplified ``s'`` is bounded by the spread of *every input
++token's* ``s`` at the same block and step - "at most as object-like as the input's most object-like tokens" -
++and never pulled back past the token's own ``s``: ``s' <- clip(s', min(p_lo, s), max(p_hi, s))``. The clamp
++applies only when ``gain > 1`` or ``add != 0``; a mute is exact.
++
++**Directions.** ``object`` (the measured one); ``near`` (the input's near ring minus background, the same
++construction for the ring around the object); ``random`` (a fixed unit direction per block, seeded). All three
++are centred on the same background mean, so the controls differ from ``object`` only in ``d``.
++
++**Rule 12.** Every token set comes from the input view (``vmem.data.tokens.steer_token_sets``): the hidden
++frames from input-view visibility, the directions and the clamp from input tokens and the input mask.
++"""
++from __future__ import annotations
++
++from dataclasses import dataclass
++from typing import Any
++
++DIRECTIONS = ("object", "near", "random")
++# The keys steer_direction reads from hooks.ablation; other modes refuse them.
++SETTING_KEYS = ("direction", "gain", "add", "clamp", "near_radius")
++QUANTILE_CHUNK = 8192   # input tokens projected per chunk when the clamp needs their spread
++
++
++@dataclass(frozen=True)
++class SteerSettings:
++    direction: str = "object"
++    gain: float = 1.0
++    add: float = 0.0
++    clamp: tuple[float, float] | None = (1.0, 99.0)   # percentiles of the input tokens' s
++    near_radius: int = 2
++    seed: int = 0                                      # the random direction's
++
++    @property
++    def amplifies(self) -> bool:
++        return self.gain > 1.0 or self.add != 0.0
++
++
++def settings(ablation: dict) -> SteerSettings:
++    """Validated settings from a ``hooks.ablation`` block whose mode is ``steer_direction``."""
++    direction = ablation.get("direction", "object")
++    if direction not in DIRECTIONS:
++        raise ValueError(f"steer_direction: direction must be one of {DIRECTIONS}, got {direction!r}")
++    gain, add = float(ablation.get("gain", 1.0)), float(ablation.get("add", 0.0))
++    if gain < 0:
++        raise ValueError(f"steer_direction: gain must be >= 0 (0 mutes, 1 leaves alone), got {gain}")
++    if gain == 1.0 and add == 0.0:
++        raise ValueError("steer_direction with gain 1 and add 0 changes nothing: that would silently be a baseline run")
++    clamp = ablation.get("clamp", [1.0, 99.0])
++    if clamp is not None:
++        if not isinstance(clamp, (list, tuple)) or len(clamp) != 2:
++            raise ValueError(f"steer_direction: clamp must be [low, high] percentiles or null, got {clamp!r}")
++        clamp = (float(clamp[0]), float(clamp[1]))
++        if not 0.0 <= clamp[0] < clamp[1] <= 100.0:
++            raise ValueError(f"steer_direction: clamp percentiles must satisfy 0 <= low < high <= 100, got {clamp}")
++    near_radius = int(ablation.get("near_radius", 2))
++    if near_radius < 1:
++        raise ValueError("steer_direction: near_radius must be >= 1 (the near ring would be empty)")
++    return SteerSettings(direction=direction, gain=gain, add=add, clamp=clamp, near_radius=near_radius,
++                         seed=int(ablation.get("seed", 0)))
++
++
++def random_direction(width: int, seed: int, block: int) -> Any:
++    """The ``random`` control's unit direction for ``block``: fixed across steps, branches and clips."""
++    import torch
++
++    generator = torch.Generator().manual_seed(int(seed) * 1000 + int(block))
++    r = torch.randn(width, generator=generator, dtype=torch.float64)
++    return (r / r.norm()).float()
++
++
++def _project(rows: Any, centre: Any, d: Any, chunk: int = QUANTILE_CHUNK) -> Any:
++    """``(rows - centre) . d`` in float32, a chunk at a time so a 32,760-token input is never copied whole."""
++    import torch
++
++    return torch.cat([(rows[i:i + chunk].float() - centre) @ d for i in range(0, rows.shape[0], chunk)])
++
++
++def steer(x: Any, tokens: dict, s: SteerSettings, random_dir: Any = None) -> tuple[Any, list[dict]]:
++    """Steer ``x`` (``[batch, tokens, width]``, a block's output) along the chosen direction.
++
++    ``tokens``: index tensors on ``x``'s device for ``edit``, ``object``, ``near``, ``background`` and ``input``
++    (:func:`vmem.data.tokens.steer_token_sets`). ``random_dir``: a unit vector, for ``direction: random``.
++    Returns the new tensor (``x`` itself is not modified) and one record per batch element: mean ``s`` of the
++    edited tokens before and after, the input object's mean ``s``, the share of edited tokens the clamp
++    bounded, and ``|u|``. A batch element whose direction is degenerate (``|u| = 0``) is left alone.
++    """
++    import torch
++
++    out = x.clone()
++    records = []
++    with torch.no_grad():
++        for b in range(x.shape[0]):
++            xb = x[b]
++            bg = xb[tokens["background"]].float().mean(0)
++            if s.direction == "random":
++                if random_dir is None:
++                    raise ValueError("direction 'random' needs random_dir")
++                u = random_dir.to(device=x.device, dtype=torch.float32)
++            else:
++                u = xb[tokens[s.direction]].float().mean(0) - bg
++            norm = float(u.norm())
++            if norm == 0.0:
++                records.append({"u_norm": 0.0})
++                continue
++            d = u / norm
++            h = xb[tokens["edit"]].float()
++            proj = (h - bg) @ d
++            s_object = float(_project(xb[tokens["object"]], bg, d).mean())
++            target = s.gain * proj + s.add * s_object
++            clamped = 0.0
++            if s.clamp is not None and s.amplifies:
++                spread = _project(xb[tokens["input"]], bg, d)
++                q = torch.tensor([s.clamp[0] / 100.0, s.clamp[1] / 100.0], device=spread.device)
++                lo, hi = torch.quantile(spread, q)
++                bounded = torch.maximum(torch.minimum(target, torch.maximum(hi, proj)), torch.minimum(lo, proj))
++                clamped = float((bounded != target).float().mean())
++                target = bounded
++            out[b, tokens["edit"]] = (h + (target - proj)[:, None] * d).to(x.dtype)
++            records.append({"s_before": float(proj.mean()), "s_after": float(target.mean()),
++                            "s_object": s_object, "clamped": clamped, "u_norm": norm})
++    return out, records

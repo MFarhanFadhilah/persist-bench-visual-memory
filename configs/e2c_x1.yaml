@@ -1,0 +1,27 @@
+# hans_e1 E2C, x1.0: the requested cameras as given (baseline).
+# Pre-registration: prereg/hans_e1_PREREG.md ("E2C"); notebook: experiments/07_translation_downscaling/notebooks/e2c_colab.ipynb.
+# The cameras are in the CASE TABLE: run with --set cases.table=<e2c_cases.csv (cameras unchanged)>.
+# Every row of the table is run (18 clean cases from select_cases.py).
+# Outputs: outputs/hans_e1_e2c/x1.0/<uid>_s<seed>/ (video.mp4 = the step-10 estimate).
+inherit: base.yaml
+experiment: hans_e1_e2c
+
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<the E2C table for this setting>
+  uids: null                         # every row of that table
+
+conditions:
+  - name: x1.0
+
+seeds: [0, 1]
+
+hooks:
+  tweedie:
+    stop_after: 10                   # judged on object position at step 10 (check B); full runs only for a winner
+
+compute:
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units (its Resources panel shows the rate)
+  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4; the planner scales it to 11 steps
+  vae_minutes: 1.9
+  max_usd: 6.00

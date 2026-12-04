@@ -1,0 +1,54 @@
+% Parallax under a sideways camera translation (Equation eq:parallax): top view on the left, the two images on
+% the right. Schematic, not to scale.
+\begin{tikzpicture}[
+    font=\footnotesize, >=stealth, x=1cm, y=1cm,
+    lab/.style={align=center, font=\scriptsize, text=black!80},
+    ray/.style={black!35, line width=0.4pt},
+    near/.style={fill=green!55!black, draw=none},
+    far/.style={fill=black!55, draw=none},
+  ]
+  % ---------------- top view ----------------
+  \node[lab, anchor=south] at (0.9, 3.95) {top view};
+  % cameras
+  \foreach \x/\n in {0/A, 1.8/B} {
+    \draw[black!70, fill=black!8] (\x-0.18, 0) -- (\x+0.18, 0) -- (\x, 0.28) -- cycle;
+    \coordinate (\n) at (\x, 0.28);
+  }
+  \draw[->, black!80, thick] (0.15, -0.18) -- node[lab, below] {camera moves by $T$} (1.65, -0.18);
+  % near and far points
+  \fill[near] (0.9, 1.15) circle (0.11);
+  \node[lab, anchor=west] at (1.02, 1.15) {near, depth $Z_\text{near}$};
+  \fill[far] (0.9, 3.25) circle (0.11);
+  \node[lab, anchor=west] at (1.02, 3.25) {far, depth $Z_\text{far}$};
+  % rays
+  \foreach \c in {A, B} {
+    \draw[ray] (\c) -- (0.9, 1.15);
+    \draw[ray] (\c) -- (0.9, 3.25);
+  }
+
+  % ---------------- images ----------------
+  \begin{scope}[xshift=3.2cm]
+    \node[lab, anchor=south] at (1.52, 3.95) {image seen by the camera};
+    % before
+    \draw[black!60, fill=black!3] (0, 2.75) rectangle (3.05, 3.55);
+    \node[lab, anchor=south west, inner sep=1pt] at (0, 3.55) {before};
+    \fill[far]  (1.4, 3.32) circle (0.09);
+    \fill[near] (1.4, 2.97) circle (0.11);
+    % after, geometry
+    \draw[black!60, fill=black!3] (0, 1.5) rectangle (3.05, 2.3);
+    \node[lab, anchor=south west, inner sep=1pt] at (0, 2.3) {after, correct geometry};
+    \draw[black!40, dashed] (1.4, 1.5) -- (1.4, 2.3);
+    \fill[far]  (1.33, 2.07) circle (0.09);
+    \node[lab, anchor=west] at (1.48, 2.07) {shift $\approx 0$};
+    \fill[near] (0.45, 1.72) circle (0.11);
+    \draw[->, black!80] (1.38, 1.72) -- (0.6, 1.72);
+    \node[lab, anchor=west] at (1.48, 1.72) {shift $f T / Z_\text{near}$};
+    % after, ReCamMaster
+    \draw[black!60, fill=orange!7] (0, 0.25) rectangle (3.05, 1.05);
+    \node[lab, anchor=south west, inner sep=1pt] at (0, 1.05) {after, \RCM{}};
+    \draw[black!40, dashed] (1.4, 0.25) -- (1.4, 1.05);
+    \fill[far]  (0.85, 0.82) circle (0.09);
+    \fill[near] (0.85, 0.47) circle (0.11);
+    \node[lab, anchor=west] at (1.48, 0.65) {both shift alike};
+  \end{scope}
+\end{tikzpicture}

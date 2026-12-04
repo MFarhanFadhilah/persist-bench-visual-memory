@@ -1,0 +1,32 @@
+# hans_e1 E2, cap: a path longer than 10 m is shortened to 10 m (the most ReCamMaster saw in training); shorter
+# paths are untouched. Pre-registration: prereg/hans_e1_PREREG.md ("E2"); notebook: experiments/07_translation_downscaling/notebooks/e2_colab.ipynb.
+# The cameras are in the CASE TABLE: run with --set cases.table=<e2_cases_cap.csv> (camera_units.py --cap 10).
+# Only the 4 cases whose path exceeds 10 m: for VmhpQ (3.97) and NUIUe (5.93) the cap IS the baseline, and
+# e2_read.py uses their x1.0 clips.
+# All three E2 files write to outputs/hans_e1_e2/<setting>/<uid>_s<seed>/ (video.mp4 = the step-10 estimate).
+inherit: base.yaml
+experiment: hans_e1_e2
+
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<the E2 table for this setting>
+  uids:
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000     # kept (do no harm), path 12.49
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003   # dam tower, path 23.25
+    - Travel_Events_yd5rmt7dn0s_0000035_obj_0001    # Dev static failure, path 47.16
+    - Travel_Events_6qYUTQMay3Q_0000132_obj_0002    # Dev static failure (step 4), path 10.42
+
+conditions:
+  - name: cap10m
+
+seeds: [0, 1, 2]
+
+hooks:
+  tweedie:
+    stop_after: 10                   # judged on object position at step 10 (check B); full runs only for a winner
+
+compute:
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units (its Resources panel shows the rate)
+  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4; the planner scales it to 11 steps
+  vae_minutes: 1.9
+  max_usd: 2.00

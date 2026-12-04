@@ -1,0 +1,6 @@
+# These scripts are kept exactly as they were run on 5 Nov (README.md), so style and import rules are relaxed here.
+# The bug-finding rules that remain (F821 undefined names, F841, B except B023, E9) still apply.
+extend = "../../../pyproject.toml"
+
+[lint.per-file-ignores]
+"scripts/*.py" = ["E401", "E402", "E501", "E701", "E702", "E731", "F401", "F403", "F405", "F541", "I001", "UP031", "B023"]

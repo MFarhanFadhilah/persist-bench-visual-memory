@@ -1,0 +1,27 @@
+# hans_e1 quick screen, seed spread - how much does the lost clip change with the starting noise alone?
+# Pre-registration: prereg/hans_e1_PREREG.md. A setting in screen.yaml (same folder) counts only if it moves the lost clip by
+# more than these seeds do. Same early stop as the screen (step 10), lost clip only, no hooks; keep the two files'
+# shared settings (tweedie, compute) the same.
+inherit: base.yaml
+experiment: hans_e1_seeds
+
+cases:
+  table: data/cases/dev.csv          # prompts are empty here: pass --set cases.table=<captioned table>
+  uids:
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # lost
+
+seeds: [1, 2]
+
+hooks:
+  tweedie:
+    stop_after: 10                   # as screen.yaml
+
+conditions:
+  - name: baseline
+
+compute:                             # as screen.yaml
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units (its Resources panel shows the rate)
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 1.00

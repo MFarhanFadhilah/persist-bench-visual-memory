@@ -1,0 +1,26 @@
+1903 cases joined; 0 dropped (no input object in the band at frame 0, or no path); 1903 analysed
+start_turn_deg: median 6.83, 5-95% 1.29-25.82; start_shift median 0
+start_overlap: median 0.29; share below 0.3: 50.9% (static 43.3%, dynamic 58.4%)
+Spearman start_overlap with path +0.035, with start_turn_deg -0.724
+
+Logistic regression of success (inv >= 0.5) on log path, forward, subset and start_overlap.
+start_overlap coefficient = log-odds from overlap 0 to overlap 1 (95% Wald CI):
+  ReCamMaster start_overlap +0.43 [+0.02, +0.85]   (log path -1.89, forward -1.02, static +1.69)
+  GEN3C       start_overlap +3.38 [+2.71, +4.04]   (log path -0.13, forward -0.09, static -0.60)
+  ReCamMaster - GEN3C: -2.94, paired bootstrap 95% CI [-3.76, -2.22] (2000 resamples, seed 0, 0 skipped)
+
+Success by start overlap (median path shown: the bins must not just be path bins):
+                   n  median_path  rcm_success  gen3c_success
+subset  bin                                                  
+dynamic <0.1     344        9.970        0.462          0.805
+        0.1-0.3  215        8.406        0.516          0.893
+        0.3-0.5  160        9.814        0.425          0.931
+        >=0.5    239        9.865        0.477          0.967
+static  <0.1     217       10.723        0.608          0.654
+        0.1-0.3  192       11.391        0.656          0.839
+        0.3-0.5  192       10.646        0.750          0.901
+        >=0.5    344       11.094        0.779          0.948
+
+Registered rule: CONFIRMED if ReCamMaster's start_overlap coefficient has its 95% CI above 0 AND
+the ReCamMaster - GEN3C bootstrap CI is above 0; GENERAL if only the first holds; else NOT SUPPORTED.
+Verdict: GENERAL (both models)

@@ -1,0 +1,35 @@
+# E3I amendment 9b - the missing control: the rotation-only camera WITHOUT injection, all 50 steps, on the kept and
+# lost Dev pair. Pre-registration: prereg/E3I.md (amendment 9).
+#
+# 7a's rescue (inject10_rotonly_full: the lost tower in place at step 50) changed two things at once, the camera and
+# the injection. This is the same run with the injection removed, so the two can be told apart:
+#   rotonly_full   sampling.camera_rotation_only, no hooks.inject; otherwise identical to inject10_rotonly_full
+#                  (configs/e3i_full.yaml): same cases, seed, prompt, source video, steps and decoded estimates.
+# Compared with inject10_rotonly_full and with the E3M baseline (outputs/E3M/baseline, not rerun).
+inherit: base.yaml
+experiment: E3I
+
+cases:
+  table: data/cases/dev.csv
+  uids:
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000      # E3M kept (the white building)
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003    # E3M lost (the dam tower)
+
+seeds: [0]
+
+conditions:
+  - name: rotonly_full
+    override:
+      sampling: {camera_rotation_only: true}
+
+hooks:
+  tweedie:
+    steps: [10, 25, 40]
+    decode: [10, 25, 40]
+
+compute:                             # the L4 as measured in E3P / E3I 7a
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 1.60

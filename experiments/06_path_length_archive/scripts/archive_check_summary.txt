@@ -1,0 +1,42 @@
+archive_check output, run 15 Nov 2026 on Colab (hans_e1_camera_paths.archive_check)
+inputs: archive motion_persistence_v7_sampled_2k camera_params.npy, per_case_scores.csv (Guangzhao), test_candidates.csv
+
+2000 archive cases with cameras; 90 dropped (Test videos); 1903 joined to the scores
+target path over 21 latent poses: median 10.34, 5-95% 2.88-54.65 (ReCamMaster presets 1-2 m, training ~0.75-10 m)
+
+Spearman correlation with path length (negative = longer path, lower score):
+  rcm_inv    all -0.449   dynamic -0.526   static -0.472
+  rcm_vis    all -0.280   dynamic -0.309   static -0.263
+  gen3c_inv  all +0.006   dynamic +0.054   static -0.034
+  gen3c_vis  all -0.010   dynamic -0.019   static +0.002
+
+Spearman correlation with net forward motion (+ = camera ends further forward):
+  rcm_inv    all -0.227   dynamic -0.169   static -0.347
+  rcm_vis    all -0.041   dynamic +0.055   static -0.161
+  gen3c_inv  all -0.055   dynamic +0.034   static -0.133
+
+By direction of the camera's net move:
+                     n  median_path  rcm_success  gen3c_success
+subset  direction                                              
+dynamic backward   449        9.738        0.546          0.886
+        forward    509        9.644        0.407          0.886
+static  backward   392       10.980        0.819          0.893
+        forward    553       11.017        0.631          0.817
+
+dynamic, by path quartile (within dynamic):
+               n  median_path  rcm_success  rcm_visible_mean  rcm_visible_below_0.8  gen3c_success
+q                                                                                                 
+Q1 shortest  240         3.70        0.754             0.966                  0.062          0.888
+Q2           239         7.74        0.611             0.959                  0.071          0.870
+Q3           239        11.90        0.402             0.956                  0.096          0.887
+Q4 longest   240        25.84        0.121             0.774                  0.317          0.900
+
+static, by path quartile (within static):
+               n  median_path  rcm_success  rcm_visible_mean  rcm_visible_below_0.8  gen3c_success
+q                                                                                                 
+Q1 shortest  237         4.77        0.903             0.981                  0.034          0.857
+Q2           236         9.24        0.822             0.973                  0.055          0.852
+Q3           236        12.43        0.801             0.975                  0.034          0.873
+Q4 longest   236        30.07        0.309             0.884                  0.208          0.814
+
+Exploratory: path length moves with turn angle and hidden duration; a trend is a lead, not a cause.

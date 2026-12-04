@@ -1,0 +1,50 @@
+# E3O - offset cameras: does ReCamMaster estimate scene depth, and where? Pre-registration: prereg/E3O.md.
+#
+# Three static scenes at very different depths (data/cases/e3o_offset.csv: near ~4.6, middle ~25, far ~250 pose
+# units). The input video is each case's reference footage (the objects stay in view: no memory involved) and the
+# requested camera is that footage's own camera plus a shift (sampling.camera_offset, in the footage's first-pose axes,
+# x right, z forward; ramped in over latent poses 0-5). With no shift the right output is the input itself. Six
+# conditions per scene: no shift, sideways 0.5 / 1 / 4, forward 1 / 4. Every clip stops after step 10 (the video is the
+# step-10 clean-video estimate; positions are read at video frames 20-32, after the ramp).
+#
+# Logged (observation only): where each generated token of latent frames 5-8 looks in the same moment of the input
+# video, per block and head, at steps 0 and 10 (hooks.correspondence; no-shift, sideways 1 and 4); the input video's
+# per-token residual stream at step 10, every block (hooks.token_states; no-shift only).
+inherit: base.yaml
+experiment: E3O
+
+cases:
+  table: data/cases/e3o_offset.csv   # paths relative to paths.data_root (the VM's ~/data)
+
+conditions:
+  - name: off0
+    override:
+      hooks:
+        correspondence: {steps: [0, 10], blocks: all, frames: [5, 6, 7, 8], branch: cond}
+        token_states: {step: 10, blocks: all, frames: [5, 6, 7, 8], branch: cond}
+  - name: side0p5
+    override: {sampling: {camera_offset: {x: 0.5, ramp_latent: 5}}}
+  - name: side1
+    override:
+      sampling: {camera_offset: {x: 1.0, ramp_latent: 5}}
+      hooks: {correspondence: {steps: [0, 10], blocks: all, frames: [5, 6, 7, 8], branch: cond}}
+  - name: side4
+    override:
+      sampling: {camera_offset: {x: 4.0, ramp_latent: 5}}
+      hooks: {correspondence: {steps: [0, 10], blocks: all, frames: [5, 6, 7, 8], branch: cond}}
+  - name: fwd1
+    override: {sampling: {camera_offset: {z: 1.0, ramp_latent: 5}}}
+  - name: fwd4
+    override: {sampling: {camera_offset: {z: 4.0, ramp_latent: 5}}}
+
+hooks:
+  tweedie:
+    steps: [10]
+    stop_after: 10                   # 11 of 50 steps; the video is the step-10 clean-video estimate
+
+compute:                             # the L4 as measured in E3P (8.7 min per step-10 preview)
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 3.00

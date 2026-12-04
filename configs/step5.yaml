@@ -1,0 +1,30 @@
+# hans_e1 step 5 - a short-path static failure, camera following: People_Blogs_VmhpQ_F6k4Y_0000053_obj_0001.
+# Pre-registration: prereg/hans_e1_PREREG.md, "Step 5" (registered 15 Nov 2026, before any clip).
+# Notebook: experiments/07_translation_downscaling/notebooks/step5_vmhpq.ipynb.
+#
+# Same as step4.yaml except: experiment name, the case, one translation scale (1.0) instead of two. Full clips
+# (50 steps, no early stop: the camera check needs finished videos), no hooks, seeds 0, 1, 2.
+#
+# Run with --set cases.table=experiments/07_translation_downscaling/scripts/step5_cases.csv (the one-row table: media prepared by
+# prepare_spare.py, prompt = step5_caption.txt; this case is in neither dev.csv nor test_candidates.csv).
+inherit: base.yaml
+experiment: hans_e1_step5
+
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=experiments/07_translation_downscaling/scripts/step5_cases.csv; see above
+  uids:
+    - People_Blogs_VmhpQ_F6k4Y_0000053_obj_0001    # static spare failure, path 3.97 over the 21 latent poses
+
+seeds: [0, 1, 2]
+
+conditions:                          # names = the output folder prefix (scale<f>_s<seed>), see step4.py
+  - name: scale1.0
+    override:
+      sampling: {camera_translation_scale: 1.0}
+
+compute:
+  gpu: NVIDIA L4 (Colab)
+  gpu_usd_per_hour: 0.85             # TODO: verify; Colab bills compute units (its Resources panel shows the rate)
+  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4 (E3S: 33.2 min)
+  vae_minutes: 1.9
+  max_usd: 4.00                      # as step 4

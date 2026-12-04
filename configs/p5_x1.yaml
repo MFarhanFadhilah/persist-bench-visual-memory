@@ -1,0 +1,29 @@
+# hans_e1 Phase 5 (registered: PREREG.md "Phase 5: depth-matched camera scale + masked-start guidance (screen)"):
+# arm x1.0 -- plain ReCamMaster, requested cameras as given (p5_cases.csv)
+# Runbook: experiments/08_scaling_ablations/scripts/p5/p5_vm.sh (GCP VM vmem-e3m, L4). Read-out: p5_read.py. Tables: p5_prepare.py.
+# The case table is given with --set cases.table=...
+inherit: base.yaml
+experiment: hans_e1_ttm_p5
+
+model:
+  loader: null
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<p5_cases.csv or p5_cases_scaled.csv>
+  uids: null                         # every row: the 12 Phase 5 cases
+
+conditions:
+  - name: x1.0
+
+seeds: [0]
+
+hooks:
+  tweedie:
+    stop_after: 10                   # step-10 previews (registered; the pilot showed they agree with finished clips)
+
+compute:
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85             # as the E3O/E3P runs on vmem-e3m (meta.json config.compute); TODO: verify
+  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4 (Phase 2); run.py scales it to stop_after + 1 steps
+  vae_minutes: 1.9
+  load_minutes: 7
+  max_usd: 3.00                      # 12 previews ~ $1.6 at the figures above

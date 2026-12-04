@@ -63,7 +63,8 @@ class Clip:
             token_group = z["attn_groups_token_group"].astype(np.int64)
             sizes = z["attn_groups_sizes"].astype(np.int64)
             hidden = [int(g) // 3 for g in z["attn_groups_head_map_groups"]]
-            parts = [c for c in ("masses", "maps", "head_maps", "states") if f"attn_groups_{c}_steps" in z.files]
+            parts = [c for c in ("masses", "maps", "head_maps", "states", "key_maps")
+                     if f"attn_groups_{c}_steps" in z.files]
             steps = {c: [int(s) for s in z[f"attn_groups_{c}_steps"]] for c in parts}
             blocks = {c: [int(b) for b in z[f"attn_groups_{c}_blocks"]] for c in parts
                       if f"attn_groups_{c}_blocks" in z.files}
@@ -72,8 +73,9 @@ class Clip:
         if unwritten:
             raise ValueError(f"{path}: {unwritten} have (step, block) cells that were never written")
         frames = len(sizes) // 6
-        maps = np.load(path / "attn_groups_maps.npy", mmap_mode="r")
-        height, width = maps.shape[-2:]
+        grid = next(path / f"attn_groups_{name}.npy" for name in ("maps", "key_maps")
+                    if (path / f"attn_groups_{name}.npy").exists())        # E3R saves only key_maps
+        height, width = np.load(grid, mmap_mode="r").shape[-2:]
         return cls(path, token_group, sizes, frames, int(height), int(width), hidden, steps, blocks)
 
     def gid(self, video: int, frame: int, kind: int) -> int:

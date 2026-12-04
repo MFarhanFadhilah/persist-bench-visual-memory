@@ -1,0 +1,35 @@
+% ReCamMaster's block, as in extern/ReCamMaster/diffsynth/models/wan_video_dit.py (DiTBlock.forward):
+%   x <- x + gate * projector(self_attn(modulate(norm1(x)) + cam_encoder(cam)))
+% cam_encoder = Linear(12, 1536): one vector per latent frame, repeated over both videos (repeat(1, 2, 1))
+% and over all 30x52 positions of that frame. Text cross-attention and the feed-forward layer follow.
+\begin{tikzpicture}[
+    font=\small, >=stealth, x=1cm, y=1cm,
+    tok/.style={draw=black!55, minimum width=0.3cm, minimum height=0.3cm, inner sep=0pt},
+    box/.style={draw=black!70, rounded corners=2pt, align=center, inner sep=3pt, fill=white},
+    lab/.style={align=center, font=\footnotesize, text=black!80},
+    arr/.style={->, black!70, line width=0.5pt},
+  ]
+  % latent frames: input (blue), generated (orange)
+  \foreach \i in {0,...,4} {
+    \node[tok, fill=blue!18]   at (0.2+\i*0.34, 0) {};
+    \node[tok, fill=orange!25] at (2.6+\i*0.34, 0) {};
+  }
+  \node[lab] at (0.88, 0.42) {input video};
+  \node[lab] at (3.28, 0.42) {generated video (noisy)};
+  \draw[black!60, decorate, decoration={brace, mirror, amplitude=3pt}] (0.0, -0.25) -- (4.2, -0.25);
+  \node[lab] at (2.1, -0.58) {one sequence of $K = 65{,}520$ tokens};
+
+  % one block
+  \draw[black!45, dashed, rounded corners=3pt] (-0.15, -0.9) rectangle (7.0, -3.55);
+  \node[lab, anchor=north east] at (7.0, -3.57) {repeated in each of the 30 blocks};
+  \node[circle, draw=black!70, inner sep=0.6pt, fill=white] (plus) at (2.1, -1.3) {$+$};
+  \draw[arr] (2.1, -0.75) -- (plus);
+  \node[box, fill=black!4] (cam) at (5.45, -1.3) {requested pose $p_f$\\[1pt]$c_f = W p_f$};
+  \draw[arr] (cam.west) -- node[lab, above, pos=0.5] {to every token}
+                           node[lab, below, pos=0.5] {of latent frame $f$} (plus);
+  \node[box, fill=black!2, minimum width=5.6cm] (attn) at (2.85, -2.2)
+    {3D self-attention over all $K$ tokens\\[-1pt]{\footnotesize\color{black!70}the only interaction between the two videos}};
+  \draw[arr] (plus) -- (plus |- attn.north);
+  \node[box, minimum width=5.6cm] (rest) at (2.85, -3.05) {text cross-attention, feed-forward};
+  \draw[arr] (attn) -- (rest);
+\end{tikzpicture}

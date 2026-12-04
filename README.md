@@ -1,174 +1,158 @@
-# Visual Memory in ReCamMaster
+<div align="center">
 
-Code for CS5787 Direction 1: where ReCamMaster keeps (and loses) objects that
-leave the input view, measured on PersistBench. Plan of record:
-*Research Requirements & Execution Playbook v3.1*.
+# Forgotten or Displaced?<br>Diagnosing Object Permanence Failures in ReCamMaster
 
-Team: Hans (data & splits) · Jiwon (ablation & evaluation) · Shifeng (attention) · contact: Guangzhao He.
+Muhammad Farhan Fadhilah · Jiwon Jeong · Shifeng Hong<br>
+Cornell Tech · CS5787 Deep Learning, Fall 2026
 
-## Where things live
+[📄 Report](report/main.pdf) · [🎞️ Slides (PDF pending, T08)](TODO.md) · [🧪 PersistBench](https://github.com/guangzhaohe/PersistBench) · [🎥 ReCamMaster](https://github.com/KwaiVGI/ReCamMaster)
 
-| What | Where | Why |
+<img src="report/figures/fig_downscale_qualitative.png" width="100%" alt="Figure 1: the dam tower under the requested camera and under downscaled translation">
+
+<sub>Figure 1. Baseline ReCamMaster renders the dam tower, then carries it out of view; downscaling the requested
+translation by 0.1794 keeps it near where it should be. Seed 1, step-10 previews.</sub>
+
+</div>
+
+## 📖 TL;DR
+
+On PersistBench, ReCamMaster's object permanence falls from 93.5% while an object is visible to 57.6% once it is
+hidden. We find that lost objects are mostly **displaced, not forgotten**:
+
+- **Block 18 not needed:** Φ about 6 at block 10, 10.0 at block 18; its knockout keeps at least 98% of the object.
+- **Depth-blind:** 29 vs 0.5 tokens predicted, a similar 4–11 observed; ρ = −0.45 with path length (GEN3C: +0.006).
+- **Downscaling helps:** s = 0.1794 lifts placed failures from 4 / 24 to 8 / 24; per case 8 improved, 8 unchanged, 2 worse.
+- **Blocks 9–14:** the scaled camera there alone keeps the tower in place (hidden IoU 0.41); no effect at block 18.
+
+## 🔎 Findings → code
+
+The four headline claims (the TL;DR), each linked to its folder:
+
+| Claim (number from the report) | § | Slide | Folder | Registered? | Author |
+|---|---|---|---|---|---|
+| Retained objects are tracked: Φ about 6 at block 10, 10.0 at block 18; the block-18 knockout keeps at least 98% of the object (SSIM 0.88 / 0.70 vs 0.94) | 4.1–4.2 | 10–13 | [02](experiments/02_attention_tracking/), [03](experiments/03_block18_knockout/) | pre-registered (E3M, E3K); Φ exploratory | Jiwon |
+| No depth: predicted 29 / 0.5 tokens vs a similar 4–11 tokens; ρ = −0.45 (ReCamMaster) vs ρ = +0.006 (GEN3C) | 5.3–5.4 | 17 | [05](experiments/05_depth_test/), [06](experiments/06_path_length_archive/) | E3O pre-registered; path length exploratory | Jiwon, Hans |
+| Downscaling: s = 2.0 / 11.146 = 0.1794; 4 / 24 → 8 / 24; 8 / 8 / 2 per case | 6 | 5, 19 | [07](experiments/07_translation_downscaling/) | pre-registered; verdict "no setting passes" | Hans |
+| Placement in blocks 9–14: hidden IoU 0.41; no effect at block 18 | 7.4 | 20, 21 | [09](experiments/09_blockwise_camera/) | pre-registered (E3P; seed caveat, T51) | Jiwon, Shifeng |
+
+<details><summary>All findings → code (15)</summary>
+
+| Claim (number from the report) | § | Slide | Folder | Pre-registration | Registered? | Author |
+|---|---|---|---|---|---|---|
+| 34 cases drawn with seed 5787; permanence 93.50 visible → 57.55 hidden (Table 1) | 3.1 | 6 | [01](experiments/01_case_selection/) | [rules](data/cases/README.md) | rules fixed before generation | Hans |
+| Φ about 6 at block 10, 10.0 at block 18; 152 of the 360 heads; 10.7× uniform at block 18 | 4.1 | 10, 12, 13 | [02](experiments/02_attention_tracking/) | [E3M](prereg/E3M.md) | pre-registered; Φ exploratory (T19) | Jiwon |
+| Block-18 knockout keeps ≥ 98% of the object; SSIM 0.88 / 0.70 vs 0.94 | 4.2 | 11, 23 | [03](experiments/03_block18_knockout/) | [E3K](prereg/E3K.md) | pre-registered | Jiwon |
+| The lost tower is rendered, then carried out; grows 2.3× (49.6k to 113.6k pixels); boosts: IoU 0.017 | 5.1–5.2 | 13–16 | [04](experiments/04_lost_object_displaced/) | [E3B](prereg/E3B.md), [E0C](prereg/E0C.md#2026-11-15-outcome-2-withdrawn-for-vwtfm-translation-not-rotation-hans) | pre-registered / amendment | Jiwon, Hans |
+| Predicted 29 / 0.5 tokens vs a similar 4–11 tokens; slope at most 0.18 (Table 2) | 5.3 | 17 | [05](experiments/05_depth_test/) | [E3O](prereg/E3O.md) | pre-registered, amendment 2 | Jiwon |
+| ρ = −0.45 (ReCamMaster) vs ρ = +0.006 (GEN3C) over 1,903 cases (Figure 6) | 5.4 | — | [06](experiments/06_path_length_archive/) | none | exploratory (T19) | Hans |
+| s = 2.0 / 11.146 = 0.1794; 1 / 15 → 6 / 15; 4 / 24 → 8 / 24; 8 / 8 / 2 per case (Table 3) | 6 | 5, 19 | [07](experiments/07_translation_downscaling/) | [hans_e1](prereg/hans_e1_PREREG.md#e2c--camera-size-on-clean-cases-registered-16-nov-2026-before-any-e2c-clip-hans) | pre-registered; verdict "no setting passes" | Hans |
+| Rotation-only camera: hidden IoU from 0.00 to 0.86 | 8.2 | 5 | [07](experiments/07_translation_downscaling/) | [E3I 9b](prereg/E3I.md#result-amendment-9-b-and-c-28-nov-2026-run-0414-0542-utc-on-vmem-e3m-vmem-da24897-e3m_resultsanalysise3i_results_controljson-e3i_filler_testjson) | amendment; diagnostic | Jiwon |
+| Length cap 2 of 15 vs 1 of 15; forward 0 to 6 of 8, backward 3 to 0 of 4 | 7.1 | — | [08](experiments/08_scaling_ablations/) | [E2](prereg/hans_e1_PREREG.md#e2-amendment-16-nov-2026-before-any-e2-clip-hans) | pre-registered; by-cell exploratory | Hans |
+| ρ = −0.449 vs −0.484, gain +0.035; continuity gain +0.13 to +0.29 | 7.2 | — | [08](experiments/08_scaling_ablations/) | [depth check](prereg/hans_e1_PREREG.md#depth-check-registered-16-nov-2026-before-any-depth-is-computed-hans), [Phase 4](prereg/hans_e1_PREREG.md#phase-4-translation-distance-limit-registered-25-nov-2026-before-any-outcome-value-is-read-hans) | pre-registered; log-odds exploratory | Hans |
+| 15/Z with guidance: 8 of 12 placed; +0.074, p = 0.19 | 7.3 | — | [08](experiments/08_scaling_ablations/) | [Phases 5–6](prereg/hans_e1_PREREG.md#phase-6--result-27-nov-2026-hans) | pre-registered; "not confirmed" | Hans |
+| b = 11; blocks 9–14 alone: hidden IoU 0.41; no effect at block 18 (Table 4) | 7.4 | 20, 21 | [09](experiments/09_blockwise_camera/) | [E3P](prereg/E3P.md) | pre-registered, amendments 1–3 (T51) | Jiwon, Shifeng |
+| Object direction: 5–140 of the 1,536 channels, 0.48 at block 17; block-18 heads 5, 8 and 11 | 8.2 | — | [10](experiments/10_residual_stream/) | none | exploratory | Shifeng |
+| Removing the direction at blocks 12–23 erased the whole scene | 8.2 | — | [10c](experiments/10_residual_stream/e3u_direction_removal/) | [E3U](prereg/E3U.md) | pre-registered; rule not met | Shifeng |
+| Future direction, preliminary: rotation by the model, translation by geometry ("four cases at one seed") | 8.2 | 22 | [11](experiments/11_geometry_translation/) | [E3W](prereg/E3W.md) | pre-registered | Jiwon |
+
+</details>
+
+Every pre-registration, with its anchors and report sections: [`prereg/README.md`](prereg/README.md).
+
+## 🗂️ Repository map
+
+```
+report/          the report (LaTeX + PDF) and its figures
+experiments/     one folder per finding (01–11), each with README, scripts/, logs/, results/; _shared/ for helpers
+vmem/            the library: models/ (load, generate, hooks, ablations), data/ (cases, cameras, tokens),
+                 experiments/run.py (the one entry point), metrics/ (PersistBench's scoring), analysis/, cloud/
+configs/         one YAML per run, all inheriting base.yaml (index: configs/README.md)
+prereg/          pre-registrations, committed before each experiment's first clip
+data/cases/      the committed case tables (no media)
+docs/            setup, reproducibility, evaluation, ablation plan, path map, redactions
+scripts/         machine setup, session bookkeeping, import check
+tests/           CPU tests (no GPU, no network, no real data)
+extern/          pinned upstream submodules: PersistBench, ReCamMaster, sam2, dinov3 (read-only)
+```
+
+Paths inside the copied pre-registrations and logs are those of their source branches;
+[`docs/path_map.md`](docs/path_map.md) maps each one to this branch.
+
+## ⚙️ Quickstart
+
+```bash
+git clone --recurse-submodules <this repo> && cd <this repo>
+make setup && make lint test                        # local env, no GPU: what CI runs
+make rehearse                                       # the ablation sweep end to end with a weightless stand-in
+# on a GPU machine with the Wan2.1 + ReCamMaster weights and the case media:
+python -m vmem.experiments.run --config configs/smoke.yaml --dry-run   # plan, cost, disk
+python -m vmem.experiments.run --config configs/smoke.yaml --yes       # one clip
+```
+
+RunPod, Colab and GCP setup, weights and case media: [`docs/setup.md`](docs/setup.md). Each experiment's README gives
+its own run and analysis commands.
+
+## 🔁 Reproducibility
+
+1. **Check a number:** each folder README's Results table names the file behind it (many still `TODO T## — requested from …`).
+2. **Re-analyse from the clips:** run the folder's `scripts/` on the generated clips (their permanent home is T26).
+3. **Regenerate on a GPU:** `python -m vmem.experiments.run --config <the config the README names> --yes`.
+
+Seeds, pins, judge tiers and the scripts that run only at their source commit: [`docs/reproducibility.md`](docs/reproducibility.md).
+
+## 🚧 Status
+
+**Submission snapshot, work in progress.** 50 items are open in [`TODO.md`](TODO.md), grouped by owner: missing
+result files, figure inputs, report fixes and questions. Every gap is marked where it occurs as `TODO T##`.
+
+> **TODO T08 (slides owner):** the deck is 101 MB and not committed; the Slides link points to `TODO.md` until a PDF export is in `report/`.
+>
+> **TODO T09 (slides owner):** host the GIFs of slides 5, 19 and 20 and show them here.
+
+> **TODO T27 (all):** decide whether this repository goes public before its URL goes into the report (it holds
+> per-case scores in its history, T44).
+
+## 🌿 Other branches
+
+<details><summary>Where the unused experiments live</summary>
+
+| Where | What | Why it is not here |
 |---|---|---|
-| This repo, ReCamMaster, Python packages | pod disk `/root` (wiped on terminate) | the global volume can't chmod, so clones and venvs fail there |
-| Weights, case media, outputs, per-run logs | RunPod global volume `/workspace` | survives pods |
-| Merged manifest + spend log, configs, prereg, case tables | this repo (`logs/`, `configs/`, `prereg/`, `data/cases/`) | reviewed, versioned |
+| `main` @ `492d68f` | E0 (baseline), E1 (per-block sweep), E3F (the former lost case) | not cited by the report (E0: T11) |
+| `model/e3m-attention-maps` @ `b9c46bb` | Jiwon: E3D, E3G, E3T, E3I's injection runs, the results-site pages | not cited by the report |
+| `hans_e2` @ `6d4fb77` | Hans: E2-G2, E2-R, E2-RT, S1, the Time-to-Move pilot and Phase 2 | not cited by the report |
+| `model/e3d-direction-steer` @ `cd5e640` | Shifeng: E3U's `vmem/` code (here as a patch) | not merged into `vmem/` |
+| not pushed | E3J (injecting the geometry-built target) | T10 |
 
-```
-configs/        YAML per experiment (inherit base.yaml); every run comes from one
-data/cases/     committed case tables (uid, subset, split, prompt, inputs)
-prereg/         one pre-registration per experiment, committed before its first run
-logs/           merged manifest.csv and spend_log.csv (generated)
-scripts/        bootstrap.sh, pod_setup.sh, end_session.sh, log_spend.py, merge_logs.py
-docs/           ablation_plan.md (the research question), evaluation.md (how clips are scored)
-extern/         pinned upstream submodules: PersistBench, ReCamMaster, sam2, dinov3
-vmem/
-  models/       recammaster.py (load + generate), hooks.py (ablation, attention, Tweedie),
-                ablation.py (the mode ladder), seams.py (where we attach),
-                tiny_recammaster.py (weightless CPU stand-in)
-  data/         cases.py, inputs.py (video/camera/masks), tokens.py (pixel ↔ token), splits.py
-  experiments/  run.py — the single entry point for GPU runs; sweep.py — sweeps + disk pre-flight
-  metrics/      PersistBench's own scoring: persistbench.py (the one import door), replay.py,
-                pipeline.py (the three stages), judges.py, launcher.py, results.py, schema.py
-  analysis/     stats.py (exact tests, kappa), run_diff.py, ablation.py (block ranking)
-  cloud/        autostop.py, watchdog.py — never bill an idle GPU
-  viz/          attention overlays, panels
-tests/          CPU tests, incl. hooks and ablations against ReCamMaster's real block code
-```
+</details>
 
-Rules for humans and coding agents: `AGENTS.md`.
+## 👥 Contributions
 
-## One-time setup
+Muhammad Farhan Fadhilah: evaluation protocol and cases, the translation hypothesis, the downscaling experiments, the
+archive and depth analyses. Jiwon Jeong: the attention analysis, the knockout, the depth test, the block-wise camera
+substitution. Shifeng Hong: the residual-stream and head-level analysis. (As in the report's Author contributions.)
 
-1. **RunPod env vars** (Pod template → Environment Variables; use RunPod *Secrets* for the token):
-   - `VMEM_REPO=<owner>/visual-memory-recammaster`
-   - `GITHUB_TOKEN={{ RUNPOD_SECRET_github_token }}` — a fine-grained token, *Contents: read & write* on this repo only
-   - `VMEM_PERSON=<your name>`
-   - `VMEM_GIT_EMAIL=<id>+<username>@users.noreply.github.com` — your own GitHub email (Settings → Emails); commits are shown under whoever owns it
-   - `VMEM_STOP_COMMAND=runpodctl stop pod $RUNPOD_POD_ID` — lets `--auto-stop` and the idle watchdog stop the pod; without it nothing can
-2. **Install the bootstrap on the volume** (from any pod, once):
-   ```bash
-   git clone https://x-access-token:$GITHUB_TOKEN@github.com/$VMEM_REPO.git /root/vmem
-   cp /workspace/setup.sh /workspace/setup_v0.sh      # keep the old one
-   cp /root/vmem/scripts/bootstrap.sh /workspace/setup.sh
-   ```
+> **TODO T14 (all):** confirm this division (the report carries a `\todo`); T21 asks to credit Shifeng for E3P amendment 3.
 
-## Every pod
+## 🌟 Citation
 
-```bash
-bash /workspace/setup.sh                           # ~3 min: this repo + ReCamMaster @ fcf98bc, weights linked
-cd /root/vmem
-bash scripts/first_ablation.sh                     # plan: cost + disk + inputs, no GPU work
-bash scripts/first_ablation.sh --go --auto-stop    # generate, rank the blocks, stop the pod
+<details><summary>BibTeX</summary>
+
+```bibtex
+@misc{fadhilah2026forgotten,
+  title  = {Forgotten or Displaced? Diagnosing Object Permanence Failures in ReCamMaster},
+  author = {Fadhilah, Muhammad Farhan and Jeong, Jiwon and Hong, Shifeng},
+  year   = {2026},
+  note   = {CS5787 Deep Learning final project, Cornell Tech}
+}
 ```
 
-That is the whole ablation sweep. It is **resumable** — re-run the same command and finished clips
-are skipped — so a stopped pod costs at most the clip in progress. `--auto-stop` starts the idle
-watchdog and stops the pod 10 minutes (`VMEM_IDLE_MINUTES`) after the script ends, whether it
-finished, failed or was killed with its terminal; ranking and the volume copy of the ranking come
-first. It needs `VMEM_STOP_COMMAND` in the pod's environment and refuses to start without it, rather
-than guessing which pod to stop. To keep a finished pod up, `touch /root/stage/watchdog.pause`.
+</details>
 
-On Google Colab instead of a pod, `notebooks/e3m_colab.ipynb` prepares the machine (an L4 or A100),
-fetches the weights and runs E3M through the same entry point, with Colab paths set by `--set`.
+## 🙏 Acknowledgements
 
-One config at a time, if you prefer:
-
-```bash
-python -m vmem.experiments.run --config configs/smoke.yaml --dry-run    # plan + cost + disk, no GPU
-python -m vmem.experiments.run --config configs/smoke.yaml --yes        # run
-bash scripts/end_session.sh --hours <billed hours> --what "<what ran>"  # spend record, merge logs, push
-# then STOP THE POD in the console (or pass --auto-stop, or run the idle watchdog)
-```
-
-**What the sweep needs on the volume:** the Wan2.1 + ReCamMaster weights, and the case media for the
-uids in the config (`python -m vmem.data.prepare`, see `data/cases/README.md`). The pre-flight
-refuses and names whichever is missing before any GPU time is spent. Scoring is a separate, heavier
-step with its own prerequisites — `VMEM_WITH_METRICS=1 bash /workspace/setup.sh` installs it, and
-`docs/evaluation.md` lists what it still needs.
-
-Before any of that, the whole thing rehearses on a laptop with no GPU and no weights:
-
-```bash
-make setup && make rehearse   # synthetic case -> sweep -> block ranking, all real code bar the model
-```
-
-## How a run works
-
-- `run.py` loads the model **once** (5–9 min) and generates every job in the config:
-  conditions (explicit or a `sweep`) × seeds × cases.
-- Before loading anything it prints the cost estimate and **refuses** if it is
-  above `compute.max_usd`, if a uid list is still a TODO, or if an input file is missing.
-- Each clip goes to `/root/stage/<run_id>/` first, then is copied to
-  `/workspace/outputs/<experiment>/<condition>/<uid>_s<seed>/` as
-  `video.mp4`, `logs.npz` (all attention + Tweedie arrays for the clip, one file),
-  `meta.json`, and optional `tweedie_sNN.mp4`. Then its manifest record is written to
-  `/workspace/logs/manifest/<run_id>.json`. A stopped pod loses at most one clip;
-  rerunning the same command skips finished clips.
-- Never edit model files. Ablation and logging are config switches under `hooks:`
-  (see `vmem/models/hooks.py` for exactly where each attaches):
-  ```yaml
-  hooks:
-    ablation:      {blocks: [0, 1, 2], steps: all | early_third | late_third | [..] | {start, end},
-                    mode: zero_branch | zero_attn, branches: [cond, uncond], token_mask: hidden_target}
-                   # or mode: mask_object_attention, keys: input_object | random_input - hidden-frame
-                   # queries cannot attend to the input object's tokens (or a random control set)
-    attention_log: {blocks: all, steps: [0, 5, 10], branch: cond, max_query_tokens: 64}
-    attention_maps: {blocks: all, steps: all, branch: cond, heads: all | mean,
-                     directions: [generated_to_input, input_to_generated],
-                     tokens: {object: 48, background: 16, seed: 0}}
-    attention_groups: {branch: cond, near_radius: 2, max_queries_per_group: 256,
-                       masses: {steps: all}, maps: {steps: [..]}, head_maps: {steps: [..]}, states: {steps: [..]}}
-    tweedie:       {steps: [10, 20], decode: [20], stop_after: null}
-  ```
-  `attention_groups` keeps what every region of both videos attends to - per frame, the object, a near
-  ring and the background (126 groups) - at every head, block and step, plus group-averaged maps and the
-  residual stream per group: ~6 GB per clip in `configs/e3_maps.yaml` (`vmem/models/attention_groups.py`).
-  `attention_maps` keeps, for single tokens, the whole attention row over the *other* video as a
-  21 x 30 x 52 map, in `attn_map_<direction>.npy` next to `logs.npz` (index in `logs.npz`). It is
-  large: ~151 GB per clip as configured in `configs/e3_maps.yaml`; `--dry-run` prints the size.
-- One-off changes without editing YAML: `--set sampling.steps=30 hooks.tweedie=null`.
-
-## How a clip is scored
-
-PersistBench owns the metrics, so we call its CLI rather than reimplementing it. Our runner writes
-`video.mp4`; `persistbench infer` with `vmem.metrics.replay` turns finished clips into the
-predictions directory upstream expects, then `evaluate` and `aggregate` run unchanged.
-
-```bash
-python -m vmem.metrics.pipeline --config configs/e1_blocks.yaml --condition baseline --dry-run
-python -m vmem.metrics.pipeline --config configs/e1_blocks.yaml --condition ablate_b07 --judge qwen3vl-8b-local
-python -m vmem.analysis.ablation --config configs/e1_blocks.yaml      # rank blocks, straight from the clips
-```
-
-Tier A (a local 8B judge) is for development; tier B (Guangzhao's 27B) is the final test and the only
-tier comparable with the paper. The tier is written next to every result so the two cannot be mixed.
-Details, and what is still unverified, in `docs/evaluation.md`.
-
-## Verified from code (ReCamMaster @ fcf98bc)
-
-- 30 DiT blocks, dim 1536, 12 heads; joint self-attention over target **then** source
-  latents (`torch.cat([latents, source_latents], dim=2)`), 21 + 21 latent frames ×
-  30 × 52 tokens = 65,520 tokens.
-- Block update: `x = x + gate_msa * projector(self_attn(input_x + cam_emb, freqs))`.
-- Scheduler: flow matching, model predicts velocity; `x0 = x_t − σ·v`.
-- Sampling defaults in the script: seed 0, 50 steps, CFG 5.0, σ-shift 5.0, 480×832, 81 frames.
-
-## Open items (blocked on Guangzhao unless noted)
-
-- **Custom target trajectories.** `vmem/data/inputs.py:load_camera` accepts `preset:N`
-  or a `.npy`; the pose convention for PersistBench trajectories is an assumption until confirmed.
-- Inference settings he used (seed, steps, CFG, resolution, frames) → `configs/base.yaml`.
-- Mask format and visibility timeline → `load_mask`, `hidden_frames` column.
-- ~~His CSV header → `vmem/metrics/schema.py`, `vmem/data/splits.py` column names (Hans).~~ Done 17 Oct; splits drawn (seed 5787), see `data/cases/README.md`.
-- Budget: measured 12.3 min/clip vs 8 assumed → plan scales ×1.54 (~$28 vs $20 cap). Unresolved.
-
-## Tests
-
-```bash
-make setup && make lint test   # what CI runs: ruff + pytest
-```
-
-The hook and ablation tests drive ReCamMaster's real `DiTBlock`, RoPE and scheduler on a CPU, from
-the `extern/ReCamMaster` submodule (or `/root/ReCamMaster`, or `$RECAMMASTER_REPO`). Everything else
-runs on synthetic data, so the suite needs no GPU, no network and no case media.
+We thank **Guangzhao He**, our project contact, for PersistBench (*Can 4D Foundation Models Remember?*), its archive
+of cases and the tier-B judge. We build on [ReCamMaster](https://github.com/KwaiVGI/ReCamMaster) (Bai et al.,
+2025), score with [PersistBench](https://github.com/guangzhaohe/PersistBench)'s own code, track objects with
+[SAM 2](https://github.com/facebookresearch/sam2), and compare with MVTrack4Gen's account of cross-view matching at
+block 18 (Lee et al., 2026). Upstream code in `extern/` keeps its own licenses; this repository's is [`LICENSE`](LICENSE).

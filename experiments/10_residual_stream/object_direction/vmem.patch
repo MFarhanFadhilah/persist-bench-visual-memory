@@ -1,0 +1,29 @@
+diff --git a/vmem/analysis/e3m.py b/vmem/analysis/e3m.py
+index bd30d5a..a279b93 100644
+--- a/vmem/analysis/e3m.py
++++ b/vmem/analysis/e3m.py
+@@ -57,7 +57,9 @@ class Clip:
+     blocks: dict[str, list[int]]
+ 
+     @classmethod
+-    def load(cls, path: str | Path) -> Clip:
++    def load(cls, path: str | Path, grid: tuple[int, int] | None = None) -> Clip:
++        """``grid`` = (latent height, width) lets a reader that needs no maps skip ``attn_groups_maps.npy``
++        (2.7 GB per clip); without it the grid is read from that file's shape."""
+         path = Path(path)
+         with np.load(path / "logs.npz") as z:
+             token_group = z["attn_groups_token_group"].astype(np.int64)
+@@ -72,8 +74,11 @@ class Clip:
+         if unwritten:
+             raise ValueError(f"{path}: {unwritten} have (step, block) cells that were never written")
+         frames = len(sizes) // 6
+-        maps = np.load(path / "attn_groups_maps.npy", mmap_mode="r")
+-        height, width = maps.shape[-2:]
++        if grid is None:
++            grid = np.load(path / "attn_groups_maps.npy", mmap_mode="r").shape[-2:]
++        height, width = grid
++        if len(token_group) != 2 * frames * height * width:
++            raise ValueError(f"{path}: grid {grid} does not match {len(token_group)} tokens over {frames} frames")
+         return cls(path, token_group, sizes, frames, int(height), int(width), hidden, steps, blocks)
+ 
+     def gid(self, video: int, frame: int, kind: int) -> int:

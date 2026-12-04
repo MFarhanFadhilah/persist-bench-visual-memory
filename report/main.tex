@@ -1,0 +1,1098 @@
+% CS5787 final report. Build: see report/README.md (pdflatex + bibtex).
+%
+% Format: acmart sigconf,nonacm (two-column), matching the team's section drafts.
+% Structure: 1 introduction, 2 related work, 3 experimental setup, 4 attention analysis (4.1 tracking,
+% 4.2 knockout), 5 object loss as displacement, 6 camera translation downscaling, 7 ablation studies,
+% 8 discussion and limitations (8.1 limitations, 8.2 future directions), 9 conclusion;
+% appendix A: experiments <-> pre-registrations; appendix B: relation to prior work (table).
+% Red bracketed notes are reminders and disappear when \drafttrue is changed to \draftfalse.
+%
+% Sources (all committed):
+%  * Sec. 3, 5.1 (tower onset/growth), 5.4, 6, 7.1-7.3: "Hans_Report_Material_Data_and_Camera_
+%    Downscaling (2).md" (traces to playbook v3.1, data/cases/README.md, prereg/E0C.md,
+%    notebooks/hans_e1/PREREG.md, archive_check_summary.txt).
+%  * Sec. 4, 5.1: docs/e3m_notes.md findings 1-23, prereg/E3M.md, prereg/E3K.md on
+%    origin/model/e3m-attention-maps (Jiwon); Figure 1 from docs/milestone/figures/ there.
+%  * Sec. 3.4: docs/e3m_notes.md ("Model facts").
+%  * Sec. 5.3: prereg/E3O.md (result section) on origin/model/e3m-attention-maps. The material's
+%    single-number shifts (28.6/10.6/0.6 predicted vs 6.5/4/7.1 measured) were replaced by the
+%    registered result's ranges over blocks (29/11/0.5 vs 4-8/3.6-4.8/7-11).
+%  * Sec. 7.4: prereg/E3P.md (sweep result and amendment 2) on origin/model/e3m-attention-maps.
+%
+% Open items:
+%  * The deck's best-fit depth for the tower clip (31 units, one clip) and the archive-wide
+%    assumed depth (15 units) come from different analyses: never present them as one quantity.
+%  * MultiCamVideo as a dataset (deck slide 18) is not Hans's work; its "relative distance"
+%    framing must be reconciled with Sec. 5.3 and 7.2 if both appear.
+
+\documentclass[sigconf,nonacm]{acmart}
+
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{pgfplots}
+\usetikzlibrary{decorations.pathreplacing}
+\pgfplotsset{compat=1.17}
+
+% ---- draft markers -------------------------------------------------------------------------
+\newif\ifdraft
+\drafttrue
+\newcommand{\todo}[1]{\ifdraft\textcolor{red!70!black}{\textbf{[#1]}}\fi}
+\newcommand{\placeholderfig}[2]{%
+  \ifdraft\fbox{\parbox[c][#1][c]{0.9\linewidth}{\centering\small\textcolor{red!70!black}{#2}}}\fi}
+
+\newcommand{\RCM}{ReCamMaster}
+\newcommand{\PB}{PersistBench}
+\newcommand{\Oref}{O_\text{ref}}
+
+
+\title{Forgotten or Displaced? Diagnosing Object Permanence Failures in ReCamMaster}
+
+\author{Muhammad Farhan Fadhilah}
+\affiliation{\department{NetID: mff64}\institution{Cornell Tech}\city{New York}\state{NY}\country{USA}}
+\author{Jiwon Jong}
+\affiliation{\department{NetID: jj835}\institution{Cornell Tech}\city{New York}\state{NY}\country{USA}}
+\author{Shifeng Hong}
+\affiliation{\department{NetID: sh2769}\institution{Cornell Tech}\city{New York}\state{NY}\country{USA}}
+\renewcommand{\shortauthors}{Fadhilah, Jong and Hong}
+
+\begin{document}
+
+\begin{abstract}
+Camera-controllable video generators such as \RCM{} appear to reason about our 3D world over time:
+given a single video, they re-render the scene from a new camera and must keep drawing objects that
+have left the input view. They do so without any external 3D representation, so whatever they remember
+must live inside the network. Yet on \PB{}, \RCM{}'s object permanence falls from 93.5\% while an
+object is visible to 57.6\% once it is hidden. We investigate whether these objects are forgotten or
+displaced. Probing self-attention, we show that a retained object's attention tracks the input object
+across frames from the early-to-middle blocks, and that block~18, where this attention peaks, is not
+necessary for retention. Following a lost object, we find that it is rendered and then carried out of
+view. We show that \RCM{} is effectively blind to depth: it displaces near and far content by similar
+amounts, and its failures grow with camera path length, unlike those of the explicit model GEN3C.
+Guided by this diagnosis, a training-free downscaling of the camera translation recovers lost objects
+on long forward trajectories, and block-wise ablations localise its effect to blocks 9--14. Many of
+\RCM{}'s apparent memory failures are thus depth-blind motion failures, which an intervention on the
+camera alone can partly correct.
+\end{abstract}
+
+\begin{teaserfigure}
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_downscale_qualitative.pdf}
+  \caption{Frames from the input video, the reference view, baseline \RCM{} with the requested camera
+  ($\times1.0$), and our training-free intervention, which downscales the requested translation by 0.1794
+  (Section~\ref{sec:downscaling}), for a dam tower that \RCM{} loses. The input camera turns away from
+  the tower, which leaves the input view at frame~60, while the reference view keeps it in frame. The
+  baseline renders the tower at frame~0 but carries it out of view by frame~32; with downscaling, the
+  tower stays near $\Oref$ throughout, including the frames in which it is absent from the input.
+  Dashed orange: $\Oref$, where the tower should be; blue: SAM~2 track of the generated tower; IoU:
+  their pixel overlap. Seed~1, step-10 previews.}
+  \label{fig:teaser}
+\end{teaserfigure}
+
+\maketitle
+
+
+% =============================================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Camera-controllable video generators re-render a scene along a new camera
+trajectory~\cite{he2024cameractrl,wang2024motionctrl}. Models such as \RCM{}~\cite{bai2025recammaster}
+take an existing video as input and produce the same dynamic scene from a requested camera, which
+makes novel views available from monocular footage for video stabilisation, 4D reconstruction and
+training-data augmentation for embodied agents and autonomous driving. When the new camera moves, objects
+leave the input view while they should remain visible in the output, so the model must keep rendering
+content it can no longer see. This \emph{visual memory} is also what keeps generated worlds consistent
+over time~\cite{xiao2025worldmem,wu2025spatialmem}. Explicit models carry it in a 3D representation
+that they render from~\cite{ren2025gen3c,yu2025trajectorycrafter}. Implicit models such as \RCM{} keep
+no such representation, so any memory of a hidden object must be stored and retrieved within the
+network itself.
+
+\PB{}~\cite{he2026persistbench} tests this ability. Each case pairs an input video with a requested
+camera trajectory and a reference video filmed along it, and scores whether an object that leaves the
+input view stays present (object permanence), correctly positioned (motion continuity) and consistent
+in appearance. Implicit models score below explicit ones such as GEN3C~\cite{ren2025gen3c}, most of
+all in continuity: \RCM{}'s object permanence falls from 93.5\% while the object is visible in the
+input to 57.6\% once it is hidden (Table~\ref{tab:rcm-permanence}). \PB{} attributes this gap to
+implicit models' difficulty in generalising to the task, whereas explicit models are guided by their
+3D representation. A missing object, however, admits two explanations. Under a \emph{memory} account,
+the model no longer represents the object; under a \emph{motion} account, it still represents the
+object but places it in the wrong position. We study permanence and continuity, the two metrics that
+separate these accounts.
+
+We first probe \RCM{}'s self-attention, following analyses that read correspondence from the internal
+features of diffusion models~\cite{tang2023dift,nam2025difftrack,lee2026mvtrack4gen}. When a hidden
+object is retained, its attention \emph{tracks} the input object, landing on the object's position in
+each input frame as it moves, from early-to-middle blocks onward; a lost object's attention does not.
+Attention to the object peaks later, at block~18, where prior analysis locates \RCM{}'s cross-view
+matching~\cite{lee2026mvtrack4gen}. Yet blocking that attention leaves the object present and in
+place and changes only its appearance, so the late blocks are not necessary for retaining it.
+
+Following the lost object through its generation shows that it is not forgotten. The model renders it
+and then carries it out of the frame, turning and advancing the camera faster than requested
+(Figure~\ref{fig:teaser}). The image motion that a camera translation causes depends on scene depth, a
+quantity that camera-conditioned models must infer~\cite{li2025realcam}, so we hypothesise that \RCM{}
+does not account for depth. Two observations support this. The same camera offset displaces near and
+distant scenes by similar amounts. Across 1,903 benchmark cases, \RCM{}'s failure rate also rises with
+the length of the requested trajectory, whereas GEN3C's, under the same cameras, does not. Building on
+this hypothesis, we downscale the requested translation, a training-free change to the camera input.
+It recovers many failures on long forward trajectories, but it also disrupts generations that the base
+model got right. \todo{If attention is logged on a downscaled generation, state whether the
+intervention also restores input-object tracking.} Supplying the scaled camera to subsets of blocks
+shows that it is needed only in blocks 9--14, consistent with evidence that camera information in
+video diffusion transformers concentrates in middle layers~\cite{bahmani2025ac3d}. Together, these
+results suggest that \RCM{} establishes cross-view consistency in early-to-middle blocks through a form
+of camera-to-camera reprojection that is limited by its understanding of depth.
+
+Our contributions are as follows:
+\begin{itemize}
+  \item \textbf{Input-object tracking as the attention-level sign of visual memory}
+        (Section~\ref{sec:tracking}): retained objects track the input object from early-to-middle
+        blocks, and a lost object does not.
+  \item \textbf{Evidence that late blocks, including block~18, are not necessary for visual memory}
+        (Section~\ref{sec:knockout}), although prior correspondence analysis locates \RCM{}'s
+        cross-view matching there.
+  \item \textbf{Evidence that lost objects are displaced because \RCM{} does not account for depth}
+        (Section~\ref{sec:misplaced}): near and far content moves alike, and failures grow with
+        trajectory length, unlike in an explicit model.
+  \item \textbf{A training-free downscaling of camera translation and its ablations}
+        (Sections~\ref{sec:downscaling} and~\ref{sec:ablations}), which localise object placement to
+        blocks 9--14.
+\end{itemize}
+
+% =============================================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Camera-controlled video generation.}
+A camera-controllable video generator produces a video whose viewpoint follows a camera trajectory
+specified by the user. Early methods add camera conditioning to text- or image-to-video models through motion
+modules~\cite{wang2024motionctrl} or Pl\"ucker embeddings~\cite{he2024cameractrl}, and training-free
+methods guide the noisy latents with renders of a point cloud along the trajectory~\cite{hou2024camtrol}.
+\RCM{}~\cite{bai2025recammaster} instead re-renders an existing video along a new trajectory by
+concatenating source and target tokens along the frame axis of the Wan video
+transformer~\cite{wan2025}, which makes 3D self-attention the only route by which a generated frame
+can read the input video. Explicit models such as GEN3C~\cite{ren2025gen3c} and
+TrajectoryCrafter~\cite{yu2025trajectorycrafter} lift the input into a 3D cache or point cloud and
+render it along the new trajectory, so that objects are placed by geometry rather than by learned
+correspondence.
+
+\paragraph{Visual memory in video generation.}
+Re-rendering a video along a new trajectory requires visual memory: an object that leaves the input
+view must still appear, in the right place, wherever the new camera sees it. Video world models face
+the related problem of revisiting a scene, and address it with a memory bank of past frames and
+poses~\cite{xiao2025worldmem} or an explicit point-cloud memory~\cite{wu2025spatialmem}.
+\PB{}~\cite{he2026persistbench} evaluates this ability across implicit and explicit models alike,
+scoring the permanence, motion continuity and appearance of objects after they leave the input view.
+On it, \RCM{} keeps an object present with a permanence of 95.5\% and 91.5\% (static and dynamic
+scenes) while the input still shows it, but only 70.1\% and 45.0\% after it leaves the view.
+
+\paragraph{Correspondence inside diffusion models.}
+Diffusion models encode correspondence without supervision: their features match the same point
+across images~\cite{tang2023dift}, and in video diffusion transformers the query--key similarities of
+specific layers match a point in one frame to its position in other frames, a \emph{temporal
+correspondence}~\cite{nam2025difftrack}. MVTrack4Gen~\cite{lee2026mvtrack4gen} extends this analysis
+to \RCM{}, finding that cross-view correspondence peaks around its 18th layer. It then fine-tunes
+\RCM{}'s 3D attention and camera encoder with a multi-view point-tracking loss on that layer's
+query--key features, supervised by pseudo ground-truth tracks, to make generated views more
+geometrically consistent. We instead keep the weights fixed and test the layer causally. As
+MVTrack4Gen's analysis predicts, a retained hidden object's attention to the input object peaks at
+block~18, at $10.7\times$ the uniform level. Yet masking the hidden frames' attention to the input
+object's tokens at block~18, at every denoising step, leaves the object present (98\% of its tracked
+area) and in place, and changes only its appearance (Section~\ref{sec:knockout}). The object's
+placement depends instead on the camera signal received by blocks 9--14
+(Section~\ref{sec:blocks-scale}).
+
+\paragraph{Training-free control of diffusion models.}
+Our analyses and interventions draw on three families of inference-time methods. The first reads and
+steers attention: Prompt-to-Prompt~\cite{hertz2022p2p} edits images by injecting cross-attention maps,
+MasaCtrl~\cite{cao2023masactrl} does so with mutual self-attention, and
+Attend-and-Excite~\cite{chefer2023attend} recovers neglected subjects by strengthening the attention
+they receive. We read self-attention maps to measure tracking (Section~\ref{sec:tracking}) and boost
+attention to the input object (Section~\ref{sec:carried}). The second ablates layers: Stable
+Flow~\cite{avrahami2025stableflow} identifies the vital layers of an image transformer by removing
+them one at a time. We remove attention to the input object at selected blocks
+(Section~\ref{sec:knockout}) and substitute the camera signal block by block
+(Section~\ref{sec:blocks-scale}). The third guides the latents: RePaint~\cite{lugmayr2022repaint}
+replaces the known region of the latent with a noised copy at each sampling step, and
+Time-to-Move~\cite{singer2025ttm} adapts this to motion control through dual-clock denoising, which
+holds a warped reference in the masked region for more steps than in the rest of the frame. In one
+ablation (Section~\ref{sec:percase}) we combine camera scaling with our reimplementation of
+Time-to-Move's dual-clock denoising, adapted to video re-rendering. Our main intervention, however,
+changes neither attention nor latents but the camera input itself. Table~\ref{tab:relwork} in
+Appendix~\ref{app:relwork} summarises how each of these works relates to ours.
+
+% =============================================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Data}
+\label{sec:data}
+
+We use \PB{}~\cite{he2026persistbench}, which contains 2,000 cases (1,000 static and 1,000 dynamic
+scenes) cut from 360\textdegree{} videos. Each case pairs two perspective videos of the same moment. In
+the \emph{input} view, the camera starts on a tracked object and turns away until the object is
+hidden; in the \emph{reference} view, filmed along the requested trajectory, the camera keeps the
+object in sight. Every frame carries a camera pose, object masks in both views and a visibility label.
+The benchmark authors shared the case media and their per-case scores for 12 models, including \RCM{}
+(Table~\ref{tab:rcm-permanence}).
+
+We sort \RCM{}'s cases by its own per-case permanence into \emph{positives}, which keep the object in
+every hidden frame, and \emph{negatives}, which lose it in every one, excluding cases in which the
+model already fails while the object is visible. With a fixed seed we drew 34 cases, split by source
+video into a 20-case development set, which serves all analysis, and 14 held-out test candidates.
+Experiments that need more cases draw from the remaining 1,903 cases, one per source video. We follow
+\PB{}'s frame sampling and run its evaluator unmodified; we depart from the benchmark only where \RCM{}
+requires it, resampling each case to 81 frames, centre-cropping it to 832$\times$480, and writing a
+text prompt from the input video alone. Appendix~\ref{app:data} gives the details.
+
+\begin{table}[t]
+  \centering
+  \caption{\RCM{} object permanence on \PB{} (\%), from the per-case scores.}
+  \label{tab:rcm-permanence}
+  \begin{tabular}{lcc}
+    \toprule
+    Subset & Visible & Hidden \\
+    \midrule
+    Static  & 95.48 & 70.06 \\
+    Dynamic & 91.52 & 45.03 \\
+    All     & 93.50 & 57.55 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Evaluation}
+\label{sec:evaluation}
+
+\PB{} scores frames in which the object is visible in the input separately from frames in which it is
+hidden. \emph{Object permanence} measures whether the object is present, judged by a vision-language
+model, and \emph{motion continuity} whether it is in the correct position, computed from SAM~2
+tracks~\cite{ravi2025sam2}; we do not study the third metric, appearance. The two can diverge, since a
+model may keep an object but place it incorrectly. Hidden-frame continuity is undefined when the
+object is never tracked, so we report it together with permanence and the number of cases. We use a
+local 8B judge for development (\emph{tier~A}) and the benchmark's 27B judge (\emph{tier~B}), and never
+compare scores across tiers. The reference view is used only for evaluation: no reference-view
+pixels, masks or poses enter generation.
+
+\subsection{Model}
+\label{sec:model}
+
+We use the public release of \RCM{}, which is built on Wan2.1-1.3B~\cite{wan2025}, with 50 denoising steps and
+a classifier-free guidance scale of 5 (Figure~\ref{fig:arch}). Each 81-frame video is encoded into 21
+latent frames of $30 \times 52$ tokens. The input and generated videos are joined along the frame
+axis, and each of the 30 transformer blocks applies 3D self-attention jointly over all
+$K = 65{,}520$ tokens; this is the only point at which the two videos interact. The camera enters each
+block as a single vector per latent frame, $c_f = W p_f$, where $p_f$ is the requested pose of frame
+$f$; $c_f$ is added to every token of that frame before self-attention. It therefore carries no
+per-token information such as depth, and any depth-dependent displacement must be computed by
+attention. Frame indices refer to latent frames unless stated otherwise.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/recammaster_arch.tex}}
+  \caption{Diagram of one \RCM{} transformer block. Tokens of the input and generated videos are joined into one
+  sequence; the requested camera is added as one vector per latent frame; 3D self-attention is the
+  only path from the input video to the generated one.}
+  \label{fig:arch}
+\end{figure}
+
+\subsection{Analysis Measures}
+\label{sec:measures}
+
+\paragraph{Attention to the input object.} For a generated token $n$ at a given block, let
+$\bar{A}_{nm}$ denote its attention weight to token $m$, averaged over the 12 heads, and let $X_o$ be
+the set of input tokens covered by the input-view object mask. We define
+\begin{equation}
+  \kappa(n) = \frac{K}{|X_o|} \sum_{m \in X_o} \bar{A}_{nm},
+  \label{eq:kappa}
+\end{equation}
+the attention that $n$ assigns to the input object relative to a uniform distribution ($\kappa = 1$).
+We compare $\kappa$ on $\Oref$ with $\kappa$ on the remainder of the generated frame. $\Oref$ is the
+set of generated tokens covered by \PB{}'s object mask in the reference view, that is, where the object
+should appear under the requested camera. Because this mask is used only to choose which tokens to
+observe, it does not alter the output.
+
+\paragraph{Object placement.} SAM~2 is initialised with the input's frame-0 object mask, which the
+output reproduces, and tracks the object through the generated video. A generation is \emph{correctly
+placed} if the object is present in at least half of the hidden frames and its mean hidden-frame IoU
+with the reference mask is at least 0.15, a criterion closer to motion continuity than to permanence.
+Most screening experiments use step-10 previews, the model's denoised estimate after 10 of 50 steps,
+which preserve object position but not appearance; preview and final positions agreed on the two
+clips we checked.
+
+\paragraph{Case studies.} Sections~\ref{sec:attention} and~\ref{sec:misplaced} start from two static
+development cases generated with the same seed: a \emph{retained} case, in which \RCM{} keeps a white
+building (hidden frames 16--20), and a \emph{lost} case, in which it loses a distant dam tower (hidden
+frames 15--20).
+
+% =============================================================================================
+\section{Attention Analysis of Visual Memory}
+\label{sec:attention}
+
+If \RCM{} retains a hidden object by reading it from the input video, that information must pass
+through self-attention (Section~\ref{sec:model}). We first show by observation that a retained object's
+attention \emph{tracks} the input object across frames (Section~\ref{sec:tracking}), and then show by
+knockout that the late blocks, where this attention is strongest, are not necessary for retaining the
+object (Section~\ref{sec:knockout}).
+
+\subsection{Retained Objects Track the Input Object Across Frames}
+\label{sec:tracking}
+
+We recorded attention at every block and denoising step in both case studies. In the retained case,
+the hidden object attends to the input object far above the uniform level, peaking at block~18 at
+$10.7\times$ (averaged over the hidden frames), in agreement with MVTrack4Gen's
+analysis~\cite{lee2026mvtrack4gen}, while the rest of the hidden frames stays below uniform.
+
+However, strong attention to the input object is not, by itself, evidence of memory: a token could
+attend to the object because it is salient, or because it keeps reading the fixed screen location
+where the object once was. If the hidden object is retrieved from the input, its attention should
+instead \emph{follow} the input object, landing wherever the object is in each input frame. Let $F_t$
+be the token positions of input frame $t$ and $M_t \subseteq F_t$ those covered by the object. Using
+$\bar{A}_{nm}$ from Equation~\eqref{eq:kappa}, the share of $\Oref$'s attention within frame $t$ that falls on
+positions $S \subseteq F_t$, normalised by the share of the frame that $S$ covers, is
+\begin{equation}
+  a_t(S) = \frac{|F_t|}{|S|}\,
+           \frac{\sum_{n \in \Oref} \sum_{m \in S} \bar{A}_{nm}}
+                {\sum_{n \in \Oref} \sum_{m \in F_t} \bar{A}_{nm}} .
+\end{equation}
+Let $\mathcal{P}$ be the ordered pairs of visible input frames $(t, t')$ between which the object has
+moved, $\mathrm{IoU}(M_t, M_{t'}) < 0.2$. The \emph{following ratio} is
+\begin{equation}
+  \Phi = \frac{\sum_{(t,t') \in \mathcal{P}} a_t(M_t)}{\sum_{(t,t') \in \mathcal{P}} a_t(M_{t'})} ,
+\end{equation}
+the attention on where the object is in each frame relative to the attention on where it is in other
+frames: $\Phi = 1$ for attention fixed on the screen, $\Phi > 1$ for attention that moves with the
+object. We report $\Phi$ for the hidden frames at denoising step~10 unless stated otherwise. The
+retained case supports four observations.
+
+\paragraph{Tracking begins in early-to-middle blocks and persists through the late blocks.} $\Phi$
+remains near 1--2 in blocks 0--5, rises from block~6, reaches about 6 at block~10, and stays high
+through the late blocks, with a median of 6.5 over blocks 15--25 and a maximum of 10.0 at block~18
+(Figure~\ref{fig:following}). Tracking therefore begins well before block~18, where attention to the
+object is strongest.
+
+\paragraph{Tracking follows the object, not a salient region.} If the input object merely attracted
+attention because it stands out, every generated token would be drawn to it, and attention would
+sit on the object regardless of where it was. Two observations rule this out. First, the attention
+moves with the object: at block~18, as the input object moves from column 30 to column 51 over input
+frames 0--12, the hidden object's attention moves with it, from column 27 to column 44. Second, only
+the object's own tokens follow it: background tokens of the same hidden frames have $\Phi = 0.44$, so
+they attend to the object's position in each frame less than to its positions in other frames, avoiding
+it. Figure~\ref{fig:trackmaps} shows the contrast with the lost case. Tracking is also
+widespread rather than confined to a few heads: 152 of the 360 attention heads
+both attend to the object (above twice the uniform level) and follow it, and only 85 of these lie in
+blocks 15--25.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_tracking_maps.pdf}
+  \caption{Attention maps from the hidden frames' $\Oref$ tokens to five input frames, at block~18 and
+  step~10. Yellow: input tokens receiving high attention; white outline: the input object. In the
+  retained case, attention lands on the building wherever it is in each frame; in the lost case, it
+  is scattered and does not follow the tower.}
+  \label{fig:trackmaps}
+\end{figure}
+
+\paragraph{Hidden frames reuse the correspondence used for visible frames.} When the input still shows
+the object, generated object tokens at block~18 attend to the object in the input frames around the
+same moment, concentrating about 10--11$\times$ the uniform level on it. Once the object is hidden,
+the same blocks keep a similar focus ($8.5\times$) but necessarily find the object in earlier input
+frames. Object and background tokens of the same generated frames share the same temporal distance
+to every input frame, yet the retained object places more of its input attention on earlier frames
+(a median share of 0.59--0.68, against 0.44--0.63 for the background), whereas the lost object does
+not. Visual memory in the retained case thus appears to be the model's ordinary view-to-view
+correspondence, redirected to earlier frames once the current input frame no longer contains the
+object.
+
+\paragraph{Tracking is established from the first denoising step.} $\Phi$ is already 3.9 at step~0,
+when the generated latent is still pure noise, rises to 7.5 by step~30, and falls to 3.3 by the final
+step (medians over blocks 15--25). Tracking therefore needs no content generated in earlier steps: the
+input video, token positions and camera are enough to set it up, which implies that whether and where
+an object is retained is decided early in denoising.
+
+\paragraph{The lost case.} The lost case shows none of this. At block~18 and step~10, the tower region
+allocates 58\% of its attention to the input tower at frame~0, 20\% at frame~4, 2\% at frame~8 and
+about 1\% from frame~9 onward (against a chance level of about 6\%), nine frames before the tower leaves
+the input view. Its $\Phi$ at $\Oref$ is 0.74, and none of the 360 heads both attends to the tower and
+follows it; the heads that do attend to it (about $4\times$ uniform) stay at a fixed location
+($\Phi \approx 1$). We take this contrast between a retained and a lost case to motivate the next
+question: where the lost tower goes, which Section~\ref{sec:misplaced} examines.
+
+In summary, input-object tracking is the attention signature of an object that \RCM{} retains: it
+emerges in early-to-middle blocks, is specific to the object, reuses the correspondence the model
+applies while the object is visible, and is in place from the first denoising step.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_following_by_block.pdf}
+  \caption{Following ratio $\Phi$ per transformer block, for attention from the hidden frames to the
+  input video (step~10, log scale). $\Phi = 1$: attention stays at fixed screen positions; $\Phi > 1$:
+  it follows the input object from frame to frame. Solid blue: the retained case's hidden object
+  ($\Oref$ tokens), which tracks the input object from block~6 and strongly from block~10. Dashed blue:
+  background tokens of the same hidden frames, which do not. Orange: the lost case's $\Oref$ tokens,
+  where the tower should appear, which do not track it either.}
+  \label{fig:following}
+\end{figure}
+
+\subsection{Late Blocks Are Not Necessary for Object Retention}
+\label{sec:knockout}
+
+Both the strongest attention to the input object and the strongest tracking occur at block~18, where
+MVTrack4Gen also locates \RCM{}'s cross-view matching~\cite{lee2026mvtrack4gen}. If block~18 carries
+the visual memory, removing its attention to the input object should remove the object from the
+output. We masked the input object's tokens out of the attention of every hidden-frame token, at every
+denoising step, either at block~18 alone or at blocks 15--25, and compared both with a control that
+masks an equal number of random non-object input tokens at blocks 15--25.
+
+No knockout removed the object. In every run it kept at least 98\% of its baseline tracked area in the
+hidden frames, its position shifted by only 2.5 pixels under the larger knockout, and visual
+inspection confirms that the building is drawn in every hidden frame. The knockouts did alter its appearance: within the
+object, SSIM against the baseline fell to 0.88 (block~18) and 0.70 (blocks 15--25), against 0.94 for
+the control. The late blocks, including block~18, are therefore not necessary for retaining or placing
+the object; they influence how it looks. Section~\ref{sec:discussion} discusses which pathways may
+carry it instead.
+
+% =============================================================================================
+\section{Lost Objects Are Displaced, Not Forgotten}
+\label{sec:misplaced}
+
+\subsection{The Lost Object Is Rendered and Then Displaced}
+\label{sec:carried}
+
+Tracking the tower in the generated video with SAM~2 shows why the lost case's attention misses
+$\Oref$: the tower is not there. \RCM{} renders it clearly, but from frame~1 onward the tower slides to
+the right, leaves $\Oref$ entirely by frame~6, and exits the frame during the hidden frames
+(Figure~\ref{fig:teaser}, third row). The retained building, by contrast, stays near its requested
+position throughout.
+
+To find what drives this motion, we examined each component of the requested camera move in turn,
+starting from camera geometry. Rotation does not explain it: the requested camera turns by only
+1.1--4.1\textdegree{}, and the input camera is still until video frame~24, yet the generated view
+begins to turn at video frame~4. The tower's size points instead to translation. By frame~11 the
+generated tower has grown $2.3\times$ (from 49.6k to 113.6k pixels), while in the reference view it
+stays at about 50k pixels, as though the camera were approaching it far faster than requested. Two
+further failure cases, screened as candidates for a genuine memory failure, were likewise placement
+failures.
+
+Steering attention confirms that the failure lies in placement, not retrieval. In the spirit of
+Attend-and-Excite~\cite{chefer2023attend}, we \emph{boost} attention at inference: for chosen generated
+tokens, we raise the attention weights they assign to the input object's tokens and renormalise, so
+that these tokens read more from the input object, with no gradients and no change to the model's
+weights. Boosting the tower's tokens in generated frame~0 at block~1 left placement unchanged (IoU
+with $\Oref$ over frames 4--14 of 0.017 with and without the boost). Boosting the regions already
+reading the tower at blocks 2--3 during steps 0--9, while capping the rest of the frame, kept the tower
+drawn in 5 of 6 hidden frames instead of 2, but still away from $\Oref$ (IoU 0.019). Stronger retrieval
+keeps the object alive for longer; it does not put the object where the camera requires.
+
+\subsection{Camera Translation Requires Depth}
+\label{sec:geometry}
+
+Although the requested camera barely rotates, it translates by 11.2 pose units sideways and 10.6
+forward. A rotation shifts every point on screen by the same angle regardless of depth; a translation
+does not. Under a sideways camera translation $T$, a static point at depth $Z$ shifts on screen by
+approximately
+\begin{equation}
+  \Delta u \approx \frac{f\,T}{Z},
+  \label{eq:parallax}
+\end{equation}
+where $f$ is the focal length, and a forward translation $T_z$ magnifies it by $Z / (Z - T_z)$. Near
+points move and grow substantially; distant points barely change. Rendering a translation correctly
+therefore requires per-point depth, which \RCM{}'s camera signal does not provide
+(Section~\ref{sec:model}). A distant tower that slides and grows under a moderate translation is being
+moved as though it were much closer (Figure~\ref{fig:parallax}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_projection.pdf}\\[-1pt]
+  {\footnotesize (a) how each camera motion moves near and far points on screen}\\[5pt]
+  \resizebox{\linewidth}{!}{\input{figures/parallax.tex}}\\[1pt]
+  {\footnotesize (b) sideways translation: correct geometry versus \RCM{}}
+  \caption{Diagrams of on-screen motion under camera rotation and translation. (a) A rotation
+  $\Delta\theta$ shifts near and far points alike; a sideways translation $T$ shifts a point by
+  $fT/Z$ (Equation~\ref{eq:parallax}), so near points move more; a forward translation $T_z$ pushes
+  off-centre points outwards. Dashed outlines mark the positions before the move. (b) With correct
+  geometry a near point shifts by $fT/Z_\text{near}$ and a distant point barely moves; \RCM{}, which
+  receives no depth, shifts both by similar amounts (Section~\ref{sec:offset}).}
+  \label{fig:parallax}
+\end{figure}
+
+\subsection{ReCamMaster Does Not Account for Depth}
+\label{sec:offset}
+
+Based on this hypothesis, if \RCM{} ignores depth, the same camera translation should displace near and
+distant scenes by similar amounts, whereas a depth-aware renderer would move the near scene far more.
+This is what we find: \RCM{} displaces all scenes by similar amounts, as though every scene lay at a
+single depth.
+
+We selected three static scenes by object depth, measured by plane-sweep stereo from the known cameras
+without any learned model: a decorated Christmas tree (near, about 5--6 pose units), a park with oak
+trees (middle, median 22) and the dam tower from the lost case (far, median about 620). Each scene's
+own footage served as the input, so no memory was required, and the requested camera was the footage's
+camera plus a sideways offset of 0.5, 1 or 4 units or a forward offset of 1 or 4 units. We measured
+the displacement in each block's attention, as the attention-weighted input position read by each
+generated token, at step 10.
+
+Under the 4-unit sideways offset, geometry predicts a shift of 29 tokens for the tree and 0.5 tokens
+for the dam tower; in the attention, all three scenes shifted by a similar 4--11 tokens
+(Table~\ref{tab:offset}). This is too little for the near scene and far too much for the distant one,
+consistent with a single assumed depth of about 20--55 units. Regressing the attention shift on the
+depth-predicted shift gave a slope of at most 0.18 in every block, against 1 for a depth-correct
+renderer, and linear probes on the input tokens' hidden states recovered no depth information beyond
+what image position already predicts (best gain of $+0.03$ in $R^2$). The output shows the same
+pattern: the dam moved 3, 5 and 199 pixels at offsets of 0.5, 1 and 4 units, where geometry predicts
+about 6 pixels at 4 units, and the tree moved only 6--10 pixels at 1 unit, where geometry predicts 194.
+Together, these measurements support the hypothesis that \RCM{} renders camera translation without
+accounting for scene depth.
+
+\begin{table}[t]
+  \centering
+  \caption{On-screen displacement (tokens) under a 4-unit sideways camera offset at step 10.
+  Depth in pose units. Geometry: displacement predicted by Equation~\ref{eq:parallax} at the scene's
+  measured depth.
+  \RCM{}: displacement of the attention-weighted input position, median over tokens, range over
+  blocks.}
+  \label{tab:offset}
+  \small
+  \begin{tabular}{@{}llcc@{}}
+    \toprule
+    Scene & Depth & Geometry & \RCM{} \\
+    \midrule
+    Christmas tree     & $\sim$5--6   & 29  & 4--8 \\
+    Park               & $\sim$22     & 11  & 3.6--4.8 \\
+    Dam tower          & $\sim$620    & 0.5 & 7--11 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Failure Rate Increases with Camera Path Length}
+\label{sec:pathlength}
+
+If \RCM{} over-displaces distant content in proportion to the translation, its failure rate should
+increase with the length of the requested path, and this is what we observe. Across the 1,903 archive
+cases, \RCM{}'s hidden permanence decreases with path length (Spearman $\rho = -0.45$), whereas GEN3C,
+given the same cameras, shows no relationship ($\rho = +0.006$). The decline is concentrated in the
+longest quartile (Figure~\ref{fig:quartiles}), where \RCM{} also begins to lose objects that are still
+visible: visible permanence falls below 0.8 in 21\% of static and 32\% of dynamic cases. Forward
+trajectories are more harmful than backward ones (static success of 0.63 forward versus 0.82
+backward). Because both models receive identical cameras, the trend reflects a limitation of \RCM{}
+rather than more difficult cases.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_path_quartiles.pdf}
+  \caption{Line plot of the share of the 1,903 archive cases in which each model retains the hidden object (hidden
+  permanence $\ge 0.5$), by quartile of the requested camera path length. \RCM{}'s success collapses on
+  the longest paths; GEN3C's, under the same cameras, does not.}
+  \label{fig:quartiles}
+\end{figure}
+
+% =============================================================================================
+\section{Camera Translation Downscaling}
+\label{sec:downscaling}
+
+If distant objects are lost because the model over-displaces them, reducing the camera's translation
+should recover them. We test this with an intervention that leaves \RCM{}'s weights and code unchanged
+and modifies only its camera input.
+
+\subsection{Method}
+\label{sec:method}
+
+By Equation~\ref{eq:parallax}, a renderer that assumes a depth $\hat{Z}$ in place of the true depth
+$Z$ shifts a point by $f T / \hat{Z}$ rather than $f T / Z$. Scaling the requested translation by a
+factor $s$ gives
+\begin{equation}
+  \Delta u_{\text{model}} \approx \frac{f\,(sT)}{\hat{Z}} = \frac{f\,T}{Z}
+  \quad\text{when}\quad s = \frac{\hat{Z}}{Z} ,
+  \label{eq:scale}
+\end{equation}
+so scaling the translation is approximately equivalent to correcting the model's assumed depth.
+Downscaling ($s < 1$) corrects a model that places distant content too close ($\hat{Z} < Z$), as
+Section~\ref{sec:offset} found for the dam tower, and the same argument applies to the magnification
+under forward motion. We apply the scale to the camera centres, expressed relative to the input
+camera's first pose, and leave rotations unchanged, so the camera turns as requested but travels a
+shorter distance.
+
+Neither $\hat{Z}$ nor $Z$ is known per case, so our main intervention uses one factor, fixed before any
+scaled generation and not tuned on results: $s = 2.0 / 11.146 = 0.1794$. Here 11.146 is the median
+requested path length over the 21 latent poses across our 34 development and test cases, and 2.0 is
+the length, in metres, of \RCM{}'s longest preset trajectories, measured from its preset camera file
+after the division by 100 that its scripts apply to convert Unreal Engine units to metres. The factor
+brings the median case to preset scale, an 82\% reduction; it aligns numerical scales rather than
+converting reconstruction units to metres. Section~\ref{sec:percase} instead sets $s$ per case from
+estimated depth.
+
+\subsection{Results}
+\label{sec:results}
+
+Table~\ref{tab:balanced} summarises the two screens. Downscaling recovers many failures, roughly
+doubling or better the number of correctly placed failure generations, but it also disrupts
+generations that the requested camera already placed correctly.
+
+\paragraph{Case studies.} On the two case studies (step-10 previews), downscaling delayed the lost
+tower's departure from its position from frame 2--7 (across seeds) to frame 11, increased visible-frame
+IoU from 0.09--0.27 to 0.38, and reduced the tower's growth from $2.3\times$ to $1.2\times$. Once the
+input camera began to turn, however, the tower was still carried out of view, and hidden-frame IoU
+remained 0. The same factor degraded the retained case: the camera barely pulled back, the building
+remained too large, and its hidden IoU fell from 0.29 to 0.14. \todo{TO DO for next review: this
+paragraph conflicts with the E3P runs behind Figure~\ref{fig:teaser} and Table~\ref{tab:blockscale},
+where $\times0.1794$ keeps the lost tower in place (hidden IoU 0.41 at seed~1; hidden-frame pixel IoU
+0.15--0.38 at seed~2). Confirm which runs these numbers come from, then reconcile.}
+
+\paragraph{Short trajectories.} Three benchmark failures with short paths (4--10 pose units; a tree, a
+building and a pillar), regenerated with three seeds each, did not reproduce as memory failures. One
+author labelled each generation as \emph{retained}, \emph{lost} (the camera follows but the object
+disappears) or \emph{camera failure} (the generated camera does not follow the request): the tree was a
+camera failure in most seeds at both $\times1.0$ and $\times0.1794$, the building yielded two camera
+failures and one borderline loss, and the pillar was retained twice. A benchmark failure is therefore
+often not a reproducible memory failure, so all later experiments compare against our own baseline
+generations.
+
+\paragraph{Pilot and balanced screens.} The pilot screen used five failure cases and one retained case
+with three seeds each. Three of its five failures were already misplaced at frame~0, because the
+requested first view placed the object elsewhere and \RCM{} reproduces the input's first frame; later
+screens therefore use only cases whose input and requested first frames overlap on the object (initial
+overlap $\ge 0.5$). The balanced screen used 18 static cases from distinct source videos with two
+seeds each: 12 failures (\RCM{} fails where GEN3C succeeds), two in each cell of path length ($\le 10$,
+10--25 and $>25$ pose units) by net direction (forward or backward), and six retained cases, one per
+cell. Counted per case, downscaling improved 8 of the 18 cases, left 8 unchanged and worsened 2. A
+building with a curved roof (10--25 units, forward), for example, went from a hidden IoU of 0.00 to
+0.78 and 0.69 in its two seeds; an apartment block was recovered in the same way
+(Figure~\ref{fig:rescued}).
+
+\begin{table}[t]
+  \centering
+  \caption{Downscaling screens (step-10 previews): correctly placed failure generations, correctly
+  placed retained generations, and the retained cases' mean hidden IoU. Pilot: 5 failure cases and 1
+  retained case $\times$ 3 seeds. Balanced: 12 failure and 6 retained cases $\times$ 2 seeds.
+  Forward-only scaling is an ablation (Section~\ref{sec:ablation-direction}).}
+  \label{tab:balanced}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}llccc@{}}
+    \toprule
+    Screen & Camera & Failures & Retained & Retained \\
+           &        & placed   & placed   & hidden IoU \\
+    \midrule
+    Pilot    & Requested ($\times1.0$)    & 1 / 15 & -- & 0.35 \\
+             & Scaled ($\times0.1794$)    & 6 / 15 & -- & 0.26 \\
+    \addlinespace
+    Balanced & Requested ($\times1.0$)    & 4 / 24 & 8 / 12  & 0.26 \\
+             & Scaled ($\times0.1794$)    & 8 / 24 & 5 / 12  & 0.22 \\
+             & Fwd.-only ($\times0.1794$) & 5 / 24 & 10 / 12 & 0.31 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig_rescued.pdf}
+  \caption{Frames from two balanced-screen failure cases under the requested camera, the downscaled
+  camera ($\times0.1794$) and the reference view. The first frame is the same in all three; at a late
+  frame the building has disappeared with the requested camera but is still in place with the
+  downscaled camera (step-10 previews).}
+  \label{fig:rescued}
+\end{figure}
+
+% =============================================================================================
+\section{Ablation Studies}
+\label{sec:ablations}
+
+We perform ablations to identify which aspects of translation downscaling help and which hurt: which
+trajectories are scaled (Section~\ref{sec:ablation-direction}), how the scale is chosen
+(Sections~\ref{sec:depth} and~\ref{sec:percase}), and where in the network the scaled camera acts
+(Section~\ref{sec:blocks-scale}).
+
+\subsection{Length Cap and Motion Direction}
+\label{sec:ablation-direction}
+
+\paragraph{Length cap.} Instead of scaling every trajectory, we shortened only paths longer than 10
+pose units to 10 units, leaving short paths untouched. This brings long requested paths closer to
+\RCM{}'s training setup, whose cameras start at most 10\,m from the subject. In the pilot screen, the
+cap caused no harm but yielded no gain (2 of 15 failure generations correctly placed, against 1 of
+15). The lost tower shows why: the cap shortens its path by an effective factor of only $\times0.43$,
+which did not keep the tower in place, whereas $\times0.1794$ did in two seeds. A cap mild enough to
+spare the retained case cannot shrink the lost case enough, so the right amount of scaling depends on
+more than path length.
+
+\paragraph{Motion direction.} Broken down by cell of the balanced screen, the
+effect of full downscaling depends on direction. It recovered long forward trajectories (from 0 to 6
+of 8 failure generations correctly placed) but degraded backward trajectories of 10--25 units (from 3
+to 0 of 4). Scaling only the forward component caused no harm but did not reproduce the forward gain
+(1 of 8), so the forward component alone is not responsible.
+
+\subsection{Depth-Normalised Path Length}
+\label{sec:depth}
+
+Does the scene's depth explain which cases fail? Section~\ref{sec:offset} showed that the right
+correction depends on depth: relative to geometry, \RCM{} gives the lost case's distant dam tower about
+14--22$\times$ too much motion and the near Christmas tree about 4--7$\times$ too little
+(Table~\ref{tab:offset}). If failures were governed by depth alone, path length divided by depth
+should predict them better than path length. We estimated depth with Depth
+Pro~\cite{bochkovskii2025depthpro} on each case's first input frame (20th percentile within the
+visible region). Across the archive, the Spearman correlation with hidden permanence was
+$\rho = -0.449$ for path length and $\rho = -0.484$ for path length divided by depth, a gain of only
+$+0.035$ (95\% bootstrap CI $[-0.003, +0.070]$), and within each subset the normalised path did worse.
+A logistic regression agrees: \RCM{}'s log-odds of success fall by 1.35 per doubling of path length but
+rise by only 0.26 per doubling of depth, whereas a purely depth-relative effect would require the two
+to cancel.
+
+Depth matters for a different outcome. With the tier-B judge, a displacement measure based on an
+assumed depth of 15 pose units predicted hidden-frame motion continuity considerably better than path
+length (gain of $+0.13$ to $+0.29$), but not permanence (gain of $-0.034$). For \RCM{}, depth therefore
+governs \emph{where} a hidden object ends up, as depth blindness predicts, while \emph{whether} it
+survives is governed mainly by how far the camera travels.
+
+\subsection{Per-Case Scaling with Motion Guidance}
+\label{sec:percase}
+
+Can a per-case scale chosen from depth correct the placement error? Following
+Equation~\ref{eq:scale}, we set $s = \hat{Z} / Z = 15 / Z$, where $Z$ is the object's depth estimated
+from the input view alone and $\hat{Z} = 15$ is the assumed depth that best described \RCM{}'s
+displacement in Section~\ref{sec:depth}. We combined this scaling with our reimplementation of
+Time-to-Move's dual-clock denoising~\cite{singer2025ttm}, adapted to video re-rendering. The guide is the
+input video warped into the requested camera with monocular depth~\cite{bochkovskii2025depthpro}; at the
+first guided step only the region the guide covers is replaced by its noised copy, and the rest of the
+latent remains the model's own (a \emph{masked start}). On a 12-case screen with step-10 previews, the
+requested camera placed 4 cases correctly, $15/Z$ alone 5, guidance alone 5, and the combination 8.
+
+On 20 further static cases with complete 50-step generations and the tier-A judge, the combination
+raised hidden motion continuity by $+0.074$ on average, with 12 cases improving, 7 declining and 1
+unchanged; the gain was not statistically reliable (95\% CI $[-0.075, +0.226]$, one-sided Wilcoxon
+$p = 0.19$), and visible permanence fell by 0.055. A split by the direction of the correction, made after
+inspecting the results, suggests why: cases in which $s < 1$ shortened the trajectory gained $+0.185$, whereas cases in which $s > 1$
+lengthened it lost 0.060. Correcting over-displacement of distant objects by shortening the
+translation helps; correcting under-displacement of near objects by lengthening it does not, in line
+with Section~\ref{sec:depth}'s finding that longer paths hurt regardless of depth.
+
+\subsection{Block-Wise Camera Substitution}
+\label{sec:blocks-scale}
+
+Where in the network does the camera's scale act? We supplied the scaled camera ($\times0.1794$) to a
+subset of the 30 blocks and the requested camera to the rest, on the lost case with step-10 previews
+(Table~\ref{tab:blockscale}). Supplying the scaled camera to blocks $0$--$b$ first kept the tower in
+place at $b = 11$; blocks 9--29 kept it in place, whereas blocks 15--29 did not. Blocks 9--14 alone
+keep the tower in place (hidden IoU 0.41, the same as scaling every block), whereas every block except
+9--14 does not, and neither half of the window (blocks 9--11 or 12--14) suffices on its own. The scaled
+camera has no effect at block~18.
+
+This is the camera-side counterpart of the attention analysis, and the two agree. The knockout showed
+that block~18, where attention to the object is strongest, is not necessary for retaining the object;
+here, the camera's effect on placement is likewise absent at block~18 and concentrated in blocks
+9--14, inside the early-to-middle range in which input-object tracking emerges
+(Section~\ref{sec:tracking}). Both lines of evidence place the decision of where a remembered object is
+drawn before block~18, the layer at which prior analysis locates \RCM{}'s cross-view
+correspondence~\cite{lee2026mvtrack4gen}: the model can attend to the object correctly at block~18 and
+still place it in the wrong position, because placement has already been settled.
+
+\begin{table}[t]
+  \centering
+  \caption{Scaled camera ($\times0.1794$) supplied to a subset of blocks, with the requested camera in
+  the remaining blocks. Lost case, seed 1, step-10 previews.}
+  \label{tab:blockscale}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xc@{}}
+    \toprule
+    Scaled blocks & Outcome & Hidden IoU \\
+    \midrule
+    None                    & tower slides out of view            & 0 \\
+    All 30                  & tower remains                       & 0.41 \\
+    9--14 only              & tower remains for most of the clip  & 0.41 \\
+    All except 9--14        & tower fades                         & 0 \\
+    15--29 (includes 18)    & tower slides out of view            & 0 \\
+    0--8                    & tower fades                         & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% =============================================================================================
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\paragraph{Visual memory resides in middle-block tracking, not at block~18.} The attention of a
+retained object tracks the input object across frames from block~6 onward, whereas that of a lost
+object does not. Attention to the input object is strongest at block~18, yet knocking it out leaves the
+object present and in place and changes only its appearance. This contrasts with the natural reading
+of prior correspondence analysis, which locates \RCM{}'s cross-view matching at its 18th layer and
+attaches tracking supervision there~\cite{lee2026mvtrack4gen}. Two pathways left intact by the
+knockout can carry the object instead. First, tracking begins at block~6 and is already strong in
+blocks 10--14 (Figure~\ref{fig:following}). Second, hidden frames can read the object as already
+rendered in earlier generated frames: the two-step path from the input object through the earlier
+generated object to the hidden object reaches $112\times$ uniform in the retained case, against at most
+$2.6\times$ in the lost case. The camera's effect on placement is concentrated in the same middle
+blocks, 9--14 (Section~\ref{sec:blocks-scale}). These results indicate that visual memory in \RCM{} is
+carried by input-object tracking in the middle blocks, possibly together with the
+generated-to-generated pathway, rather than by attention at block~18.
+
+\paragraph{ReCamMaster is blind to depth.} Four observations point to the same cause. The lost tower
+was not forgotten: it was rendered, then slid out of view and grew $2.3\times$ while its reference
+size stayed constant, as though the camera were approaching far faster than requested. Under the same
+camera offset, \RCM{} displaces a near tree and a distant dam by similar amounts, as though every scene
+lay at a single depth of about 20--55 units, and its hidden states carry no depth beyond image
+position. Across the archive, its failures grow with path length and are more frequent for forward
+trajectories, which magnify a too-near object, while GEN3C, rendering from explicit geometry under the
+same cameras, shows no such trend. Finally, \RCM{}'s camera enters as one vector per frame
+(Section~\ref{sec:model}), so any depth-dependent motion must be inferred by attention, and our
+measurements show that it is not. Its training data offers a plausible origin. \RCM{}'s training
+cameras start 3--10\,m from the filmed subject and translate by $\tfrac14$ to $1\times$ that
+distance~\cite{bai2025recammaster}, so the model sees camera translations only for subjects a few
+metres away. \PB{}'s poses come from reconstructions of 360\textdegree{} videos and are used without
+rescaling, and the requested paths in our 34 cases range from 2.3 to 221.1 pose units, numerically far
+beyond that range. A model that learned the mapping from translation to on-screen motion for nearby
+subjects would over-move distant content, which is the error we observe. This account rests on scale
+alignment rather than on a metric conversion of pose units, so we state it as a hypothesis.
+
+\paragraph{Downscaling is a crude intervention that exposes depth-related failures.} Changing nothing
+but the camera input, a single fixed factor recovers lost objects on long forward trajectories, doubles
+the correctly placed failures in the balanced screen, and keeps the lost tower in place when supplied
+only to blocks 9--14. That such a crude correction works where it shortens an over-moved translation is
+itself evidence for depth blindness. It is not
+a general fix: it scales every trajectory, including those the model renders correctly, and the output
+no longer follows the requested camera.
+
+\subsection{Limitations}
+\label{sec:limitations}
+
+The attention analysis, knockout and block-wise substitution rest on one or two cases. In the lost
+case, $\Phi$ is measured at $\Oref$, which the generated tower had already left, so its low value
+partly reflects where it is measured, and we cannot tell whether missing tracking causes the
+displacement or results from it. The block-level account depends on the seed: at a second seed, blocks
+9--14 were needed but not sufficient, and only the full stack of 30 blocks kept the tower in place. The
+depth test covers three scenes at a single seed, and with no offset \RCM{} did not reproduce its own
+input (PSNR 13--20\,dB), which makes output displacements noisy; we therefore rely on the attention
+measure. Our evaluation sweep is limited: the screens (6 cases $\times$ 3 seeds and 18 cases $\times$ 2
+seeds) are too small to estimate effect sizes, most use step-10 previews on position only (verified on
+two clips), and the placement criterion reflects motion continuity rather than permanence. The fixed
+factor is crude: it also downscales trajectories for which the model's depth is already appropriate,
+which is why it degrades retained cases and backward trajectories. Per-case scaling with guidance did
+not yield a statistically reliable gain and reduced visible permanence by 0.055, and the split that
+explains it was defined after inspecting the results. The short-trajectory labels were assigned by a
+single annotator who was not blind to condition. The case pools rest on a single benchmark generation
+per case. Pose units are not metres, so the factor 0.1794 and the 10-unit cap align numerical rather
+than physical scales, and monocular depth from a single frame may disagree with the scale of the
+poses. Prompts come from two captioners, and generations are not bit-exact across environments (the
+same seed yielded 26.8\,dB PSNR between sessions), so we compare conditions only within a single
+session and prompt.
+
+\subsection{Future Directions}
+\label{sec:future}
+
+\paragraph{Decomposing the camera: rotation by the model, translation by geometry.} Our results
+suggest a division of labour. Removing the translation entirely, so that the camera only rotates, keeps
+the lost tower in place in a full 50-step generation (hidden IoU from 0.00 to 0.86), and the scaled
+camera matters only in blocks 9--14. \todo{Confirm the source of the rotation-only generation (deck
+slide 5).} We therefore propose to let \RCM{} render the requested rotation while applying the
+translation through explicit 3D reprojection: each tracked input point is moved by the translation
+according to its own depth, as Equation~\ref{eq:parallax} prescribes, and the resulting geometry-built
+target is held in the latents during the first denoising steps (steps 0--9) and then released. The
+holding mechanism reuses our dual-clock reimplementation (Section~\ref{sec:percase}); Time-to-Move
+itself controls motion along a trajectory without depth-based geometry, so the reprojection is the new
+component. Early runs cover four cases at one seed. \todo{Add a one-line preliminary result.}
+
+\paragraph{Does the model remember, or only place?} Our results explain the lost case as a placement
+failure, but they leave open how a retained object is remembered. A parallel interpretability analysis
+of our two case studies suggests where to look. In the retained case, the residual stream carries the
+input object through the hidden frames as a concentrated direction, occupying 5--140 of the 1,536
+channels and reaching 0.48 of the input's own object-versus-background contrast at block~17. The
+strongest readers of the input object are heads in block~18 (heads 5, 8 and 11), but their writes point
+against this direction, consistent with the knockout redrawing the object rather than removing it.
+Removing the direction from the hidden frames at blocks 12--23 erased the whole scene, as did a control
+along the direction of the object's surroundings, while a random direction left the clip intact. A
+selective edit that touches only the tokens most aligned with the direction, at a lower dose, could
+remove the object while sparing the scene.
+
+\paragraph{Testing the tracking hypothesis.} Two experiments would test the middle-block account
+directly: knocking out attention to the input object in blocks 6--14, together with the
+generated-to-generated pathway, and recording tracking on downscaled generations to establish whether
+restoring an object's placement also restores its tracking. The block-wise substitution should also be
+repeated over more videos and seeds.
+
+% =============================================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We asked whether \RCM{}, an implicit 4D foundation model with no external 3D representation, forgets
+the objects it loses when they leave the input view. In the cases we examined, it does not. When it
+retains an object, the object's attention tracks the input object across frames, beginning in the
+early-to-middle blocks, and the late block where that attention is strongest can be knocked out
+without losing the object. When it loses one, the object is rendered and then carried out of view.
+
+The cause is depth. \RCM{} moves near and far content by similar amounts, so the further the camera
+travels, the further distant objects are pushed from where they belong. Shrinking the requested
+translation, a crude change to the camera alone, recovers many of these failures, and the camera's
+effect on placement is concentrated in blocks 9--14, the same blocks in which tracking emerges.
+
+These findings reach beyond one model. Evaluations of visual memory in implicit 4D models should
+separate forgetting from misplacement, because the two call for different remedies. Training pipelines
+for camera-controlled generators should expose models to camera translations whose scale spans the
+depths they will meet, through metric poses, depth-aware camera embeddings or more varied trajectories.
+At inference, a model that already tracks objects across views may need explicit geometry only for the
+part it cannot infer: rendering rotation with the model and applying translation through depth is the
+direction we pursue next.
+
+\paragraph{Author contributions.} Muhammad Farhan Fadhilah designed the evaluation protocol and prepared the cases
+(Section~\ref{sec:setup}), proposed the translation hypothesis, and conducted the downscaling
+experiments and the archive and depth analyses (Sections~\ref{sec:pathlength}, \ref{sec:downscaling}
+and \ref{sec:ablation-direction}--\ref{sec:percase}). Jiwon Jong conducted the attention analysis, the
+knockout experiment, the depth test and the block-wise camera substitution
+(Sections~\ref{sec:attention}, \ref{sec:carried}, \ref{sec:offset} and \ref{sec:blocks-scale}).
+Shifeng Hong carried out the residual-stream and head-level analysis (Section~\ref{sec:future}), with
+the assistance of Claude (Anthropic). \todo{All three: confirm
+this division.}
+
+\paragraph{Reproducibility.} Every generation records its seed, case, condition, configuration hash,
+repository commit and \RCM{} commit. Case tables and analysis code are available in the project repository,
+and Appendix~\ref{app:prereg} maps each experiment to its record there. \todo{Add the repository URL if it is to be shared.}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+% =============================================================================================
+\appendix
+\section{Experiments and Pre-registrations}
+\label{app:prereg}
+
+Each experiment was registered in the project repository before its first generation. The table
+below maps the names used in the text to the corresponding registrations.
+
+\begin{table*}[h]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X l l@{}}
+    \toprule
+    Experiment (section) & ID & Registration \\
+    \midrule
+    Attention analysis of the case studies (\S\ref{sec:tracking}, \S\ref{sec:carried}) & E3M & \texttt{prereg/E3M.md} \\
+    Attention knockout at block 18 and blocks 15--25 (\S\ref{sec:knockout}) & E3K & \texttt{prereg/E3K.md} \\
+    Yaw-only camera-follow check (\S\ref{sec:geometry}) & E0C & \texttt{prereg/E0C.md} \\
+    Depth test with camera offsets (\S\ref{sec:offset}) & E3O & \texttt{prereg/E3O.md} \\
+    Path length across the archive (\S\ref{sec:pathlength}) & -- & \todo{file} \\
+    Short-trajectory regeneration (\S\ref{sec:results}) & Steps 4, 5, 5b & \texttt{notebooks/hans\_e1/PREREG.md} \\
+    Pilot screen; length cap (\S\ref{sec:results}, \S\ref{sec:ablation-direction}) & E2 & \texttt{notebooks/hans\_e1/PREREG.md} \\
+    Balanced screen; forward-only scaling (\S\ref{sec:results}, \S\ref{sec:ablation-direction}) & E2C & \texttt{notebooks/hans\_e1/PREREG.md} \\
+    Depth-normalised path; displacement measure (\S\ref{sec:depth}) & Phases 3--4 & \texttt{notebooks/hans\_e1/PREREG.md} \\
+    Per-case scaling with guidance (\S\ref{sec:percase}) & Phases 5--6 & \texttt{notebooks/hans\_e1/PREREG.md} \\
+    Attention boosting at blocks 1 and 2--3 (\S\ref{sec:carried}) & E3B & \texttt{prereg/E3B.md} \\
+    Block-wise camera substitution (\S\ref{sec:blocks-scale}) & E3P & \texttt{prereg/E3P.md} \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+
+\section{Case Selection and Preprocessing}
+\label{app:data}
+
+\paragraph{Benchmark.} \PB{}'s cases come from the 360-1M collection and cover 10 object categories.
+Camera poses were estimated with ViPE and gravity-aligned with GeoCalib, object masks come from SAM~3,
+and each frame's visibility label is visible, turning away or hidden.
+
+\paragraph{Pools.} Per-case hidden permanence is bimodal: 819 cases score exactly 1.0, 609 exactly
+0.0, and 572 lie in between. Table~\ref{tab:pools} defines the pools. Cases with visible permanence
+below 0.8 are excluded because the model fails before memory is needed. This filter isolates
+hidden-frame failures but does not guarantee that each remaining failure is a memory failure;
+Sections~\ref{sec:misplaced} and~\ref{sec:downscaling} show that many are not.
+
+\begin{table}[H]
+  \centering
+  \caption{Case pools, defined by \RCM{}'s per-case permanence in the benchmark's own run: in
+  visible frames (at least 0.8 required) and in hidden frames (1: kept in every hidden frame; 0: lost
+  in every one). Entries are numbers of cases, with distinct source videos in parentheses.}
+  \label{tab:pools}
+  \small
+  \begin{tabular}{@{}llcc@{}}
+    \toprule
+    Pool & Permanence (visible, hidden) & Static & Dynamic \\
+    \midrule
+    Positive & $\ge 0.8$, $= 1$     & 551 (229) & 259 (174) \\
+    Negative & $\ge 0.8$, $= 0$     & 142 (93)  & 287 (184) \\
+    Partial  & $\ge 0.8$, $(0, 1)$  & 227 & 320 \\
+    Excluded & $< 0.8$, any         & 80  & 134 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Splits.} Seed 5787 draws 34 cases, split so that none of the 569 source videos appears in
+two splits; the selection script reproduces the committed case tables exactly. The development set
+(8 positives, 12 negatives) pairs each positive with the negative in the same subset that is closest
+in hidden duration and turn angle. The 14 test candidates (4 positives, 10 negative or partial) are
+never used for tuning, and the final test set is chosen from our own baseline generations rather than
+from the benchmark's single run, since a benchmark failure may succeed on a rerun. Each set is half
+static and half dynamic. Cases drawn later from the remaining 1,903 (every test-candidate video
+removed) include the balanced screen's 18 static cases, the per-case scaling screens of 12 and 20
+cases, and the archive-level analyses, which use all 1,903.
+
+\paragraph{Frames and cameras.} The selected cases are 60 to 76 frames long at 1,024$\times$768. We
+resample each to 81 frames with the benchmark's own rounded linspace indices, applied to frames, masks
+and poses alike, then resize to cover 832$\times$480 and centre-crop (keeping rows 88 to 679). Cameras
+are given relative to the first input pose, the convention \RCM{} was trained with. The hidden window
+is every frame after the last one with official visibility of at least 0.3 (16 to 46 frames, median
+21); where the authors had not released these labels as files, a script rebuilt them from the public
+metadata and reproduces every released file exactly.
+
+\paragraph{Prompts.} One fixed captioner (Gemini, temperature 0) writes each development case's prompt
+from the input video only, and a manual check corrects factual errors without adding or removing any
+mention of the tracked object. Prompts for cases drawn later were drafted by a different language
+model from the input frames and reviewed by one of us. Because all conditions of an experiment share
+the same prompts, comparisons are always made within an experiment.
+
+\paragraph{Scoring.} We rebuild \PB{}'s dataset layout for our cases so that its evaluator runs
+unmodified. For 28 of the 34 cases the benchmark provides the reference view only as an MP4 file, so
+its frames are decoded from lossy compressed video; this can shift appearance scores slightly but does
+not affect permanence. Each benchmark score comes from a single generation, so its sensitivity to the
+random seed is unknown.
+
+\section{Relation to Prior Work}
+\label{app:relwork}
+
+\begin{table*}[h]
+  \centering
+  \scriptsize
+  \caption{How our approach is similar to and different from each related work.}
+  \label{tab:relwork}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.1cm}
+      >{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Work & What it does & Similar & Different \\ \addlinespace
+    \midrule
+    \RCM{}~\cite{bai2025recammaster} & Re-renders a video along a new camera path; source and target
+      tokens are joined along the frame axis; trained on MultiCamVideo. & The model we study, used as
+      released (Wan2.1-1.3B, 50 steps, CFG 5). & No training. Its training cameras are aimed at a
+      subject 3--10\,m away; we hypothesise that this is why distant objects are moved as if near
+      (Section~\ref{sec:offset}). \\ \addlinespace
+    Wan~\cite{wan2025} & Open text/image-to-video DiT; \RCM{}'s backbone. & We use its architecture
+      (30 blocks, 12 heads, $d = 1536$) to choose where to measure and intervene. & Wan has no source
+      video to remember; we study only what \RCM{} adds (target-to-source attention, camera
+      embedding). \\ \addlinespace
+    \PB{}~\cite{he2026persistbench} & Benchmark of visual memory in 4D models; \RCM{}'s permanence
+      falls from 95.5/91.5\% to 70.1/45.0\% once the object leaves the view. & Defines our problem,
+      data and metrics; we run its evaluator unchanged. & Measures many models from the outside; we
+      analyse one model to explain and address its failures. \\ \addlinespace
+    MVTrack4Gen~\cite{lee2026mvtrack4gen} & On \RCM{}: cross-view matching peaks near layer 18;
+      fine-tunes attention and camera encoder with a tracking head and loss there. & Our training-free
+      measurement points to the same block: retained clip $10.7\times$ uniform at block 18; lost clip
+      $\le 0.74\times$. & They train; we do not. Knocking out block 18 leaves the object (98\% of its
+      area, SSIM 0.88). Placement is set in blocks 9--14. \\ \addlinespace
+    Stable Flow~\cite{avrahami2025stableflow} & Training-free image editing; finds ``vital layers''
+      by layer ablation. & Same ablation logic: knockouts at block 18 and 15--25, with a random
+      control. & Video memory, not image editing. The strongest-attention block was not vital; we
+      found blocks 9--14 by giving the downscaled camera to block windows. \\ \addlinespace
+    MasaCtrl~\cite{cao2023masactrl}; Prompt-to-Prompt~\cite{hertz2022p2p} & Training-free editing by
+      injecting or reusing attention maps. & Inspired steering target tokens toward the source object
+      through attention. & Our boosts did not fix placement (IoU 0.019 vs.\ 0.017); our working
+      intervention acts on the camera, not attention. \\ \addlinespace
+    Attend-and-Excite~\cite{chefer2023attend} & Strengthens attention to neglected subjects at
+      inference by updating the latent. & Same aim of reviving a neglected object: boosting blocks
+      2--3 kept it drawn in 5 of 6 hidden frames instead of 2. & We edit attention weights directly
+      (no gradient); our object is hidden, not a text token; the boost did not fix where it was
+      drawn. \\ \addlinespace
+    Time-to-Move~\cite{singer2025ttm} & Training-free motion control for image-to-video; a warped
+      reference is held in masked regions by dual-clock denoising. & We reimplement its dual-clock
+      denoising for video re-rendering (masked start, depth-warped guide) and combine it with
+      per-case scaling (Section~\ref{sec:percase}); our next step holds a geometry-built
+      target in the latents for steps 0--9. & We re-render a video whose object has left the view
+      (memory, not motion). The model renders the rotation; we apply only the translation.
+      Preliminary: one seed, four cases. \\ \addlinespace
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+
+\end{document}

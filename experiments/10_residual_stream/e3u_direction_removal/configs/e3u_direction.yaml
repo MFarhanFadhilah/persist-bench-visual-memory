@@ -1,0 +1,42 @@
+# E3U stage 1 - does the kept case need the input object's direction in the residual stream?
+# Pre-registration: prereg/E3U.md. The mode: steer_direction (vmem/models/steering.py).
+#
+# vmem.analysis.object_direction found the kept case's hidden frames still carry the input object's direction
+# (mean input object minus mean input background) through blocks 8-23, peaking at block 17
+# (docs/object_direction/). Carrying is not using: here the hidden frames' component along that direction is
+# muted (gain 0) at the output of blocks 12-23 together, at every step and in both CFG passes. Controls: the
+# same mute along a random direction and along the near-ring direction. Every token set is from the input view
+# (AGENTS.md rule 12).
+#
+# Scope (19 Nov): the kept case and the mute only. Excite, add and the former lost case are deferred
+# (prereg/E3U.md); the mode supports them (gain > 1, add, clamp) when they are pre-registered.
+# Stage 2 (configs/e3u_windows.yaml) localises within 12-23, only if stage 1's mute meets the decision rule.
+inherit: ../../../../configs/base.yaml
+experiment: E3U
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<the captions table E3M used>
+  uids:
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000    # kept (hidden latent frames 16-20)
+
+conditions:
+  - name: baseline                   # no steering: the noise floor against E3M's seed-0 clip
+  - name: mute_b12_23
+    override:
+      hooks: {ablation: {mode: steer_direction, direction: object, gain: 0.0,
+                         blocks: {start: 12, end: 24}, steps: all, branches: [cond, uncond]}}
+  - name: mute_random_b12_23         # control: a random unit direction per block, seed 0
+    override:
+      hooks: {ablation: {mode: steer_direction, direction: random, gain: 0.0, seed: 0,
+                         blocks: {start: 12, end: 24}, steps: all, branches: [cond, uncond]}}
+  - name: mute_near_b12_23           # control: the near ring's direction (object-vs-background structure in general)
+    override:
+      hooks: {ablation: {mode: steer_direction, direction: near, gain: 0.0, near_radius: 2,
+                         blocks: {start: 12, end: 24}, steps: all, branches: [cond, uncond]}}
+
+compute:                             # the L4 as measured in E3M (configs/e3_maps.yaml). Steering adds a few
+  gpu: NVIDIA L4 (GCP g2-standard-8) # projections per steered call; TODO: verify on the first clip
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 2.50

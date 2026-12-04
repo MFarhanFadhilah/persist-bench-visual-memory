@@ -1,0 +1,42 @@
+{
+ "uid": "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000_s0",
+ "hidden": [
+  16,
+  17,
+  18,
+  19,
+  20
+ ],
+ "generated_visible": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13
+ ],
+ "ref_step": 10,
+ "peak_block": 17,
+ "peak": 0.4801893410317689,
+ "near_peak_block": 17,
+ "near_peak": 0.4049575978855067,
+ "random_max_abs_ref_step": 0.035671608807402604,
+ "random_max_abs": 0.09046697687737419,
+ "participation_ratio_range": [
+  5.346851967302421,
+  140.3263879178489
+ ],
+ "figures": [
+  "fig1_object_direction_by_block.png",
+  "fig2_participation_ratio.png",
+  "fig3_denoising.png"
+ ]
+}

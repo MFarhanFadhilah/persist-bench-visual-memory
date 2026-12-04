@@ -1,0 +1,117 @@
+{
+ "frame": {
+  "kept": 18,
+  "lost": 17
+ },
+ "a": {
+  "kept": {
+   "1 hop": {
+    "O_ref": 2.52,
+    "rest": 0.22
+   },
+   "2 hops, first inside X_vo": {
+    "O_ref": 1.31,
+    "rest": 0.1
+   },
+   "2 hops through Q \u2209 X_vo": {
+    "O_ref": 1.53,
+    "rest": 0.43
+   },
+   "3 hops": {
+    "O_ref": 2.51,
+    "rest": 0.76
+   }
+  },
+  "lost": {
+   "1 hop": {
+    "O_ref": 0.32,
+    "rest": 0.34
+   },
+   "2 hops, first inside X_vo": {
+    "O_ref": 0.13,
+    "rest": 0.14
+   },
+   "2 hops through Q \u2209 X_vo": {
+    "O_ref": 0.43,
+    "rest": 0.43
+   },
+   "3 hops": {
+    "O_ref": 0.71,
+    "rest": 0.7
+   }
+  }
+ },
+ "b": {
+  "kept_O_ref": [
+   2.45,
+   2.77,
+   2.47,
+   2.09,
+   1.75,
+   1.49,
+   1.3,
+   1.15,
+   1.04,
+   0.95,
+   0.87,
+   0.81,
+   0.75,
+   0.7,
+   0.66
+  ],
+  "kept_generated_rest": [
+   0.25,
+   0.63,
+   0.9,
+   1.03,
+   1.08,
+   1.08,
+   1.04,
+   1.0,
+   0.95,
+   0.89,
+   0.84,
+   0.79,
+   0.74,
+   0.7,
+   0.66
+  ],
+  "lost_O_ref": [
+   0.34,
+   0.58,
+   0.72,
+   0.8,
+   0.83,
+   0.82,
+   0.8,
+   0.78,
+   0.74,
+   0.71,
+   0.68,
+   0.65,
+   0.62,
+   0.59,
+   0.56
+  ]
+ },
+ "c": {
+  "kept": {
+   "X_vo itself": 1.25,
+   "O_ref, visible frames": 0.47,
+   "O_ref, hidden frames": 0.45,
+   "rest of generated video": 0.32,
+   "rest of input video": 0.27,
+   "direct (1 hop + 2 hops inside X_vo)": 3.7,
+   "through Q (2 hops, first hop outside X_vo)": 1.51
+  },
+  "lost": {
+   "X_vo itself": 0.14,
+   "O_ref, visible frames": 0.05,
+   "O_ref, hidden frames": 0.1,
+   "rest of generated video": 0.14,
+   "rest of input video": 0.15,
+   "direct (1 hop + 2 hops inside X_vo)": 0.48,
+   "through Q (2 hops, first hop outside X_vo)": 0.44
+  }
+ }
+}

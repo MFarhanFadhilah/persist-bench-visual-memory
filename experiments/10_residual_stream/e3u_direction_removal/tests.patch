@@ -1,0 +1,53 @@
+diff --git a/tests/test_hooks.py b/tests/test_hooks.py
+index 8424773..1eb335f 100644
+--- a/tests/test_hooks.py
++++ b/tests/test_hooks.py
+@@ -566,3 +566,48 @@ def test_head_maps_without_hidden_frames_refuse_and_leave_nothing_behind(tmp_pat
+     with pytest.raises(ValueError, match="hidden"):
+         HookManager(pipe, groups_cfg(), 4, t, out_dir=tmp_path)
+     assert attached_hooks(pipe) == before and not list(tmp_path.glob("attn_groups_*.npy"))
++
++
++# ----------------------------------------------------------------- steer_direction (E3U) on the real block
++def steer_tokens():
++    """group_tokens() plus the steer sets from the same input mask: hidden latent frame 1 is edited."""
++    from vmem.data.tokens import TokenGrid, steer_token_sets
++
++    t = group_tokens()
++    source = np.zeros((F, H, W), bool)
++    source[0, 5:9, 12:18] = True
++    t.steer = steer_token_sets(source, TokenGrid(num_video_frames=4 * F - 3), t.hidden_latent, near_radius=1)
++    return t
++
++
++def test_steering_on_the_real_block_is_what_the_state_log_records(tmp_path):
++    """The manipulation check: with steering and states on the same block, the logged residual is the stream
++    *after* the edit, and in it the hidden frame's tokens carry nothing along the object direction."""
++    pipe = TinyPipe(n_blocks=2)
++    t = steer_tokens()
++    cfg = {**groups_cfg(), "ablation": {"mode": "steer_direction", "gain": 0.0, "near_radius": 1,
++                                        "blocks": [0], "steps": "all"}}
++    with pytest.warns(UserWarning, match="steer_direction"):
++        hm = HookManager(pipe, cfg, 4, t, out_dir=tmp_path)
++    captured = {}
++
++    def grab(m, inp, out):              # registered after the manager's hooks, so it sees what they return
++        if hm.step == 2 and hm.branch == "cond":
++            captured.setdefault("block", out.detach())
++    handle = pipe.dit.blocks[0].register_forward_hook(grab)
++    steered = pipe(x0_input(), hm.progress)
++    handle.remove()
++    hm.export_arrays()
++    hm.remove()
++
++    x = captured["block"][0]
++    st = {k: torch.as_tensor(v) for k, v in t.steer.items()}
++    bg = x[st["background"]].mean(0)
++    u = x[st["object"]].mean(0) - bg
++    s = (x[st["edit"]] - bg) @ (u / u.norm())
++    assert torch.allclose(s, torch.zeros_like(s), atol=1e-4)
++    np.testing.assert_allclose(np.load(tmp_path / "attn_groups_residual.npy")[1, 0],
++                               group_means(x.numpy(), t.groups, 6 * F), rtol=1e-4, atol=1e-6, equal_nan=True)
++    plain = pipe(x0_input())
++    assert not torch.allclose(steered, plain)
++    assert torch.equal(pipe(x0_input()), plain)                # removed: back to the baseline
