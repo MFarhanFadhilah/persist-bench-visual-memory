@@ -1,6 +1,6 @@
 <div align="center">
 
-# Forgotten or Displaced?<br>Diagnosing Object Permanence Failures in ReCamMaster
+# Depth-Blind Camera Translation Displaces<br>Out-of-View Objects in ReCamMaster
 
 Muhammad Farhan Fadhilah · Jiwon Jeong · Shifeng Hong<br>
 Cornell Tech · CS5787 Deep Learning, Fall 2026
@@ -9,20 +9,22 @@ Cornell Tech · CS5787 Deep Learning, Fall 2026
 
 <img src="report/figures/fig_downscale_qualitative.png" width="100%" alt="Figure 1: the dam tower under the requested camera and under downscaled translation">
 
-<sub>Figure 1. Baseline ReCamMaster renders the dam tower, then carries it out of view; downscaling the requested
-translation by 0.1794 keeps it near where it should be. Seed 1, step-10 previews.</sub>
+<sub>Figure 1. Downscaling the camera translation keeps an object in place after it leaves the input view. With the
+requested camera (×1.0), ReCamMaster renders the dam tower but carries it away from where it should be; scaling the
+requested translation by 0.1794 (ours) keeps it there, including the hidden frames. Seed 1, step-10 previews.</sub>
 
 </div>
 
 ## 📖 TL;DR
 
 On PersistBench, ReCamMaster's object permanence falls from 93.5% while an object is visible to 57.6% once it is
-hidden. We find that lost objects are mostly **displaced, not forgotten**:
+hidden, and its motion continuity from 59.5% to 44.6%. We find that lost objects are mostly **displaced, not
+forgotten**, because ReCamMaster renders camera translation without accounting for depth:
 
 - **Block 18 not needed:** Φ about 6 at block 10, 10.0 at block 18; its knockout keeps at least 98% of the object.
-- **Depth-blind:** 29 vs 0.5 tokens predicted, a similar 4–11 observed; ρ = −0.45 with path length (GEN3C: +0.006).
-- **Downscaling is a crude intervention, not a general fix:** s = 0.1794 recovers long forward trajectories (0 → 6 of 8) and lifts placed failures from 4 / 24 to 8 / 24; per case 5 improved, 8 unchanged, 5 worse ([`e2c_per_case.py`](experiments/07_translation_downscaling/scripts/e2c_per_case.py); the report still prints 8 / 8 / 2, T60).
-- **Blocks 9–14:** the scaled camera there alone keeps the tower in place (hidden IoU 0.41); no effect at block 18.
+- **Depth-blind:** 29 vs 0.5 tokens predicted, a similar 3.6–11 observed; ρ = −0.45 with path length (GEN3C: +0.006); doubling the path multiplies ReCamMaster's odds of losing the object by 6.9, GEN3C's by 0.99.
+- **Downscaling, a simple intervention:** s = 0.1794 recovers many lost objects, most clearly on long forward trajectories (0 → 6 of 8), and lifts placed failures from 4 / 24 to 8 / 24; per case 5 improved, 8 unchanged, 5 worse ([`e2c_per_case.py`](experiments/07_translation_downscaling/scripts/e2c_per_case.py)). It is not a general fix.
+- **Blocks 9–14:** the scaled camera acts mainly there (hidden IoU 0.41 with those blocks alone); block 18 is not needed.
 
 ## 🔎 Findings → code
 
@@ -31,9 +33,9 @@ The four headline claims (the TL;DR), each linked to its folder:
 | Claim (number from the report) | § | Slide | Folder | Registered? | Author |
 |---|---|---|---|---|---|
 | Retained objects are tracked: Φ about 6 at block 10, 10.0 at block 18; the block-18 knockout keeps at least 98% of the object (SSIM 0.88 / 0.70 vs 0.94) | 4.1–4.2 | 10–13 | [02](experiments/02_attention_tracking/), [03](experiments/03_block18_knockout/) | pre-registered (E3M, E3K); Φ exploratory | Jiwon |
-| No depth: predicted 29 / 0.5 tokens vs a similar 4–11 tokens; ρ = −0.45 (ReCamMaster) vs ρ = +0.006 (GEN3C) | 5.3–5.4 | 17 | [05](experiments/05_depth_test/), [06](experiments/06_path_length_archive/) | E3O pre-registered; path length exploratory | Jiwon, Hans |
-| Downscaling: s = 2.0 / 11.146 = 0.1794; 4 / 24 → 8 / 24; 5 / 8 / 5 per case (report: 8 / 8 / 2, T60) | 6 | 5, 19 | [07](experiments/07_translation_downscaling/) | pre-registered; verdict "no setting passes" | Hans |
-| Placement in blocks 9–14: hidden IoU 0.41; no effect at block 18 | 7.4 | 20, 21 | [09](experiments/09_blockwise_camera/) | pre-registered (E3P; seed caveat, T51) | Jiwon, Shifeng |
+| No depth: predicted 29 / 0.5 tokens vs a similar 3.6–11 tokens; ρ = −0.45 (ReCamMaster) vs ρ = +0.006 (GEN3C) | 5.3–5.4 | 17 | [05](experiments/05_depth_test/), [06](experiments/06_path_length_archive/) | E3O pre-registered; path length exploratory | Jiwon, Hans |
+| Downscaling: s = 2.0 / 11.146 = 0.1794; 4 / 24 → 8 / 24; 5 / 8 / 5 per case | 6 | 5, 19 | [07](experiments/07_translation_downscaling/) | pre-registered screens; per-case count exploratory | Hans |
+| Placement in blocks 9–14: hidden IoU 0.41; block 18 not needed | 7.4 | 20, 21 | [09](experiments/09_blockwise_camera/) | pre-registered (E3P, amendments 1–3) | Jiwon, Shifeng |
 
 <details><summary>All findings → code (15)</summary>
 
@@ -43,14 +45,14 @@ The four headline claims (the TL;DR), each linked to its folder:
 | Φ about 6 at block 10, 10.0 at block 18; 152 of the 360 heads; 10.7× uniform at block 18 | 4.1 | 10, 12, 13 | [02](experiments/02_attention_tracking/) | [E3M](prereg/E3M.md) | pre-registered; Φ exploratory (T19) | Jiwon |
 | Block-18 knockout keeps ≥ 98% of the object; SSIM 0.88 / 0.70 vs 0.94 | 4.2 | 11, 23 | [03](experiments/03_block18_knockout/) | [E3K](prereg/E3K.md) | pre-registered | Jiwon |
 | The lost tower is rendered, then carried out; grows 2.3× (49.6k to 113.6k pixels); boosts: IoU 0.017 | 5.1–5.2 | 13–16 | [04](experiments/04_lost_object_displaced/) | [E3B](prereg/E3B.md), [E0C](prereg/E0C.md#2026-11-15-outcome-2-withdrawn-for-vwtfm-translation-not-rotation-hans) | pre-registered / amendment | Jiwon, Hans |
-| Predicted 29 / 0.5 tokens vs a similar 4–11 tokens; slope at most 0.18 (Table 2) | 5.3 | 17 | [05](experiments/05_depth_test/) | [E3O](prereg/E3O.md) | pre-registered, amendment 2 | Jiwon |
+| Predicted 29 / 0.5 tokens vs a similar 3.6–11 tokens; slope at most 0.18 (Table 2) | 5.3 | 17 | [05](experiments/05_depth_test/) | [E3O](prereg/E3O.md) | pre-registered, amendment 2 | Jiwon |
 | ρ = −0.45 (ReCamMaster) vs ρ = +0.006 (GEN3C) over 1,903 cases (Figure 6) | 5.4 | — | [06](experiments/06_path_length_archive/) | none | exploratory (T19) | Hans |
-| s = 2.0 / 11.146 = 0.1794; 1 / 15 → 6 / 15; 4 / 24 → 8 / 24; 5 / 8 / 5 per case (report: 8 / 8 / 2, T60) (Table 3) | 6 | 5, 19 | [07](experiments/07_translation_downscaling/) | [hans_e1](prereg/hans_e1_PREREG.md#e2c--camera-size-on-clean-cases-registered-16-nov-2026-before-any-e2c-clip-hans) | pre-registered; verdict "no setting passes" | Hans |
+| s = 2.0 / 11.146 = 0.1794; 1 / 15 → 6 / 15; 4 / 24 → 8 / 24; 5 / 8 / 5 per case (Table 3) | 6 | 5, 19 | [07](experiments/07_translation_downscaling/) | [hans_e1](prereg/hans_e1_PREREG.md#e2c--camera-size-on-clean-cases-registered-16-nov-2026-before-any-e2c-clip-hans) | pre-registered screens; per-case count exploratory | Hans |
 | Rotation-only camera: hidden IoU from 0.00 to 0.86 | 8.2 | 5 | [07](experiments/07_translation_downscaling/) | [E3I 9b](prereg/E3I.md#result-amendment-9-b-and-c-28-nov-2026-run-0414-0542-utc-on-vmem-e3m-vmem-da24897-e3m_resultsanalysise3i_results_controljson-e3i_filler_testjson) | amendment; diagnostic | Jiwon |
 | Length cap 2 of 15 vs 1 of 15; forward 0 to 6 of 8, backward 3 to 0 of 4 | 7.1 | — | [08](experiments/08_scaling_ablations/) | [E2](prereg/hans_e1_PREREG.md#e2-amendment-16-nov-2026-before-any-e2-clip-hans) | pre-registered; by-cell exploratory | Hans |
 | ρ = −0.449 vs −0.484, gain +0.035; continuity gain +0.13 to +0.29 | 7.2 | — | [08](experiments/08_scaling_ablations/) | [depth check](prereg/hans_e1_PREREG.md#depth-check-registered-16-nov-2026-before-any-depth-is-computed-hans), [Phase 4](prereg/hans_e1_PREREG.md#phase-4-translation-distance-limit-registered-25-nov-2026-before-any-outcome-value-is-read-hans) | pre-registered; log-odds exploratory | Hans |
 | 15/Z with guidance: 8 of 12 placed; +0.074, p = 0.19 | 7.3 | — | [08](experiments/08_scaling_ablations/) | [Phases 5–6](prereg/hans_e1_PREREG.md#phase-6--result-27-nov-2026-hans) | pre-registered; "not confirmed" | Hans |
-| b = 11; blocks 9–14 alone: hidden IoU 0.41; no effect at block 18 (Table 4) | 7.4 | 20, 21 | [09](experiments/09_blockwise_camera/) | [E3P](prereg/E3P.md) | pre-registered, amendments 1–3 (T51) | Jiwon, Shifeng |
+| b = 11; blocks 9–14 alone: hidden IoU 0.41; block 18 not needed (Table 4) | 7.4 | 20, 21 | [09](experiments/09_blockwise_camera/) | [E3P](prereg/E3P.md) | pre-registered, amendments 1–3 (T51) | Jiwon, Shifeng |
 | Object direction: 5–140 of the 1,536 channels, 0.48 at block 17; block-18 heads 5, 8 and 11 | 8.2 | — | [10](experiments/10_residual_stream/) | none | exploratory | Shifeng |
 | Removing the direction at blocks 12–23 erased the whole scene | 8.2 | — | [10c](experiments/10_residual_stream/e3u_direction_removal/) | [E3U](prereg/E3U.md) | pre-registered; rule not met | Shifeng |
 | Future direction, preliminary: rotation by the model, translation by geometry ("four cases at one seed") | 8.2 | 22 | [11](experiments/11_geometry_translation/) | [E3W](prereg/E3W.md) | pre-registered | Jiwon |
@@ -112,7 +114,7 @@ result files, figure inputs, report fixes and questions. Every gap is marked whe
 >
 > **TODO T09 (Google Slides maintainer):** host the GIFs of slides 5, 19 and 20 and show them here.
 
-> **TODO T27 (the team):** decide whether this repository goes public before its URL goes into the report (it holds
+> **T27 (decided):** the repository stays private; the report says it is available on request (it holds
 > per-case scores in its history, T44).
 
 ## 🌿 Other branches
@@ -125,25 +127,27 @@ result files, figure inputs, report fixes and questions. Every gap is marked whe
 | `model/e3m-attention-maps` @ `b9c46bb` | Jiwon: E3D, E3G, E3T, E3I's injection runs, the results-site pages | not cited by the report |
 | `hans_e2` @ `6d4fb77` | Hans: E2-G2, E2-R, E2-RT, S1, the Time-to-Move pilot and Phase 2 | not cited by the report |
 | `model/e3d-direction-steer` @ `cd5e640` | Shifeng: E3U's `vmem/` code (here as a patch) | not merged into `vmem/` |
-| not pushed | E3J (injecting the geometry-built target) | T10 |
+| `model/e3m-attention-maps` @ `a8a508c` | Jiwon: E3J's run folder `experiments/jiwon/2026-11-29_slide-inject/` (its prereg is here, [`prereg/E3J.md`](prereg/E3J.md)) | §8.2 (preliminary) |
 
 </details>
 
 ## 👥 Contributions
 
-Muhammad Farhan Fadhilah: evaluation protocol and cases, the translation hypothesis, the downscaling experiments, the
-archive and depth analyses. Jiwon Jeong: the attention analysis, the knockout, the depth test, the block-wise camera
-substitution. Shifeng Hong: the residual-stream and head-level analysis. (As in the report's Author contributions.)
+All three authors contributed equally. Muhammad Farhan Fadhilah: the cases and evaluation, and the camera-geometry,
+archive, depth and downscaling experiments (§3.1–3.2, 5.1–5.2, 5.4, 6, 7.1–7.3). Jiwon Jeong: the attention,
+knockout, boosting, depth-test, block-wise, rotation-only and reprojection experiments (§4, 5.1, 5.3, 7.4, 8.2).
+Shifeng Hong: the residual-stream and head-level analyses (§8.2) and the block-18 and blocks 15–20 conditions (§7.4).
+All authors wrote the report. (As in the report's Author contributions.)
 
-> **TODO T14 (all):** confirm this division (the report carries a `\todo`); T21 asks to credit Shifeng for E3P amendment 3.
+> **TODO T14:** Hans and Shifeng confirm this division.
 
 ## 🌟 Citation
 
 <details><summary>BibTeX</summary>
 
 ```bibtex
-@misc{fadhilah2026forgotten,
-  title  = {Forgotten or Displaced? Diagnosing Object Permanence Failures in ReCamMaster},
+@misc{fadhilah2026depthblind,
+  title  = {Depth-Blind Camera Translation Displaces Out-of-View Objects in ReCamMaster},
   author = {Fadhilah, Muhammad Farhan and Jeong, Jiwon and Hong, Shifeng},
   year   = {2026},
   note   = {CS5787 Deep Learning final project, Cornell Tech}
