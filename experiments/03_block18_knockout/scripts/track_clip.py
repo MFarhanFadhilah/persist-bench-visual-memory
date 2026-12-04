@@ -2,7 +2,7 @@
 frame 0 copies the input's). One video frame per latent frame (0, 4, ..., 80), which fits an 8 GB laptop; the token
 grid then uses that one frame per latent frame.
 
-    python experiments/jiwon/2026-10-29_e3k-cut-e3s-screen/scripts/track_clip.py --clip <folder with video.mp4> --media <subset>/<uid> --out <name>
+    python experiments/03_block18_knockout/scripts/track_clip.py --clip <folder with video.mp4> --media <subset>/<uid> --out <name>
 
 Writes $E3M_RESULTS/output_masks/<name>.npz (masks, shape, token grid, tracked video frames) and prints the tracked
 area per latent frame next to the requested-view and input object areas. Needs SAM2_CHECKPOINT.

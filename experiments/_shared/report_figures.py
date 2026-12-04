@@ -14,7 +14,7 @@ kappa = head-averaged attention on the input object's tokens (all input frames),
 (1.0 = the share the object's keys would get if attention were spread evenly over all 65,520 keys).
 
 matplotlib is not a repository dependency; put it on PYTHONPATH:
-    E3M_RESULTS=~/e3m_results PYTHONPATH=<dir with matplotlib> python experiments/jiwon/2026-11-16_report-figures/scripts/report_figures.py
+    E3M_RESULTS=~/e3m_results PYTHONPATH=<dir with matplotlib> python experiments/_shared/report_figures.py
 """
 import json
 from pathlib import Path
