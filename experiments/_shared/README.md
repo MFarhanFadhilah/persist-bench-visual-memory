@@ -12,6 +12,8 @@ with the other folders reaching into it. Each file is unchanged from its source 
 | `tower.py` | the tower check: SAM 2 track of the object, the movement the camera does not explain, per-clip summary | Hans · `notebooks/hans_e1/` @ `6d4fb77` | 07 (Steps 4/5/5b, E2, E2C), 08 (P3 reader, P4 G1, Phases 5–6) |
 | `build_e2c_table.py` | builds a ReCamMaster case table from a selection, prepared cases and captions | Hans · `notebooks/hans_e1/` @ `6d4fb77` | 07 (E2C), 08 (`p3_prepare`, Phase 6) |
 | `e2_diag.py` | camera and placement calls, visible-frame drift, the comparison picture | Hans · `notebooks/hans_e1/` @ `6d4fb77` | 07 (E2, E2C), 08 (Phase 5–6 runners and notebooks) |
+| `step4.py` | the Step 4 runner's clip layout and summary; also loaded by `e2_diag` | Hans · `notebooks/hans_e1/` @ `6d4fb77` | 07 (Steps 4/5/5b), and through `e2_diag` 08 |
+| `e2_read.py` | the registered E2 rule on tower-check results; also loaded by `e2_diag` | Hans · `notebooks/hans_e1/` @ `6d4fb77` | 07 (E2), and through `e2_diag` 08 |
 | `prepare_spare.py` | prepares spare cases' media for generation | Hans · `notebooks/hans_e1/` @ `6d4fb77` | 07 (Step 5/5b, E2C), 08 (`p6_media`) |
 | `side_by_side.py` | side-by-side videos of input and outputs | Hans · `notebooks/hans_e1/` @ `6d4fb77` | 07 (`e2_diag`, step notebooks), 08 (`warp_guide`, Phase 6 smoke) |
 | `depth_check.py` | the depth check: path / depth vs path as a predictor (§7.2) | Hans · `notebooks/hans_e1/` @ `6d4fb77` | 08, 01 (`start_check`) |
