@@ -1,0 +1,45 @@
+# E3P, amendment 3: H2 and H3 together - what blocks 9-14 need besides themselves. Pre-registration: prereg/E3P.md,
+# amendment 3 (owner Shifeng, with Hans's H3 draft).
+#
+# Amendment 2: blocks 9-14 are needed at seeds 1 and 2, enough on their own at seed 1 only. Here: are blocks 15-20,
+# or block 18 alone, needed (ex_*), and do they complete 9-14 at seed 2 (win_*)? Seed 2's comparison with blocks 0-8
+# (pre_b00-14) is configs/e3p_h3_s2.yaml. The pair's ends are the existing E3P clips (vmem/ unchanged since d61aebb).
+# Same settings as configs/e3p_window.yaml: step-10 previews, both CFG passes, every step.
+inherit: base.yaml
+experiment: E3P
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<the E3 case table> (~/e3r_cases.csv), as E3M-E3P
+  uids:
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # E3M lost
+
+seeds: [1, 2]
+
+conditions:
+  - name: ex_b15-20                  # x0.1794 everywhere except blocks 15-20 (they keep x1.0)
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 21, 22, 23, 24, 25, 26,
+                                           27, 28, 29], steps: all, branches: [cond, uncond]}}}
+  - name: ex_b18                     # x0.1794 everywhere except block 18
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21,
+                                           22, 23, 24, 25, 26, 27, 28, 29], steps: all, branches: [cond, uncond]}}}
+  - name: win_b09-20                 # x0.1794 in blocks 9-20 only
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], steps: all,
+                                  branches: [cond, uncond]}}}
+  - name: win_b09-14_b18             # x0.1794 in blocks 9-14 and 18
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [9, 10, 11, 12, 13, 14, 18], steps: all, branches: [cond, uncond]}}}
+
+hooks:
+  tweedie:
+    steps: [10]
+    stop_after: 10                   # 11 of 50 steps; the video is the step-10 clean-video estimate
+
+compute:                             # the L4 as measured in E3P amendment 2 (8.8 min per step-10 preview)
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 1.50

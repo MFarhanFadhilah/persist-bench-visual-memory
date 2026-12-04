@@ -1,0 +1,30 @@
+# E3P, amendment 3, seed 2 only: the blocks 0-14 prefix, made at seed 1 in the sweep (in place) but not at seed 2.
+# Compared with configs/e3p_h3.yaml's win_b09-20: does what blocks 9-14 lack at seed 2 come from 0-8 or from 15-20?
+# Pre-registration: prereg/E3P.md, amendment 3. Same settings as configs/e3p_camera_patch.yaml.
+inherit: base.yaml
+experiment: E3P
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<the E3 case table> (~/e3r_cases.csv)
+  uids:
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # E3M lost
+
+seeds: [2]
+
+conditions:
+  - name: pre_b00-14                 # x0.1794 in blocks 0-14, x1.0 in 15-29 (as the sweep's pre_b00-14 at seed 1)
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], steps: all,
+                                  branches: [cond, uncond]}}}
+
+hooks:
+  tweedie:
+    steps: [10]
+    stop_after: 10
+
+compute:
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 0.50
