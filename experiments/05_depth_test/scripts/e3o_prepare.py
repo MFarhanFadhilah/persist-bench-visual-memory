@@ -14,7 +14,7 @@ import csv
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[4]
+REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO))
 from vmem.data.archive import DatasetCase  # noqa: E402
 from vmem.data.prepare import prepare_case  # noqa: E402

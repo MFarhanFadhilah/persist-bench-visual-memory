@@ -75,7 +75,7 @@ if "--run" in sys.argv and arg.get("--prompt", "input") == "reprojected":
     from pathlib import Path
 
     from vmem.data.reproject import c2c, warp
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "2026-11-19_offset-cameras" / "scripts"))
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     import e3o_measure  # noqa: E402  (model_K: intrinsics after the model's crop, as the E3I targets)
 
     K = e3o_measure.model_K(Path(MEDIA) / uid)

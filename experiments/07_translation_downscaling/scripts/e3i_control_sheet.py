@@ -10,7 +10,7 @@ import _paths  # noqa: E402  (puts the repository on sys.path; locations come fr
 import cv2
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "2026-11-19_offset-cameras" / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_shared"))
 import e3o_measure as m  # noqa: E402
 
 RUNS = [("baseline", "E3M/baseline"), ("rotonly_full", "E3I/rotonly_full"),

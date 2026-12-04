@@ -32,7 +32,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 
 from vmem.analysis.e3m import BACKGROUND, OBJECT, Clip  # noqa: E402
 
-FIG = Path(__file__).resolve().parents[1] / "figures"
+FIG = Path(__file__).resolve().parents[1] / "02_attention_tracking" / "results"
 UID = {"kept": "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000", "lost": "Film_Animation_vwTFMeeFads_0000017_obj_0003"}
 E3R = _paths.RESULTS / "outputs" / "E3R" / "baseline"
 F, H, W, PX = 21, 30, 52, 16

@@ -32,7 +32,7 @@ RUNS = ([(c, 1) for c in ["baseline", "units"] + [f"pre_b00-{b:02d}" for b in PR
         + [("baseline", 2), ("units", 2)]
         + [(c, s) for c in ["win_b09-14", "win_b09-11", "win_b12-14", "ex_b09-14"] for s in (1, 2)])   # amendment 2
 WINDOW = ["win_b09-14", "win_b09-11", "win_b12-14", "ex_b09-14"]
-TRACKER = Path(__file__).resolve().parents[2] / "2026-10-29_e3k-cut-e3s-screen" / "scripts" / "track_output_object.py"
+TRACKER = Path(__file__).resolve().parents[2] / "_shared" / "track_output_object.py"
 OFF, VISIBLE, HIDDEN, PRESENT_TOKENS = 0.2, list(range(1, 15)), list(range(15, 21)), 30
 IN_PRESENT, IN_IOU, BROKEN_DB = 0.5, 0.15, 15.0
 EYE_BROKEN = set(sys.argv[sys.argv.index("--eye-broken") + 1].split(",")) if "--eye-broken" in sys.argv else set()

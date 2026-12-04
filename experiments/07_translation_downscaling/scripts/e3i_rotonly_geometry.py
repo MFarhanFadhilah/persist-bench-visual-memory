@@ -25,7 +25,7 @@ import numpy as np
 from vmem.data.inputs import load_mask
 from vmem.data.tokens import TokenGrid, latent_frames_from_video_frames, parse_frame_ranges
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "2026-11-19_offset-cameras" / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_shared"))
 import e3i_results as R  # noqa: E402  (PAIR, MORE, hidden_frames)
 import e3o_measure as m  # noqa: E402  (model_K: intrinsics after the model's crop)
 

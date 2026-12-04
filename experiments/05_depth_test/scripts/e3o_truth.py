@@ -27,7 +27,7 @@ import cv2
 import imageio.v2 as imageio
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_shared"))
 import e3o_measure as m  # noqa: E402
 
 RESULTS = Path(os.environ.get("E3M_RESULTS", str(Path.home() / "e3m_results"))).expanduser()   # rule 7

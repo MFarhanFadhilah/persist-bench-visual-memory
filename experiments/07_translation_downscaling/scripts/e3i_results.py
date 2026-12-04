@@ -34,7 +34,7 @@ import numpy as np
 from vmem.data.inputs import load_mask
 from vmem.data.tokens import TokenGrid, latent_frames_from_video_frames, parse_frame_ranges
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "2026-11-19_offset-cameras" / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_shared"))
 import e3o_measure as m  # noqa: E402
 
 PAIR = {"kept": "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000", "lost": "Film_Animation_vwTFMeeFads_0000017_obj_0003"}
@@ -68,7 +68,7 @@ SETS = {
 }
 LATE = range(20, 81)
 G = TokenGrid()
-TRACKER = Path(__file__).resolve().parents[2] / "2026-10-29_e3k-cut-e3s-screen" / "scripts" / "track_output_object.py"
+TRACKER = Path(__file__).resolve().parents[2] / "_shared" / "track_output_object.py"
 
 
 def psnr(a, b, sel):
