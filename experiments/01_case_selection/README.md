@@ -9,6 +9,7 @@
 | **Registered?** | Case draw: rules and seed fixed in `data/cases/README.md` before any generation. Table 1: descriptive. Start check: pre-registered |
 | **Author** | Hans |
 | **Source** | `origin/main` @ `492d68f` (`data/cases/`, `vmem/data/splits.py`, `scripts/rebuild_visibility.py`); `origin/hans_e2` @ `6d4fb77` (`notebooks/hans_e1/`) |
+| **Review** | pending (T56, Hans) |
 
 ## Run
 

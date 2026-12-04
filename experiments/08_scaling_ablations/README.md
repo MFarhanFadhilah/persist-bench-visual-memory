@@ -9,6 +9,7 @@
 | **Registered?** | Cap: pre-registered (E2). Direction split: exploratory (by cell, after the result). Depth check: pre-registered (verdict "NOT BETTER"); log-odds of path and depth: exploratory; continuity vs permanence: pre-registered (Phase 4, part A and its secondary outcome). Phases 5 and 6: pre-registered (Phase 6 verdict "not confirmed"); the s < 1 / s > 1 split: exploratory, after the result |
 | **Author** | Hans |
 | **Source** | `origin/hans_e2` @ `6d4fb77`: `notebooks/hans_e1/` (`depth_check.py`, `p4/`, `p5/`, `p6/`, `ttm_loader.py`, `warp_guide.py`, `p3_*`, `runpod_common.sh`) |
+| **Review** | pending (T56, Hans) |
 
 ## Run
 
@@ -61,9 +62,9 @@ the bucket.
 |---|---|---|
 | cap 2/15 vs 1/15; by cell 0/8 → 6/8, 3/4 → 0/4, fwd-only 1/8 | `e2_read.py`, `e2c_read.py`; text in the prereg's E2 result and E2C by cell | yes |
 | depth check ρ −0.449 / −0.484, gain +0.035 [−0.003, +0.070]; log-odds −1.35 / +0.26 | TODO T49 — requested from Hans (`depth_check.py compare`; output pasted in the prereg's Depth check result; `depth_stats.csv` not in git) | yes (prereg text) |
-| [`scripts/p4/analysis/phase4_results.md`](scripts/p4/analysis/phase4_results.md), [`phase4_results.json`](scripts/p4/analysis/phase4_results.json), [`g1_results.json`](scripts/p4/analysis/g1_results.json) | `p4/scripts/analyse.py`, 25 Nov (tier B) | yes: permanence G −0.034; continuity G 0.132 and 0.285 (+0.13 to +0.29) |
+| [`scripts/p4/analysis/phase4_results.md`](scripts/p4/analysis/phase4_results.md), [`phase4_results.json`](scripts/p4/analysis/phase4_results.json), [`g1_results.json`](scripts/p4/analysis/g1_results.json) | `p4/scripts/analyse.py`, 25 Nov (tier B) | yes: permanence gain −0.034 as reported; continuity gains 0.132 and 0.285 round to the report's +0.13 to +0.29 |
 | Phase 5 screen (4 / 5 / 5 / 8 of 12) | TODO T49 — requested from Hans (`p5_read.py`; table in the prereg's Phase 5 result) | yes (prereg text) |
-| Phase 6 read-out (`p6_verdict.txt`: +0.074 [−0.075, +0.226], 12 / 7 / 1, p = 0.186, −0.055; split +0.185 / −0.060) | TODO T49 — requested from Hans (`p6_read.py`, `explore_p6.py`; verdict pasted in the prereg's Phase 6 result) | yes (p = 0.186 → 0.19) |
+| Phase 6 read-out (`p6_verdict.txt`: +0.074 [−0.075, +0.226], 12 / 7 / 1, p = 0.186, −0.055; split +0.185 / −0.060) | TODO T49 — requested from Hans (`p6_read.py`, `explore_p6.py`; verdict pasted in the prereg's Phase 6 result) | yes (prereg text): p = 0.186 rounds to the report's 0.19; the other values as reported |
 
 ## Known issues
 

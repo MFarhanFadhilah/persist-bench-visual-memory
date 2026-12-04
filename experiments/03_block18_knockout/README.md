@@ -9,6 +9,7 @@
 | **Registered?** | Pre-registered: primary outcome (hidden-frame tracked area) and decision rule. SSIM is its registered secondary outcome. The 2.5-pixel shift is from the notes |
 | **Author** | Jiwon |
 | **Source** | `origin/model/e3m-attention-maps` @ `b9c46bb`: `experiments/jiwon/2026-10-29_e3k-cut-e3s-screen/` (E3K part), `configs/e3k_knockout.yaml` |
+| **Review** | pending (T54, Jiwon) |
 
 ## Run
 
@@ -44,7 +45,7 @@ Clips: `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3K/<condition>/People_Bl
 
 | File | Origin | Matches report? |
 |---|---|---|
-| tracked area 0.98, SSIM 0.70 / 0.88 / 0.94 | TODO T06 — requested from Jiwon ([`logs/2026-10-29_e3k-cut-e3s-screen.md`](logs/2026-10-29_e3k-cut-e3s-screen.md) (Results); no result file in git) | yes (the log's values) |
+| tracked area 0.98, SSIM 0.70 / 0.88 / 0.94 | TODO T06 — requested from Jiwon ([`logs/2026-10-29_e3k-cut-e3s-screen.md`](logs/2026-10-29_e3k-cut-e3s-screen.md) (Results); no result file in git) | yes: tracked area 0.98 of the baseline is the report's "at least 98%"; SSIM 0.70 / 0.88 / 0.94 as reported |
 | centre shift 2.5 px under the blocks 15–25 cut | [`docs/e3m_notes.md`](../../docs/e3m_notes.md) finding 22 | yes |
 
 ## Known issues

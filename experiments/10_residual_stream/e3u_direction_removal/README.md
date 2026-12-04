@@ -9,6 +9,7 @@
 | **Registered?** | Pre-registered (stage 1). Registered decision: the rule is not met, because the near-ring control also fell below 50%; stage 2 was not run. The selective follow-up is proposed, not registered |
 | **Author** | Shifeng |
 | **Source** | `origin/model/e3d-direction-steer` @ `cd5e640`: `vmem/models/steering.py` and its hooks, `configs/e3u_{direction,windows}.yaml`, `tests/test_steering.py` (saved here as patches against `origin/main` @ `492d68f`) |
+| **Review** | pending (T55, Shifeng) |
 
 The intervention is the `hooks:` mode `steer_direction`. At each chosen block's output, it sets each hidden-frame
 token's component along the input object's direction to the background's. It uses input-view information only

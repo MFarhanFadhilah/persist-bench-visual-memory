@@ -9,6 +9,7 @@
 | **Registered?** | Steps 4, 5, 5b, E2 and E2C: pre-registered. The factor 0.1794: an amendment, fixed before any scaled clip. The per-case count (8 / 8 / 2): not in the prereg (from `e2c_readout.csv`, T35). E3I 9b: amendment, labelled diagnostic here |
 | **Author** | Hans (downscaling) · Jiwon (E3I 9b) |
 | **Source** | `origin/hans_e2` @ `6d4fb77`: `notebooks/hans_e1/`; `origin/model/e3m-attention-maps` @ `b9c46bb`: `experiments/jiwon/2026-11-26_injected-reprojection/` (E3I 9b readout), `configs/e3i_control.yaml` |
+| **Review** | pending (T56, Hans; T54, Jiwon for E3I 9b) |
 
 **Registered verdicts.** E2 and E2C both returned "no setting passes" under their registered rules. At ×0.1794, E2
 helps the failures but harms the kept clip; E2C's gain (+4) is below the +6 the rule needed, and the kept cases are

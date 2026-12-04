@@ -28,6 +28,9 @@ T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z
 - [ ] **T25** (Hans) — Reproducibility line: add the repo URL and the `v1.0-report` tag — `\todo` at `report/main.tex:943`
 - [ ] **T31** (Hans) — `report/README.md`: figure numbering is stale ("Figure 2" = following-by-block, now Figure 4), and its build notes should say the deck stays out of git (T08)
 
+### Reviews
+- [ ] **T56** (Hans) — review the READMEs of `experiments/01_case_selection/`, `06_path_length_archive/`, `07_translation_downscaling/` (the downscaling parts) and `08_scaling_ablations/`, and the root README, `prereg/README.md`, `docs/setup.md` and `docs/reproducibility.md`
+
 ### Infrastructure
 - [ ] **T48** (Hans) — `experiments/08_scaling_ablations/notebooks/p6_colab.ipynb` cell 6 does not parse: a typo in the copy, or a cell that never ran? The notebook stays unmodified as a run record — answer here or fix it at the source
 - [x] **T38** (Hans) — Hans's tests against this branch's `vmem/` (from `b9c46bb`, not `main`'s): checked 4 Dec. The 161 copied test ids give the same result at `origin/hans_e2 @ 6d4fb77` on `main`'s `vmem/` and in `tests/experiments/` here (160 passed, 1 skipped for missing archive data). Hans: review — `docs/reproducibility.md`
@@ -44,6 +47,9 @@ T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z
 
 ### Figures & media
 - [ ] **T36** (Jiwon) — inputs to rebuild figures with `report/figures/scripts/make_figures.py`: Fig. 1 needs the `outputs/E3P` step-10 clips and `p4/g1_masks`; Fig. 3 needs the bucket's `analysis/figures/obj_s10.png`; Figs. 5a and 7 crop the deck — put them in the media home (T26) and list them in `report/README.md`
+
+### Reviews
+- [ ] **T54** (Jiwon) — review the READMEs of `experiments/02_attention_tracking/`, `03_block18_knockout/`, `04_lost_object_displaced/`, `05_depth_test/`, `07_translation_downscaling/` (the E3I 9b parts), `09_blockwise_camera/` and `11_geometry_translation/` (E3W is Jiwon's): numbers, registered status, run steps
 
 ### Answers needed
 - [ ] **T52** (Jiwon) — the report spells the author "Jiwon Jong" (`report/main.tex:52`, `\shortauthors`, Author contributions); git and this README use "Jiwon Jeong". Which is right?
@@ -66,6 +72,12 @@ T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z
 ### Result files
 - [ ] **T04** (Shifeng) — E3U stage-1 readout (its PSNR table exists only as text in `prereg/E3U.md`) → `experiments/10_residual_stream/e3u_direction_removal/results/`; head-circuit figures `a1–a4_*.png` → `experiments/10_residual_stream/head_circuits/results/`. The object direction's `object_direction_summary.json` is in git and is copied
 
+### Answers needed
+- [ ] **T53** (Shifeng) — `prereg/E3U.md` (copied verbatim) names Shifeng's Cornell email address twice ("Open before the first clip" and amendment 1). Keep it, or redact it in place as `[redacted: email address (T53)]` and add it to [`docs/redactions.md`](docs/redactions.md)
+
+### Reviews
+- [ ] **T55** (Shifeng) — review the READMEs of `experiments/09_blockwise_camera/` (amendment 3) and `experiments/10_residual_stream/` (the index, `object_direction/`, `head_circuits/`, `e3u_direction_removal/`): numbers, registered status, run steps
+
 ## Jiwon + Shifeng
 
 ### Result files
@@ -78,7 +90,7 @@ T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z
 - [ ] **T47** (Jiwon + Shifeng) — `vmem/analysis/e3m.py` `Clip.load` was changed two ways: Jiwon's E3R `key_maps` lookup (in this branch's `vmem/`, from `b9c46bb`) and Shifeng's `grid` argument (`441e3bd`), which the object-direction script needs. They touch the same lines, so the `vmem.patch` saved in `experiments/10_residual_stream/object_direction/` applies to `vmem @ 492d68f` only. Reconcile them in `vmem/` on `main` — until then the object direction runs on `vmem @ 441e3bd` and its test is not in `tests/`
 
 ### Report fixes
-- [ ] **T51** (Jiwon + Shifeng) — §7.4 says "Blocks 9--14 alone keep the tower in place". E3P amendment 2's registered reading: blocks 9–14 are needed at both seeds but enough at seed 1 only (slide 20's notes say so; Table 4's caption says seed 1, the text does not)
+- [ ] **T51** (Jiwon + Shifeng) — the seed-2 caveat for blocks 9–14 is stated in §7.4 (Table 4's caption: seed 1), §8.1 (`main.tex:857–858`: "needed but not sufficient") and §8.2, but these lines claim blocks 9–14 without it: abstract `main.tex:72` ("localise its effect to blocks 9--14"); §1 `main.tex:141` ("needed only in blocks 9--14") and `main.tex:159` (contributions: "localise object placement to blocks 9--14"); §2 `main.tex:202` ("depends instead on the camera signal received by blocks 9--14"); conclusion `main.tex:921` ("concentrated in blocks 9--14"). Also unqualified: §8 `main.tex:821` and `main.tex:846`, and Table 6 `main.tex:1072` and `main.tex:1076`. Qualify them (at seed 1; needed at both seeds) or say why not
 
 ## Hans + Jiwon
 

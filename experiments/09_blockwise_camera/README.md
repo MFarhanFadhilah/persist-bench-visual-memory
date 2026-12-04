@@ -9,6 +9,7 @@
 | **Registered?** | Pre-registered (16 Nov), with amendments 1–3, each before its clips. Seed 1 is the report's; the registered readings use seeds 1 and 2 (see Known issues) |
 | **Author** | Jiwon (the sweep, amendments 1–2) · Shifeng, with Hans (amendment 3) |
 | **Source** | `origin/model/e3m-attention-maps` @ `b9c46bb`: `experiments/jiwon/2026-11-16_camera-prefix-patch/`, `configs/e3p_{camera_patch,ends_s2,window}.yaml`; `origin/model/e3p-h2-h3` @ `9320664`: `experiments/shifeng/2026-11-29_e3p-h2-h3/`, `configs/e3p_h3{,_s2}.yaml` |
+| **Review** | pending (T54, Jiwon; T55, Shifeng for amendment 3) |
 
 The patch is the `hooks.ablation` mode `swap_camera` ([`vmem/models/ablation.py`](../../vmem/models/ablation.py)): the chosen
 blocks encode the ×0.1794 camera, every other block the requested one. Every clip is a step-10 preview of the lost case
@@ -57,9 +58,9 @@ Clips: `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3P/<condition>/Film_Anim
 
 ## Known issues
 
-- See [`TODO.md`](../../TODO.md) for T51 (Jiwon + Shifeng): §7.4 says blocks 9–14 alone keep the tower in place. The
-  registered reading of amendment 2 is "needed at both seeds; enough at seed 1 only" (at seed 2 the window does not
-  hold it, as slide 20's notes say). Table 4's caption says seed 1, but the text does not.
+- See [`TODO.md`](../../TODO.md) for T51 (Jiwon + Shifeng): §7.4 (through Table 4's caption, seed 1), §8.1 and §8.2
+  state that blocks 9–14 are needed at both seeds but enough at seed 1 only, as amendment 2 registered. The abstract,
+  §1, §2 and the conclusion claim blocks 9–14 without that caveat.
 - See [`TODO.md`](../../TODO.md) for T17 (Jiwon): Table 4 says "tower fades" for 0–8 and all except 9–14; the eye checks
   in the prereg say the tower slides off.
 - See [`TODO.md`](../../TODO.md) for T21 (all): the author contributions should credit Shifeng for amendment 3.

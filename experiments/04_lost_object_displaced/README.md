@@ -9,6 +9,7 @@
 | **Registered?** | E3B: pre-registered, with amendments 1–3. E0C: amendment. Tower track, size and rotation: descriptive. E3S: a screen, no registered outcome |
 | **Author** | Jiwon (track, E3S, E3B) · Hans (camera geometry, E0C amendment, tower size) |
 | **Source** | `origin/model/e3m-attention-maps` @ `b9c46bb`: `experiments/jiwon/2026-11-05_e3b-boost/`, E3S in `2026-10-29_e3k-cut-e3s-screen/`; `origin/main` @ `492d68f`: `prereg/E0C.md`, `scripts/camera_follow_check.py`; `origin/hans_e2` @ `6d4fb77`: `PREREG.md` |
+| **Review** | pending (T54, Jiwon) |
 
 ## Run
 
@@ -47,7 +48,7 @@ Clips: `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3B/` and `outputs/E3S/` 
 
 | File | Origin | Matches report? |
 |---|---|---|
-| [`02/results/numbers.json`](../02_attention_tracking/results/numbers.json) (`fig4`) | `_shared/report_figures.py`, from `e3b_results.json` | yes: IoU 0.0168 / 0.0167 / 0.0186 (report: 0.017, 0.017, 0.019); hidden frames with the tower 2 / 0 / 5 (report: 5 of 6 instead of 2) |
+| [`02/results/numbers.json`](../02_attention_tracking/results/numbers.json) (`fig4`) | `_shared/report_figures.py`, from `e3b_results.json` | yes: IoU 0.0168 (no boost) and 0.0167 (block 1) round to the report's 0.017; 0.0186 (blocks 2–3) rounds to the report's 0.019; hidden frames with the tower 2 / 0 / 5 are the report's "5 of 6 hidden frames instead of 2" |
 | `e3b_results.json` | TODO T06 — requested from Jiwon (`scripts/e3b_results.py`; not in git or the bucket) | |
 | tower growth 49.6k → 113.6k px; path 11.2 sideways, 10.6 forward | [`prereg/hans_e1_PREREG.md`](../../prereg/hans_e1_PREREG.md) (15 Nov, second amendment) | yes |
 | rotation 1.1–4.1° | [`docs/e3m_notes.md`](../../docs/e3m_notes.md), finding 18 | yes |

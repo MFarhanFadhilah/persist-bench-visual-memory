@@ -9,6 +9,7 @@
 | **Registered?** | Exploratory: descriptive, on one clip. [`prereg/E3U.md`](../../../prereg/E3U.md) builds its test on this result |
 | **Author** | Shifeng |
 | **Source** | `origin/docs/object-direction` @ `441e3bd`: `vmem/analysis/object_direction.py`, `tests/test_object_direction.py`, `docs/object_direction/` |
+| **Review** | pending (T55, Shifeng) |
 
 ## Run
 
@@ -38,7 +39,7 @@ No clips. The summary and figures below are the outputs.
 
 | File | Origin | Matches report? |
 |---|---|---|
-| [`results/object_direction_summary.json`](results/object_direction_summary.json) | `object_direction.py` at `441e3bd` | yes: `peak` 0.4802 at `peak_block` 17 (0.48 at block 17); `participation_ratio_range` 5.35–140.3 (5–140 channels) |
+| [`results/object_direction_summary.json`](results/object_direction_summary.json) | `object_direction.py` at `441e3bd` | yes: `peak` 0.4802 at `peak_block` 17 rounds to the report's 0.48 at block 17; `participation_ratio_range` 5.35–140.3 rounds to the report's 5–140 channels |
 | [`results/figs/`](results/figs/) | the same run | figures, not in the report |
 
 ## Known issues

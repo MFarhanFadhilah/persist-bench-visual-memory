@@ -9,6 +9,7 @@
 | **Registered?** | E3M and E3R: pre-registered. The following ratio Φ and the per-head count: not assessed against the prereg ([T19](../../TODO.md)) |
 | **Author** | Jiwon |
 | **Source** | `origin/model/e3m-attention-maps` @ `b9c46bb`: `experiments/jiwon/2026-10-28_e3m-attention-maps/`, `2026-11-04_key-view/`, `2026-11-05_e3r-per-token/`, `2026-11-16_report-figures/` |
+| **Review** | pending (T54, Jiwon) |
 
 Cases (the two case studies of §3.4): kept `People_Blogs_4AEMa_Zt4_4_0000007_obj_0000`, lost
 `Film_Animation_vwTFMeeFads_0000017_obj_0003`. Running notes for the whole attention analysis:
@@ -56,7 +57,7 @@ Clips: `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3M/baseline/` and `outpu
 
 | File | Origin | Matches report? |
 |---|---|---|
-| [`results/numbers.json`](results/numbers.json) | `_shared/report_figures.py`, 16 Nov (log: [`logs/2026-11-16_report-figures.md`](logs/2026-11-16_report-figures.md)) | yes: `fig3` Φ 10.03 at block 18, median 6.52 over 15–25, background 0.44, lost 0.74 (report: 10.0, 6.5, 0.44, 0.74); `fig1` κ 10.7 at block 18 |
+| [`results/numbers.json`](results/numbers.json) | `_shared/report_figures.py`, 16 Nov (log: [`logs/2026-11-16_report-figures.md`](logs/2026-11-16_report-figures.md)) | yes. `fig3`: Φ 10.03 at block 18 rounds to the report's 10.0; median 6.52 over blocks 15–25 rounds to the report's 6.5; background 0.44 and lost 0.74 as reported. `fig1`: κ 10.7 at block 18 as reported |
 | [`results/numbers_fig5.json`](results/numbers_fig5.json), [`results/numbers_fig6.json`](results/numbers_fig6.json) | `boost_figure.py` (04), `hop_figure.py`, 16 Nov | not quoted in the report |
 | [`report/figures/data/following_by_block.json`](../../report/figures/data/following_by_block.json) | Figure 4's data | not checked ([T28](../../TODO.md)) |
 | "152 of the 360 attention heads … only 85 of these lie in blocks 15–25" | TODO T41 — requested from Jiwon ([`docs/e3m_notes.md`](../../docs/e3m_notes.md) finding 11; no result file) | |

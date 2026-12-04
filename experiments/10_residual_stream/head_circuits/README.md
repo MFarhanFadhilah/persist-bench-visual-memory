@@ -9,6 +9,7 @@
 | **Registered?** | Exploratory, not pre-registered (one case, one seed; group means, not tokens) |
 | **Author** | Shifeng |
 | **Source** | `origin/docs/circuits-demo-e3m` @ `c1412c4`: `experiments/shifeng/2026-11-05_circuits-demo/` |
+| **Review** | pending (T55, Shifeng) |
 
 ## Run
 

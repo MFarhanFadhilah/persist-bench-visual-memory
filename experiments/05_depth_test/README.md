@@ -9,6 +9,7 @@
 | **Registered?** | Pre-registered, with amendment 2 (the attention measure becomes primary, written after the output measurement and before any correspondence result). The output pixel shifts are exploratory |
 | **Author** | Jiwon |
 | **Source** | `origin/model/e3m-attention-maps` @ `b9c46bb`: `experiments/jiwon/2026-11-19_offset-cameras/`, `configs/e3o_offset.yaml`, `data/cases/e3o_offset.csv` |
+| **Review** | pending (T54, Jiwon) |
 
 ## Run
 

@@ -5,7 +5,7 @@
 Muhammad Farhan Fadhilah · Jiwon Jeong · Shifeng Hong<br>
 Cornell Tech · CS5787 Deep Learning, Fall 2026
 
-[📄 Report](report/main.pdf) · [🎞️ Slides](TODO.md) · [🧪 PersistBench](https://github.com/guangzhaohe/PersistBench) · [🎥 ReCamMaster](https://github.com/KwaiVGI/ReCamMaster)
+[📄 Report](report/main.pdf) · [🎞️ Slides (PDF pending, T08)](TODO.md) · [🧪 PersistBench](https://github.com/guangzhaohe/PersistBench) · [🎥 ReCamMaster](https://github.com/KwaiVGI/ReCamMaster)
 
 <img src="report/figures/fig_downscale_qualitative.png" width="100%" alt="Figure 1: the dam tower under the requested camera and under downscaled translation">
 
@@ -52,7 +52,7 @@ hidden. We find that lost objects are mostly **displaced, not forgotten**:
 | b = 11; blocks 9–14 alone: hidden IoU 0.41; no effect at block 18 (Table 4) | 7.4 | 20, 21 | [09](experiments/09_blockwise_camera/) | [E3P](prereg/E3P.md) | pre-registered, amendments 1–3 (T51) | Jiwon, Shifeng |
 | Object direction: 5–140 of the 1,536 channels, 0.48 at block 17; block-18 heads 5, 8 and 11 | 8.2 | — | [10](experiments/10_residual_stream/) | none | exploratory | Shifeng |
 | Removing the direction at blocks 12–23 erased the whole scene | 8.2 | — | [10c](experiments/10_residual_stream/e3u_direction_removal/) | [E3U](prereg/E3U.md) | pre-registered; rule not met | Shifeng |
-| Rotation by the model, translation by geometry (proposal) | 8.2 | 22 | [11](experiments/11_geometry_translation/) | [E3W](prereg/E3W.md) | pre-registered | Jiwon |
+| Future direction, preliminary: rotation by the model, translation by geometry ("four cases at one seed") | 8.2 | 22 | [11](experiments/11_geometry_translation/) | [E3W](prereg/E3W.md) | pre-registered | Jiwon |
 
 Every pre-registration, with its anchors and report sections: [`prereg/README.md`](prereg/README.md).
 
@@ -107,7 +107,7 @@ There are three levels:
 
 ## 🚧 Status
 
-**Submission snapshot, work in progress.** 46 items are open in [`TODO.md`](TODO.md), grouped by owner: missing
+**Submission snapshot, work in progress.** 50 items are open in [`TODO.md`](TODO.md), grouped by owner: missing
 result files, figure inputs, report fixes and questions. Every gap is marked where it occurs as `TODO T##`.
 
 > **TODO T27 (all):** decide whether this repository goes public before its URL goes into the report (it holds
