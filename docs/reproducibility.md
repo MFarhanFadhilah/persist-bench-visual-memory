@@ -67,7 +67,7 @@ Drive and on RunPod volumes.
 
 > **TODO T26 (all):** a permanent home for the clips behind reported numbers; then replace the `gs://` paths here and in the folder READMEs.
 
-> **TODO T13 (bucket owner — to confirm):** the bucket's billing account is closed; downloads may be blocked.
+> **TODO T13 (Jiwon, provisional):** who owns the bucket and its billing? The billing account is closed; downloads may be blocked.
 
 > **TODO T07 (Hans + Jiwon):** every figure in `report/figures/` exists, but `make_figures.py` cannot rebuild them from
 > this repository alone: Figure 6 needs the scores (T29), Figures 1, 3, 5a and 7 need media (T36).
