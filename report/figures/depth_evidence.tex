@@ -1,0 +1,65 @@
+% Figure 5b: the data behind the depth account. Model colours as Figure 6: ReCamMaster orange, GEN3C green.
+% Left: Table tab:offset (4-unit sideways offset, step 10): depth-correct shift fT/Z vs ReCamMaster's attention
+%   shift (median over tokens, range over blocks).
+% Right: E2-RT (Hans, registered; hans_e2/t3/e2rt_results.md; 625 static archive cases, 256 videos, tier B judge):
+%   logit P(lost) = b0 + b1 c(ln path) + b2 forward + b3 turn/10deg, 95% video-bootstrap intervals, shown as odds
+%   ratios per doubling of path (exp(b1 ln 2)) and per 30 deg of turn (exp(3 b3)).
+%   ReCamMaster: b1 2.780 [2.172, 3.593], b3 0.192 [0.102, 0.282]; GEN3C: b1 -0.015 [-0.310, 0.288],
+%   b3 0.144 [0.074, 0.209].
+\begin{tikzpicture}[font=\scriptsize]
+  \definecolor{rcmc}{HTML}{EB6834}
+  \definecolor{gen3c}{HTML}{1BAF7A}
+  \pgfplotsset{
+    ev/.style={
+      scale only axis, tick label style={font=\scriptsize}, label style={font=\scriptsize},
+      title style={font=\scriptsize, yshift=-4pt},
+      axis line style={black!55}, tick style={black!55}, minor tick style={draw=none},
+      tick align=outside, axis x line*=bottom, axis y line*=left,
+    },
+  }
+  % ---------------- left: on-screen shift against depth ----------------
+  \begin{axis}[ev, name=shift, width=2.45cm, height=2.35cm,
+      xmode=log, ymode=log, xmin=3, xmax=1500, ymin=0.2, ymax=60,
+      xtick={10,100,1000}, xticklabels={10,100,1000},
+      ytick={1,10}, yticklabels={1,10},
+      xlabel={Object depth $Z$ (pose units)}, ylabel={Displacement (tokens)}, xlabel shift=-3pt,
+      ylabel shift=-5pt, title={Sideways offset of 4 units},
+    ]
+    \addplot[black!70, dashed, line width=0.6pt, mark=o, mark options={solid, fill=white, scale=0.85}]
+      coordinates {(5.5,29) (22,11) (620,0.5)};
+    \addplot[rcmc, only marks, mark=*, mark size=1.5pt,
+             error bars/.cd, y dir=both, y explicit, error bar style={line width=1pt}, error mark=none]
+      coordinates {(5.5,6) +- (0,2)  (22,4.2) +- (0,0.6)  (620,9) +- (0,2)};
+    \node[anchor=west, inner sep=1.5pt, text=black!75] at (axis cs:6.3,29) {Tree};
+    \node[anchor=west, inner sep=1.5pt, text=black!75] at (axis cs:25,11) {Park};
+    \node[anchor=east, inner sep=1.5pt, text=black!75] at (axis cs:540,0.5) {Dam};
+  \end{axis}
+
+  % ---------------- right: what raises the odds of losing the object ----------------
+  \begin{axis}[ev, name=odds, at={(shift.south east)}, anchor=south west, xshift=1.75cm,
+      width=2.2cm, height=2.35cm,
+      xmode=log, xmin=0.6, xmax=16, xtick={1,2,4,8}, xticklabels={1,2,4,8},
+      ymin=0.2, ymax=4.6, ytick={1.1,3.5}, yticklabels={Camera turn\\$+30^\circ$, Path length\\$\times 2$},
+      y tick label style={align=right},
+      y tick style={draw=none},
+      xlabel={Odds ratio of object loss}, xlabel shift=-3pt,
+      title={Archive regression ($n = 625$)},
+    ]
+    \draw[black!30, dashed] (axis cs:1,0.2) -- (axis cs:1,4.6);
+    \addplot[rcmc, only marks, mark=*, mark size=1.5pt,
+             error bars/.cd, x dir=both, x explicit, error bar style={line width=1pt}, error mark=none]
+      coordinates {(6.87,3.8) -= (2.36,0) += (5.20,0)  (1.78,1.4) -= (0.42,0) += (0.55,0)};
+    \addplot[gen3c, only marks, mark=square*, mark size=1.4pt,
+             error bars/.cd, x dir=both, x explicit, error bar style={line width=1pt}, error mark=none]
+      coordinates {(0.99,3.2) -= (0.18,0) += (0.23,0)  (1.54,0.8) -= (0.29,0) += (0.33,0)};
+  \end{axis}
+
+  % ---------------- key ----------------
+  \begin{scope}[shift={(shift.south west)}, xshift=-0.35cm, yshift=-0.95cm]
+    \fill[rcmc] (0,0) circle (1.5pt);   \node[anchor=west, text=black!75] at (0.1,0) {\RCM{} (measured)};
+    \fill[gen3c] (2.81,-0.05) rectangle (2.91,0.05);\node[anchor=west, text=black!75] at (3.05,0) {GEN3C};
+    \draw[black!70, dashed, line width=0.6pt] (4.3,0) -- (4.7,0);
+    \draw[black!70, fill=white] (4.5,0) circle (1.3pt);
+    \node[anchor=west, text=black!75] at (4.75,0) {Geometric prediction $fT/Z$};
+  \end{scope}
+\end{tikzpicture}%

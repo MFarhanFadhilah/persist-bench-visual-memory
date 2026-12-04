@@ -181,7 +181,7 @@ def fig_following() -> dict:
     fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.55, -0.36), ncol=1, frameon=False,
                handlelength=1.8, columnspacing=1.0, handletextpad=0.4, fontsize=6.3)
     ax.text(9.6, 6.6, "retained: object", fontsize=6.5, color=INK, ha="right", va="center")
-    ax.text(3.5, 0.55, "lost: object", fontsize=6.5, color=INK, ha="center", va="center")
+    ax.text(3.5, 0.55, "lost: $O_\\mathrm{ref}$", fontsize=6.5, color=INK, ha="center", va="center")
     ax.text(23.8, 0.205, "retained: background", fontsize=6.5, color=INK, ha="center", va="center")
     ax.annotate("10.0", (18, kept[18]), xytext=(0, 3), textcoords="offset points", ha="center", va="bottom",
                 fontsize=6.5, color=INK)
@@ -194,7 +194,7 @@ def fig_following() -> dict:
     ax.set_axisbelow(True)
     ax.set_xlim(-0.6, 29.6)
     ax.set_xticks(range(0, 30, 3))
-    ax.set_xlabel("DiT block")
+    ax.set_xlabel("transformer block")
     ax.set_ylabel("following ratio Φ")
     fig.savefig(FIG / "fig_following_by_block.pdf", bbox_inches="tight", pad_inches=0.02)
     fig.savefig(FIG / "fig_following_by_block.png", bbox_inches="tight", pad_inches=0.02, dpi=200)

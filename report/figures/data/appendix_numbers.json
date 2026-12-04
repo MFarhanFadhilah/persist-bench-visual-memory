@@ -1,0 +1,118 @@
+{
+ "downscale": {
+  "baseline_s1_iou_f0": 0.84,
+  "baseline_s1_iou_f16": 0.0,
+  "baseline_s1_iou_f32": 0.0,
+  "baseline_s1_iou_f48": 0.0,
+  "baseline_s1_iou_f64": 0.0,
+  "baseline_s1_iou_f80": 0.0,
+  "baseline_s2_iou_f0": 0.84,
+  "baseline_s2_iou_f16": 0.41,
+  "baseline_s2_iou_f32": 0.01,
+  "baseline_s2_iou_f48": 0.0,
+  "baseline_s2_iou_f64": 0.0,
+  "baseline_s2_iou_f80": 0.0,
+  "units_s1_iou_f0": 0.84,
+  "units_s1_iou_f16": 0.92,
+  "units_s1_iou_f32": 0.76,
+  "units_s1_iou_f48": 0.52,
+  "units_s1_iou_f64": 0.39,
+  "units_s1_iou_f80": 0.3,
+  "units_s2_iou_f0": 0.84,
+  "units_s2_iou_f16": 0.93,
+  "units_s2_iou_f32": 0.91,
+  "units_s2_iou_f48": 0.76,
+  "units_s2_iou_f64": 0.34,
+  "units_s2_iou_f80": 0.16
+ },
+ "blocks": {
+  "baseline_s1": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  },
+  "baseline_s2": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  },
+  "units_s1": {
+   "iou_hidden": 0.41,
+   "in_place": true
+  },
+  "units_s2": {
+   "iou_hidden": 0.28,
+   "in_place": true
+  },
+  "pre_b00-02_s1": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  },
+  "pre_b00-05_s1": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  },
+  "pre_b00-08_s1": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  },
+  "pre_b00-11_s1": {
+   "iou_hidden": 0.36,
+   "in_place": true
+  },
+  "pre_b00-14_s1": {
+   "iou_hidden": 0.3,
+   "in_place": true
+  },
+  "pre_b00-17_s1": {
+   "iou_hidden": 0.44,
+   "in_place": true
+  },
+  "pre_b00-23_s1": {
+   "iou_hidden": 0.42,
+   "in_place": true
+  },
+  "pre_b00-29_s1": {
+   "iou_hidden": 0.41,
+   "in_place": true
+  },
+  "suf_b09-29_s1": {
+   "iou_hidden": 0.42,
+   "in_place": true
+  },
+  "suf_b15-29_s1": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  },
+  "win_b09-11_s1": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  },
+  "win_b09-11_s2": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  },
+  "win_b12-14_s1": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  },
+  "win_b12-14_s2": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  },
+  "win_b09-14_s1": {
+   "iou_hidden": 0.41,
+   "in_place": true
+  },
+  "win_b09-14_s2": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  },
+  "ex_b09-14_s1": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  },
+  "ex_b09-14_s2": {
+   "iou_hidden": 0.0,
+   "in_place": false
+  }
+ }
+}
