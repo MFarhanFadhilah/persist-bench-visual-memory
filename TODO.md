@@ -17,7 +17,7 @@ Owners: Hans = Muhammad Farhan Fadhilah · Jiwon = Jiwon Jeong · Shifeng = Shif
 - [ ] **T29** (Hans) — Fig. 6 reads `archive_camera_paths_scored.csv`, i.e. the score-free `archive_camera_paths.csv` joined with Guangzhao's `per_case_scores.csv` by `archive_scores.py`; the scored file must not be committed (see T44) — document the join and the data request in `experiments/06_path_length_archive/README.md`
 
 ### Answers needed
-- [ ] **T44** (Hans, asking Guangzhao He) — permission to publish Guangzhao's per-case benchmark scores. Until then these files are left out of this branch because they hold per-case scores: `data/cases/contrast_cases.csv`, `data/cases/human_check_40.csv`, `data/cases/selection_manifest.csv`, `configs/e3_maps.yaml` (comments at lines 18–19), `prereg/E3M.md` (lines 19, 21, 81, 82, 121), and from `notebooks/hans_e1/`: `e2c_selection.csv`, `short_path_failures.csv`. Also confirm the derived per-case `pool` class (positive / negative / partial, from hidden-frame permanence) kept in `data/cases/dev.csv`, `test_candidates.csv`, `smoke.csv`, `e3_pairs.csv` and Hans's `*_cases.csv` tables — unblocks the E3M prereg links (02, 03, 04), 02's run config, and the selection files of 06 and 07
+- [ ] **T44** (Hans, asking Guangzhao He) — permission to publish Guangzhao's per-case benchmark scores. Until then they are redacted in place (`[redacted: per-case PersistBench score, pending permission (T44)]`) in `prereg/E3M.md`, `configs/e3_maps.yaml`, `data/cases/contrast_cases.csv`, `human_check_40.csv`, `selection_manifest.csv`, and Hans's `e2c_selection.csv` and `short_path_failures.csv` — the list is in [`docs/redactions.md`](docs/redactions.md). Also confirm the classes derived from his scores, which are kept: `pool` (positive / negative / partial) in `data/cases/dev.csv`, `test_candidates.csv`, `smoke.csv`, `e3_pairs.csv` and Hans's `*_cases.csv`; `csv_success`, `other_models_succeeding` and the `why_not` labels — unblocks T45
 
 ### Report fixes
 - [ ] **T22** (Hans) — §3.2: report the inter-annotator and judge kappa
@@ -44,7 +44,7 @@ Owners: Hans = Muhammad Farhan Fadhilah · Jiwon = Jiwon Jeong · Shifeng = Shif
 ### Answers needed
 - [ ] **T10** (Jiwon) — push `prereg/E3J.md` and `experiments/jiwon/2026-11-29_slide-inject/` (with `e3j_target.py`): slide 22 cites them and no remote branch has them. Confirm E3J is §8.2's "four cases at one seed". E3J stays out of this branch until then
 - [ ] **T12** (Jiwon) — Is E3D (the per-block sweep, §4.2) in the report or not?
-- [ ] **T45** (Jiwon) — `configs/e3_maps.yaml` (02's run config) and `prereg/E3M.md` (the record for E3M, E3R and E3S) are left out for per-case scores (T44). If permission is refused: push a copy of the config without the score comments, and a redaction note for the prereg — unblocks 02 and 04, and the tests that load `configs/e3_maps.yaml` (`test_attention_groups.py`, `test_attention_maps.py`, `test_notebooks.py`)
+- [ ] **T45** (Jiwon) — remove the redactions if Guangzhao agrees (T44): restore `prereg/E3M.md` and `configs/e3_maps.yaml` from `b9c46bb`, and the case tables from their sources, as listed in [`docs/redactions.md`](docs/redactions.md)
 
 ### Report fixes
 - [ ] **T15** (Jiwon) — §5.3: plane-sweep median 4.5 vs "5–6" (5.6 is from mask-track triangulation)
@@ -105,6 +105,6 @@ Owners: Hans = Muhammad Farhan Fadhilah · Jiwon = Jiwon Jeong · Shifeng = Shif
 
 ### Infrastructure
 - [ ] **T26** (all) — a permanent home for the clips behind reported numbers (Hugging Face / Zenodo / Drive); then replace the `gs://` paths in the READMEs
-- [ ] **T27** (all) — decide the repo's visibility (public or private) before the URL goes into the report. Note: removing the score files from this branch's tip (T44) does not remove them from history. This branch's history (via `main @ 492d68f`) and other branches (`model/e3m-attention-maps`, `hans-model-experiments`, `hans_e2`) still hold Guangzhao's per-case scores. A public repo would need those branches and that history handled first
+- [ ] **T27** (all) — decide the repo's visibility (public or private) before the URL goes into the report. This branch inherits `main`'s history, which holds Guangzhao's per-case scores (T44), and so do other branches (`model/e3m-attention-maps`, `hans-model-experiments`, `hans_e2`). If the repo goes public, rebuild this branch as an orphan branch by replaying these commits onto an empty root (authors kept), and handle the other branches first
 - [ ] **T28** (all) — after merging, check every "matches report?" cell in the Results tables
 - [x] **T37** (all) — won't do: no `archive/main-nov15` branch. The README's "Other branches" table points at `main @ 492d68f` for E0, E1 and E3F
