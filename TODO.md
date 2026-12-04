@@ -14,7 +14,7 @@ T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z
 
 ### Result files
 - [x] **T49** (Hans) — §7.2–7.3 result files: `depth_stats.csv`, `p5_verdict.txt` / `.csv`, `p5_summary.csv` (team Drive) and `p6_verdict.txt` (Mac) are in `experiments/08_scaling_ablations/results/`; every number checks against the report. The depth check's ρ values cannot be recomputed from `depth_stats.csv` without Guangzhao's scores (T44); they stand as the prereg's pasted output
-- [ ] **T35** (Hans) — `e2c_readout.csv` is now in `experiments/07_translation_downscaling/results/` and matches Table 3, §7.1 and the curved-roof example. But §6.2's per-case count "improved 8 of the 18 cases, left 8 unchanged and worsened 2" (also slides 19 and 23) does not follow from it: in-place seeds per case give 5 / 8 / 5, and mean hidden IoU gives 8 / 4 / 6 at a 0.02 threshold and never 8 / 8 / 2. State the rule used, or correct the number
+- [x] **T35** (Hans) — `e2c_readout.csv` is in `experiments/07_translation_downscaling/results/` and matches Table 3, §7.1 and the curved-roof example. §6.2's per-case count 8 / 8 / 2 had no rule behind it (tallied 30 Nov from per-cell totals, before the file was downloaded); corrected in §6.2 to 5 improved / 8 unchanged / 5 worse under the in-place-seed rule (same criterion as Table 4): `experiments/07_translation_downscaling/scripts/e2c_per_case.py` → `results/e2c_per_case.csv`. The deck: T57
 
 ### Figures & media
 - [ ] **T29** (Hans) — Fig. 6 reads `archive_camera_paths_scored.csv`, i.e. the score-free `archive_camera_paths.csv` joined with Guangzhao's `per_case_scores.csv` by `archive_scores.py`; the scored file must not be committed (see T44) — document the join and the data request in `experiments/06_path_length_archive/README.md`
@@ -26,6 +26,8 @@ T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z
 - [ ] **T22** (Hans) — §3.2: report the inter-annotator and judge kappa
 - [ ] **T24** (Hans) — §6.2: reconcile the case-study paragraph with E3P (which runs?) — `\todo` at `report/main.tex:635`
 - [ ] **T25** (Hans) — Reproducibility line: add the repo URL and the `v1.0-report` tag — `\todo` at `report/main.tex:943`
+- [ ] **T57** (Hans) — the deck still says 8 / 8 / 2 per case on slide 19 and in slide 23's notes; change it to 5 improved / 8 unchanged / 5 worse (§6.2, T35) before the PDF export (T08). Also: the report PDF Hans received earlier has a different §6.2 (with "these two counts measure different quantities") and a different §7.3 ("decreased by 0.055, exceeding the −0.05 limit"), so `report/main.tex` may not be the latest source; whoever holds the current source must apply the 5 / 8 / 5 change there too (T58)
+- [ ] **T58** (Hans) — identify the current report source (Overleaf?) and reconcile it with `report/main.tex`: at least §6.2 and §7.3 differ (T57); the `p6_verdict` guardrail note in `experiments/08_scaling_ablations/README.md` waits on this
 - [ ] **T31** (Hans) — `report/README.md`: figure numbering is stale ("Figure 2" = following-by-block, now Figure 4), and its build notes should say the deck stays out of git (T08)
 
 ### Reviews

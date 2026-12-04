@@ -653,7 +653,10 @@ screens therefore use only cases whose input and requested first frames overlap 
 overlap $\ge 0.5$). The balanced screen used 18 static cases from distinct source videos with two
 seeds each: 12 failures (\RCM{} fails where GEN3C succeeds), two in each cell of path length ($\le 10$,
 10--25 and $>25$ pose units) by net direction (forward or backward), and six retained cases, one per
-cell. Counted per case, downscaling improved 8 of the 18 cases, left 8 unchanged and worsened 2. A
+cell. Counted per case, by whether more, the same or fewer of its seeds were correctly placed at
+$\times0.1794$ than at $\times1.0$, downscaling improved 5 of the 18 cases, left 8 unchanged and worsened 5.
+Per-case counts measure something different from the generation counts in Table~\ref{tab:balanced}: one
+seed changing is enough to move a case. A
 building with a curved roof (10--25 units, forward), for example, went from a hidden IoU of 0.00 to
 0.78 and 0.69 in its two seeds; an apartment block was recovered in the same way
 (Figure~\ref{fig:rescued}).

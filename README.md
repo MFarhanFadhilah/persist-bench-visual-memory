@@ -21,7 +21,7 @@ hidden. We find that lost objects are mostly **displaced, not forgotten**:
 
 - **Block 18 not needed:** Φ about 6 at block 10, 10.0 at block 18; its knockout keeps at least 98% of the object.
 - **Depth-blind:** 29 vs 0.5 tokens predicted, a similar 4–11 observed; ρ = −0.45 with path length (GEN3C: +0.006).
-- **Downscaling helps:** s = 0.1794 lifts placed failures from 4 / 24 to 8 / 24; per case 8 improved, 8 unchanged, 2 worse.
+- **Downscaling is a crude intervention, not a general fix:** s = 0.1794 recovers long forward trajectories (0 → 6 of 8) and lifts placed failures from 4 / 24 to 8 / 24; per case 5 improved, 8 unchanged, 5 worse ([`e2c_per_case.py`](experiments/07_translation_downscaling/scripts/e2c_per_case.py)).
 - **Blocks 9–14:** the scaled camera there alone keeps the tower in place (hidden IoU 0.41); no effect at block 18.
 
 ## 🔎 Findings → code
@@ -32,7 +32,7 @@ The four headline claims (the TL;DR), each linked to its folder:
 |---|---|---|---|---|---|
 | Retained objects are tracked: Φ about 6 at block 10, 10.0 at block 18; the block-18 knockout keeps at least 98% of the object (SSIM 0.88 / 0.70 vs 0.94) | 4.1–4.2 | 10–13 | [02](experiments/02_attention_tracking/), [03](experiments/03_block18_knockout/) | pre-registered (E3M, E3K); Φ exploratory | Jiwon |
 | No depth: predicted 29 / 0.5 tokens vs a similar 4–11 tokens; ρ = −0.45 (ReCamMaster) vs ρ = +0.006 (GEN3C) | 5.3–5.4 | 17 | [05](experiments/05_depth_test/), [06](experiments/06_path_length_archive/) | E3O pre-registered; path length exploratory | Jiwon, Hans |
-| Downscaling: s = 2.0 / 11.146 = 0.1794; 4 / 24 → 8 / 24; 8 / 8 / 2 per case | 6 | 5, 19 | [07](experiments/07_translation_downscaling/) | pre-registered; verdict "no setting passes" | Hans |
+| Downscaling: s = 2.0 / 11.146 = 0.1794; 4 / 24 → 8 / 24; 5 / 8 / 5 per case | 6 | 5, 19 | [07](experiments/07_translation_downscaling/) | pre-registered; verdict "no setting passes" | Hans |
 | Placement in blocks 9–14: hidden IoU 0.41; no effect at block 18 | 7.4 | 20, 21 | [09](experiments/09_blockwise_camera/) | pre-registered (E3P; seed caveat, T51) | Jiwon, Shifeng |
 
 <details><summary>All findings → code (15)</summary>
@@ -45,7 +45,7 @@ The four headline claims (the TL;DR), each linked to its folder:
 | The lost tower is rendered, then carried out; grows 2.3× (49.6k to 113.6k pixels); boosts: IoU 0.017 | 5.1–5.2 | 13–16 | [04](experiments/04_lost_object_displaced/) | [E3B](prereg/E3B.md), [E0C](prereg/E0C.md#2026-11-15-outcome-2-withdrawn-for-vwtfm-translation-not-rotation-hans) | pre-registered / amendment | Jiwon, Hans |
 | Predicted 29 / 0.5 tokens vs a similar 4–11 tokens; slope at most 0.18 (Table 2) | 5.3 | 17 | [05](experiments/05_depth_test/) | [E3O](prereg/E3O.md) | pre-registered, amendment 2 | Jiwon |
 | ρ = −0.45 (ReCamMaster) vs ρ = +0.006 (GEN3C) over 1,903 cases (Figure 6) | 5.4 | — | [06](experiments/06_path_length_archive/) | none | exploratory (T19) | Hans |
-| s = 2.0 / 11.146 = 0.1794; 1 / 15 → 6 / 15; 4 / 24 → 8 / 24; 8 / 8 / 2 per case (Table 3) | 6 | 5, 19 | [07](experiments/07_translation_downscaling/) | [hans_e1](prereg/hans_e1_PREREG.md#e2c--camera-size-on-clean-cases-registered-16-nov-2026-before-any-e2c-clip-hans) | pre-registered; verdict "no setting passes" | Hans |
+| s = 2.0 / 11.146 = 0.1794; 1 / 15 → 6 / 15; 4 / 24 → 8 / 24; 5 / 8 / 5 per case (Table 3) | 6 | 5, 19 | [07](experiments/07_translation_downscaling/) | [hans_e1](prereg/hans_e1_PREREG.md#e2c--camera-size-on-clean-cases-registered-16-nov-2026-before-any-e2c-clip-hans) | pre-registered; verdict "no setting passes" | Hans |
 | Rotation-only camera: hidden IoU from 0.00 to 0.86 | 8.2 | 5 | [07](experiments/07_translation_downscaling/) | [E3I 9b](prereg/E3I.md#result-amendment-9-b-and-c-28-nov-2026-run-0414-0542-utc-on-vmem-e3m-vmem-da24897-e3m_resultsanalysise3i_results_controljson-e3i_filler_testjson) | amendment; diagnostic | Jiwon |
 | Length cap 2 of 15 vs 1 of 15; forward 0 to 6 of 8, backward 3 to 0 of 4 | 7.1 | — | [08](experiments/08_scaling_ablations/) | [E2](prereg/hans_e1_PREREG.md#e2-amendment-16-nov-2026-before-any-e2-clip-hans) | pre-registered; by-cell exploratory | Hans |
 | ρ = −0.449 vs −0.484, gain +0.035; continuity gain +0.13 to +0.29 | 7.2 | — | [08](experiments/08_scaling_ablations/) | [depth check](prereg/hans_e1_PREREG.md#depth-check-registered-16-nov-2026-before-any-depth-is-computed-hans), [Phase 4](prereg/hans_e1_PREREG.md#phase-4-translation-distance-limit-registered-25-nov-2026-before-any-outcome-value-is-read-hans) | pre-registered; log-odds exploratory | Hans |
@@ -102,7 +102,7 @@ Seeds, pins, judge tiers and the scripts that run only at their source commit: [
 
 ## 🚧 Status
 
-**Submission snapshot, work in progress.** 46 items are open in [`TODO.md`](TODO.md), grouped by owner: missing
+**Submission snapshot, work in progress.** 47 items are open in [`TODO.md`](TODO.md), grouped by owner: missing
 result files, figure inputs, report fixes and questions. Every gap is marked where it occurs as `TODO T##`.
 
 > **TODO T08 (slides owner):** the deck is 101 MB and not committed; the Slides link points to `TODO.md` until a PDF export is in `report/`.

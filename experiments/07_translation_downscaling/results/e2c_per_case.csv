@@ -1,0 +1,19 @@
+uid,role,cell,in_place_x1.0,in_place_x0.1794,change
+Education_VJBjPZhsM6M_0000004_obj_0010,failure,10-25 backward,1,0,worse
+People_Blogs_XNrAkhdrODw_0000006_obj_0002,failure,10-25 backward,2,0,worse
+Education_X_hlaF8KvH0_0000011_obj_0001,failure,10-25 forward,0,2,improved
+Science_Technology_el2VkHe_wEI_0000014_obj_0005,failure,10-25 forward,0,2,improved
+Travel_Events_UOfs6nmYFwY_0000007_obj_0001,failure,<=10 backward,1,1,unchanged
+Travel_Events_gGWW9fgkhH0_0000067_obj_0001,failure,<=10 backward,0,0,unchanged
+People_Blogs_8qBd-L--IO0_0000013_obj_0001,failure,<=10 forward,0,0,unchanged
+Travel_Events_SpLyi5kIacs_0000094_obj_0011,failure,<=10 forward,0,0,unchanged
+Comedy_oq9rBxeYblI_0000006_obj_0001,failure,>25 backward,0,0,unchanged
+Film_Animation_rRQpSzaQwHU_0000010_obj_0019,failure,>25 backward,0,1,improved
+Entertainment_-M2ngayOvPM_0000004_obj_0000,failure,>25 forward,0,1,improved
+Science_Technology_gN8sM23Pur8_0000055_obj_0005,failure,>25 forward,0,1,improved
+Autos_Vehicles_sjaI08l3M1I_0000000_obj_0005,kept,10-25 backward,2,2,unchanged
+People_Blogs_3Nq_KBA0QdM_0000005_obj_0004,kept,10-25 forward,1,0,worse
+People_Blogs_r9Cw76zHxLY_0000209_obj_0000,kept,<=10 backward,2,1,worse
+People_Blogs_pAiTZLyU3sw_0000013_obj_0000,kept,<=10 forward,1,0,worse
+People_Blogs_RZcb4xJOtYA_0000001_obj_0018,kept,>25 backward,1,1,unchanged
+People_Blogs_5wzRP40WG3k_0000013_obj_0006,kept,>25 forward,1,1,unchanged
