@@ -52,7 +52,7 @@ T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z
 - [ ] **T54** (Jiwon) — review the READMEs of `experiments/02_attention_tracking/`, `03_block18_knockout/`, `04_lost_object_displaced/`, `05_depth_test/`, `07_translation_downscaling/` (the E3I 9b parts), `09_blockwise_camera/` and `11_geometry_translation/` (E3W is Jiwon's): numbers, registered status, run steps
 
 ### Answers needed
-- [ ] **T52** (Jiwon) — the report spells the author "Jiwon Jong" (`report/main.tex:52`, `\shortauthors`, Author contributions); git and this README use "Jiwon Jeong". Which is right?
+- [x] **T52** (Jiwon) — the report spelled the author "Jiwon Jong"; it is "Jiwon Jeong". Fixed in `report/main.tex` (lines 52, 56, 934) and `report/main.pdf` rebuilt
 - [ ] **T10** (Jiwon) — push `prereg/E3J.md` and `experiments/jiwon/2026-11-29_slide-inject/` (with `e3j_target.py`): slide 22 cites them and no remote branch has them. Confirm E3J is §8.2's "four cases at one seed". E3J stays out of this branch until then
 - [ ] **T12** (Jiwon) — Is E3D (the per-block sweep, §4.2) in the report or not?
 - [ ] **T45** (Jiwon) — remove the redactions if Guangzhao agrees (T44): restore `prereg/E3M.md` and `configs/e3_maps.yaml` from `b9c46bb`, and the case tables from their sources, as listed in [`docs/redactions.md`](docs/redactions.md)
