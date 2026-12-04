@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("statsmodels")
 pytest.importorskip("sklearn")
 _spec = importlib.util.spec_from_file_location(
-    "hans_e1_p4_analyse", Path(__file__).parent / "p4" / "scripts" / "analyse.py")
+    "hans_e1_p4_analyse", Path(__file__).resolve().parents[2] / "experiments/08_scaling_ablations/scripts/p4/scripts" / "analyse.py")
 an = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = an          # dataclasses need the module registered
 _spec.loader.exec_module(an)

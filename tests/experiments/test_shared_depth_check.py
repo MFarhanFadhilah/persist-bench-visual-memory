@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-_spec = importlib.util.spec_from_file_location("hans_e1_depth_check", Path(__file__).with_name("depth_check.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_depth_check", Path(__file__).resolve().parents[2] / "experiments/_shared/depth_check.py")
 dc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(dc)
 

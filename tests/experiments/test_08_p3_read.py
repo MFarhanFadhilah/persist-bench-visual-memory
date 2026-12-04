@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 pytest.importorskip("scipy")
-_spec = importlib.util.spec_from_file_location("hans_e1_p3_read", Path(__file__).with_name("p3_read.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_p3_read", Path(__file__).resolve().parents[2] / "experiments/08_scaling_ablations/scripts/p3_read.py")
 pr = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pr)
 

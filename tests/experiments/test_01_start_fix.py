@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-_spec = importlib.util.spec_from_file_location("hans_e1_start_fix", Path(__file__).with_name("start_fix.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_start_fix", Path(__file__).resolve().parents[2] / "experiments/01_case_selection/scripts/start_fix.py")
 sf = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sf)
 

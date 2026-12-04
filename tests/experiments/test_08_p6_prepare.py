@@ -7,10 +7,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-_spec = importlib.util.spec_from_file_location("hans_e1_p6_prepare", Path(__file__).with_name("p6_prepare.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_p6_prepare", Path(__file__).resolve().parents[2] / "experiments/08_scaling_ablations/scripts/p6/p6_prepare.py")
 pp = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pp)
-_cu_spec = importlib.util.spec_from_file_location("hans_e1_camera_units", pp.HANS_E1 / "camera_units.py")
+_cu_spec = importlib.util.spec_from_file_location("hans_e1_camera_units", pp.HANS_E1.parents[1] / "_shared" / "camera_units.py")
 cu = importlib.util.module_from_spec(_cu_spec)
 _cu_spec.loader.exec_module(cu)
 

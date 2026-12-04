@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-_spec = importlib.util.spec_from_file_location("hans_e1_start_check", Path(__file__).with_name("start_check.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_start_check", Path(__file__).resolve().parents[2] / "experiments/01_case_selection/scripts/start_check.py")
 sc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sc)
 

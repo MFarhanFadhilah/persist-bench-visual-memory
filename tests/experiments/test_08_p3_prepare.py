@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-_spec = importlib.util.spec_from_file_location("hans_e1_p3_prepare", Path(__file__).with_name("p3_prepare.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_p3_prepare", Path(__file__).resolve().parents[2] / "experiments/08_scaling_ablations/scripts/p3_prepare.py")
 pp = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pp)
 

@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")
-_spec = importlib.util.spec_from_file_location("hans_e1_ttm_loader", Path(__file__).with_name("ttm_loader.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_ttm_loader", Path(__file__).resolve().parents[2] / "experiments/08_scaling_ablations/scripts/ttm_loader.py")
 tl = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tl)
 

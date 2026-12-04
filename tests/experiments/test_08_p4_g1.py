@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 _spec = importlib.util.spec_from_file_location(
-    "hans_e1_p4_g1_track", Path(__file__).parent / "p4" / "scripts" / "g1_track.py")
+    "hans_e1_p4_g1_track", Path(__file__).resolve().parents[2] / "experiments/08_scaling_ablations/scripts/p4/scripts" / "g1_track.py")
 g1 = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = g1
 _spec.loader.exec_module(g1)

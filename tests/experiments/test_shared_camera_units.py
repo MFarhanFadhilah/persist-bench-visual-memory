@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-_spec = importlib.util.spec_from_file_location("hans_e1_camera_units", Path(__file__).with_name("camera_units.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_camera_units", Path(__file__).resolve().parents[2] / "experiments/_shared/camera_units.py")
 cu = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cu)
 

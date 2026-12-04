@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-NOTEBOOKS = sorted((ROOT / "notebooks").glob("*.ipynb"))
+NOTEBOOKS = sorted((ROOT / "experiments" / "02_attention_tracking" / "notebooks").glob("*.ipynb"))
 
 
 @pytest.mark.parametrize("path", NOTEBOOKS, ids=lambda p: p.name)
@@ -26,6 +26,6 @@ def test_the_notebook_is_valid_and_its_code_parses(path):
 
 
 def test_the_e3m_notebook_points_at_files_that_exist():
-    source = (ROOT / "notebooks" / "e3m_colab.ipynb").read_text()
+    source = (ROOT / "experiments" / "02_attention_tracking" / "notebooks" / "e3m_colab.ipynb").read_text()
     for rel in ("configs/e3_maps.yaml", "scripts/case_table_with_captions.py", "scripts/pod_setup.sh"):
         assert rel in source and (ROOT / rel).exists(), rel

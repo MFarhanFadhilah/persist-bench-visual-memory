@@ -7,11 +7,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-_spec = importlib.util.spec_from_file_location("hans_e1_draw_p6", Path(__file__).with_name("draw_p6.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_draw_p6", Path(__file__).resolve().parents[2] / "experiments/08_scaling_ablations/scripts/p6/draw_p6.py")
 dp = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(dp)
 _spec2 = importlib.util.spec_from_file_location("hans_e1_extract_used_uids",
-                                                Path(__file__).with_name("extract_used_uids.py"))
+                                                Path(__file__).resolve().parents[2] / "experiments/08_scaling_ablations/scripts/p6/extract_used_uids.py")
 ex = importlib.util.module_from_spec(_spec2)
 _spec2.loader.exec_module(ex)
 

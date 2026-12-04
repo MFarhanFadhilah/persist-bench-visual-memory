@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-_spec = importlib.util.spec_from_file_location("hans_e1_select_cases", Path(__file__).with_name("select_cases.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_select_cases", Path(__file__).resolve().parents[2] / "experiments/_shared/select_cases.py")
 sl = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sl)
 

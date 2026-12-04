@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-_spec = importlib.util.spec_from_file_location("hans_e1_e2c_read", Path(__file__).with_name("e2c_read.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_e2c_read", Path(__file__).resolve().parents[2] / "experiments/07_translation_downscaling/scripts/e2c_read.py")
 er = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(er)
 

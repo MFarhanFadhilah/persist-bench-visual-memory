@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-_spec = importlib.util.spec_from_file_location("hans_e1_build_e2c", Path(__file__).with_name("build_e2c_table.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_build_e2c", Path(__file__).resolve().parents[2] / "experiments/_shared/build_e2c_table.py")
 bt = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(bt)
 

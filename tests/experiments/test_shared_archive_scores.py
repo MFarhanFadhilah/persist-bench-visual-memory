@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-_spec = importlib.util.spec_from_file_location("hans_e1_archive_scores", Path(__file__).with_name("archive_scores.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_archive_scores", Path(__file__).resolve().parents[2] / "experiments/_shared/archive_scores.py")
 asc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(asc)
 

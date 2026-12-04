@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 _spec = importlib.util.spec_from_file_location(
-    "hans_e1_p4_case_geometry", Path(__file__).parent / "p4" / "scripts" / "case_geometry.py")
+    "hans_e1_p4_case_geometry", Path(__file__).resolve().parents[2] / "experiments/08_scaling_ablations/scripts/p4/scripts" / "case_geometry.py")
 cg = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cg)
 

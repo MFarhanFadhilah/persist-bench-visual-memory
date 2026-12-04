@@ -3,7 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-_spec = importlib.util.spec_from_file_location("hans_e1_e2_read", Path(__file__).with_name("e2_read.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_e2_read", Path(__file__).resolve().parents[2] / "experiments/_shared/e2_read.py")
 er = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(er)
 

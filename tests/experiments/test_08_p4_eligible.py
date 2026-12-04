@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 _spec = importlib.util.spec_from_file_location(
-    "hans_e1_p4_eligible", Path(__file__).parent / "p4" / "scripts" / "eligible.py")
+    "hans_e1_p4_eligible", Path(__file__).resolve().parents[2] / "experiments/08_scaling_ablations/scripts/p4/scripts" / "eligible.py")
 el = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(el)
 

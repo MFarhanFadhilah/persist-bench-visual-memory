@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-_spec = importlib.util.spec_from_file_location("hans_e1_e2_diag", Path(__file__).with_name("e2_diag.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_e2_diag", Path(__file__).resolve().parents[2] / "experiments/_shared/e2_diag.py")
 dg = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(dg)
 

@@ -12,7 +12,7 @@ from vmem.config import load_config
 from vmem.data.cases import load_cases
 from vmem.experiments.run import REPO_ROOT, expand_jobs, output_dir
 
-HERE = Path(__file__).parent
+HERE = Path(__file__).resolve().parents[2] / "experiments/_shared"
 _spec = importlib.util.spec_from_file_location("hans_e1_step4", HERE / "step4.py")
 step4 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(step4)
@@ -21,7 +21,7 @@ UID = "Travel_Events_6qYUTQMay3Q_0000132_obj_0002"
 
 @pytest.fixture
 def jobs(tmp_path):
-    cfg = load_config(HERE / "step4.yaml", [f"paths.persist_root={tmp_path}"])
+    cfg = load_config(Path(__file__).resolve().parents[2] / "configs" / "step4.yaml", [f"paths.persist_root={tmp_path}"])
     cases = load_cases(REPO_ROOT / cfg["cases"]["table"], str(tmp_path), uids=cfg["cases"]["uids"])
     return cfg, expand_jobs(cfg, cases)
 

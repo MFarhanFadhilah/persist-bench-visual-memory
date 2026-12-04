@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-_spec = importlib.util.spec_from_file_location("hans_e1_tower", Path(__file__).with_name("tower.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_tower", Path(__file__).resolve().parents[2] / "experiments/_shared/tower.py")
 tower = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tower)
 

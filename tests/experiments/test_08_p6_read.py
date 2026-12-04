@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-_spec = importlib.util.spec_from_file_location("hans_e1_p6_read", Path(__file__).with_name("p6_read.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_p6_read", Path(__file__).resolve().parents[2] / "experiments/08_scaling_ablations/scripts/p6/p6_read.py")
 rd = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rd)
 P3 = rd.P3

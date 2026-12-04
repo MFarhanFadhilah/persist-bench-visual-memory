@@ -3,7 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-_spec = importlib.util.spec_from_file_location("hans_e1_p5_read", Path(__file__).with_name("p5_read.py"))
+_spec = importlib.util.spec_from_file_location("hans_e1_p5_read", Path(__file__).resolve().parents[2] / "experiments/08_scaling_ablations/scripts/p5/p5_read.py")
 pr = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pr)
 
