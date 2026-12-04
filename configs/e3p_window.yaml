@@ -1,0 +1,44 @@
+# E3P, amendment 2: the x0.1794 camera in a window of blocks only. Pre-registration: prereg/E3P.md, amendment 2.
+#
+# The sweep (configs/e3p_camera_patch.yaml) put the switch at blocks 9-11: x0.1794 in blocks 0-8 is not enough,
+# 0-11 is, 9-29 is, 15-29 is not. Here the patched camera goes to a window only, every other block keeps the run's
+# x1.0 camera: win_b09-14 asks whether the window alone is enough, the two halves which part carries it, and
+# ex_b09-14 (x0.1794 everywhere except 9-14) whether the window is needed. Seeds 1 and 2, the two seeds where the
+# pair holds; the pair's ends (baseline, units) are the E3P clips already made at the same code (vmem/ unchanged since
+# d61aebb). Same settings as configs/e3p_camera_patch.yaml: step-10 previews, both CFG passes, every step.
+inherit: base.yaml
+experiment: E3P
+
+cases:
+  table: data/cases/dev.csv          # run with --set cases.table=<the E3 case table> (~/e3r_cases.csv), as E3M-E3D
+  uids:
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # E3M lost
+
+seeds: [1, 2]
+
+conditions:
+  - name: win_b09-14                 # x0.1794 in blocks 9-14 only
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [9, 10, 11, 12, 13, 14], steps: all, branches: [cond, uncond]}}}
+  - name: win_b09-11                 # x0.1794 in blocks 9-11 only
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794, blocks: [9, 10, 11],
+                                  steps: all, branches: [cond, uncond]}}}
+  - name: win_b12-14                 # x0.1794 in blocks 12-14 only
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794, blocks: [12, 13, 14],
+                                  steps: all, branches: [cond, uncond]}}}
+  - name: ex_b09-14                  # x0.1794 everywhere except blocks 9-14 (they keep x1.0)
+    override: {hooks: {ablation: {mode: swap_camera, camera_translation_scale: 0.1794,
+                                  blocks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
+                                           27, 28, 29], steps: all, branches: [cond, uncond]}}}
+
+hooks:
+  tweedie:
+    steps: [10]
+    stop_after: 10                   # 11 of 50 steps; the video is the step-10 clean-video estimate
+
+compute:                             # the L4 as measured in E3P (8.7 min per step-10 preview)
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85
+  est_minutes_per_clip: 34.0
+  vae_minutes: 1.9
+  max_usd: 1.50
