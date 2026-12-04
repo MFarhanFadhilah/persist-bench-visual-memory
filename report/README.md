@@ -1,7 +1,12 @@
 # Final report (CS5787)
 
 `main.tex` + `refs.bib` + `figures/`, in the ACM `acmart` class (`sigconf,nonacm`, two-column), matching
-the team's section drafts. Build (TeX Live; no latexmk needed):
+the team's section drafts.
+
+**This branch's `report/` is the only copy to edit.** Other copies (a local, gitignored `report/` folder,
+Overleaf, earlier PDF builds) are not kept in step with it ([T58](../TODO.md)).
+
+Build (TeX Live; no latexmk needed):
 
 ```bash
 cd report && pdflatex main && bibtex main && pdflatex main && pdflatex main
