@@ -57,6 +57,7 @@
 \authornotemark[1]
 \affiliation{\department{NetID: sh2769}\institution{Cornell Tech}\city{New York}\state{NY}\country{USA}}
 \renewcommand{\shortauthors}{Fadhilah, Jeong and Hong}
+\settopmatter{printfolios=true}  % page numbers (course submission; ACM camera-ready omits them)
 
 \begin{document}
 
@@ -83,15 +84,13 @@ camera alone can partly correct.
 \begin{teaserfigure}
   \centering
   \includegraphics[width=\textwidth]{figures/fig_downscale_qualitative.pdf}
-  \caption{Frames from the input video, the reference view, baseline \RCM{} with the requested camera
-  ($\times1.0$), and our training-free intervention, which scales the requested translation by a factor of 0.1794
-  (Section~\ref{sec:downscaling}), for a dam tower that \RCM{} loses. The input camera turns away from
-  the tower, which leaves the input view at video frame~60, while the reference view keeps it in frame.
-  The baseline renders the tower at frame~0 but carries it away from $\Oref$ by video frame~32; with
-  downscaling, the tower stays near $\Oref$ throughout, including the frames in which it is absent from
-  the input.
-  Dashed orange: $\Oref$, where the tower should be; blue: SAM~2 track of the generated tower; IoU:
-  their pixel overlap. Seed~1, step-10 previews; Section~\ref{sec:results} reports every seed.}
+  \caption{Downscaling the camera translation keeps an object in place after it leaves the input view.
+  The input camera turns away from a dam tower, which leaves the input view at video frame~60. With the
+  requested camera ($\times1.0$), \RCM{} renders the tower but carries it away from where it should be
+  ($\Oref$) by frame~32. Scaling the requested translation by 0.1794 (ours; Section~\ref{sec:downscaling})
+  keeps it near $\Oref$ throughout, including the hidden frames. Dashed orange: $\Oref$, from the
+  reference view; blue: SAM~2 track of the generated tower; IoU: their overlap. Seed~1, step-10
+  previews; all seeds in Section~\ref{sec:results}.}
   \label{fig:teaser}
 \end{teaserfigure}
 
@@ -263,9 +262,9 @@ text prompt from the input video alone. Appendix~\ref{app:data} gives the detail
 
 \begin{table}[t]
   \centering
-  \caption{\RCM{} object permanence and motion continuity on \PB{} (\%), from the per-case scores
-  (tier-B judge; Section~\ref{sec:evaluation}). Hidden-frame continuity is averaged over the cases in which the object is tracked (833
-  static, 661 dynamic and 1,494 in all).}
+  \caption{\RCM{} object permanence and motion continuity on \PB{} (\%; tier-B judge,
+  Section~\ref{sec:evaluation}). Hidden-frame continuity is averaged over the cases in which the object is
+  tracked (833 static, 661 dynamic, 1,494 in all).}
   \label{tab:rcm-permanence}
   \setlength{\tabcolsep}{4.5pt}
   \begin{tabular}{lcccc}
@@ -310,9 +309,9 @@ attention. Frame indices refer to latent frames unless stated otherwise.
 \begin{figure}[t]
   \centering
   \resizebox{\linewidth}{!}{\input{figures/recammaster_arch.tex}}
-  \caption{One \RCM{} transformer block. Tokens of the input and generated videos are joined into one
-  sequence; the requested camera is added as one vector per latent frame; 3D self-attention is the
-  only path from the input video to the generated one.}
+  \caption{Self-attention is the only path from the input video to the generated one. In each \RCM{}
+  transformer block, input and generated tokens are joined into one sequence, and the requested camera
+  is added as one vector per latent frame.}
   \label{fig:arch}
 \end{figure}
 
@@ -404,10 +403,9 @@ Figure~\ref{fig:trackmaps} shows the contrast with the lost case.
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_tracking_maps.pdf}
-  \caption{Attention maps from the hidden frames' $\Oref$ tokens to five input frames, at block~18 and
-  step~10. Yellow: input tokens receiving high attention; white outline: the input object. In the
-  retained case, attention lands on the building wherever it is in each frame; in the lost case, it
-  is scattered and does not follow the tower.}
+  \caption{A retained object's attention follows the input object; a lost object's does not. Attention
+  from the hidden frames' $\Oref$ tokens to five input frames (latent frames 0--12; block~18, step~10).
+  Yellow: input tokens receiving high attention; white outline: the input object.}
   \label{fig:trackmaps}
 \end{figure}
 
@@ -445,12 +443,11 @@ applies while the object is visible, and is in place from the first denoising st
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_following_by_block.pdf}
-  \caption{Following ratio $\Phi$ per transformer block, for attention from the hidden frames to the
-  input video (step~10, log scale). $\Phi = 1$: attention stays at fixed screen positions; $\Phi > 1$:
-  it follows the input object from frame to frame. Solid blue: the retained case's hidden object
-  ($\Oref$ tokens), which tracks the input object from block~6 and strongly from block~10. Dashed blue:
-  background tokens of the same hidden frames, which do not. Orange: the lost case's $\Oref$ tokens,
-  where the tower should appear, which do not track it either.}
+  \caption{Tracking emerges in the early-to-middle blocks and only for a retained object. Following ratio
+  $\Phi$ per transformer block, for attention from the hidden frames to the input video (step~10, log
+  scale); $\Phi = 1$: attention fixed on the screen, $\Phi > 1$: attention follows the input object.
+  Solid blue: the retained object ($\Oref$ tokens), tracking from block~6 and strongly from block~10;
+  dashed blue: background tokens of the same frames; orange: the lost case's $\Oref$ tokens.}
   \label{fig:following}
 \end{figure}
 
@@ -486,7 +483,7 @@ controlled scenes (Section~\ref{sec:offset}) and across the archive (Section~\re
 Tracking the tower in the generated video with SAM~2 shows why the lost case's attention misses
 $\Oref$: the tower is not there. \RCM{} renders it clearly, but from frame~1 onward the tower slides to
 the right, leaves $\Oref$ entirely by frame~6, and leaves the image during the hidden frames (seed~0;
-Figure~\ref{fig:teaser}, third row, shows the same behaviour at seed~1). The retained building, by contrast, stays near its requested
+Figure~\ref{fig:teaser}, second row, shows the same behaviour at seed~1). The retained building, by contrast, stays near its requested
 position throughout.
 
 To find what drives this motion, we examined the rotation and the translation of the requested camera
@@ -532,15 +529,14 @@ moved as though it were much closer (Figure~\ref{fig:parallax}).
   {\footnotesize (a) Effect of a camera turn and a sideways camera move on the image}\\[8pt]
   \input{figures/depth_evidence.tex}\\[2pt]
   {\footnotesize (b) Measured displacement and archive regression}
-  \caption{Camera motion and on-screen displacement: the geometry, then the data. (a) Top view of a
-  camera and two static points, and the image it sees. A turn $\Delta\theta$ shifts near and far points
-  alike; a sideways move $T$ shifts a point by $fT/Z$ (Equation~\eqref{eq:parallax}), so the near point
-  moves and the far point barely does. (b) Left: under a 4-unit sideways offset, the geometric prediction
-  falls from 29 tokens for the near tree to 0.5 for the distant dam tower, whereas \RCM{}'s attention
-  shifts all three scenes by 3.6--11 tokens (log axes; median over tokens, range over blocks; Table~\ref{tab:offset},
-  Section~\ref{sec:offset}). Right: odds ratio of losing the hidden object per doubling of the requested
-  path and per 30\textdegree{} of camera turn, from a logistic regression over 625 static archive cases
-  (tier~B judge; 95\% video-bootstrap intervals). A longer path raises \RCM{}'s loss but not GEN3C's;
+  \caption{Translation, unlike rotation, depends on depth, and \RCM{} does not account for it. (a) A
+  turn $\Delta\theta$ shifts near and far points alike; a sideways move $T$ shifts a point by $fT/Z$
+  (Equation~\eqref{eq:parallax}), so the near point moves and the far point barely does. (b) Left:
+  under a 4-unit sideways offset, geometry predicts 29 tokens for the near tree and 0.5 for the distant
+  dam tower, yet \RCM{}'s attention shifts all three scenes by 3.6--11 tokens (log axes; median over
+  tokens, range over blocks; Table~\ref{tab:offset}). Right: odds ratio of losing the hidden object per
+  doubling of the requested path and per 30\textdegree{} of turn, over 625 static archive cases (tier-B
+  judge; 95\% video-bootstrap intervals): path length raises \RCM{}'s loss but not GEN3C's, while
   turning raises both alike (Section~\ref{sec:pathlength}).}
   \label{fig:parallax}
 \end{figure}
@@ -577,9 +573,8 @@ accounting for scene depth.
 
 \begin{table}[t]
   \centering
-  \caption{On-screen displacement (tokens) under a 4-unit sideways camera offset at step 10.
-  Depth in pose units. Geometry: displacement predicted by Equation~\eqref{eq:parallax} at the scene's
-  measured depth.
+  \caption{On-screen displacement (tokens) under a 4-unit sideways camera offset at step~10. Depth in pose
+  units. Geometry: displacement predicted by Equation~\eqref{eq:parallax} at the scene's measured depth.
   \RCM{}: displacement of the attention-weighted input position, median over tokens, range over
   blocks.}
   \label{tab:offset}
@@ -623,10 +618,10 @@ separates \RCM{} from a renderer with explicit geometry.
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_path_quartiles.pdf}
-  \caption{Share of the 1,903 archive cases in which each model retains the hidden object (hidden
-  permanence $\ge 0.5$), by quartile of the requested camera path length (pooled quartiles). \RCM{}'s
-  retention falls with path length, most sharply in the longest quartile for static scenes; GEN3C's,
-  under the same cameras, does not.}
+  \caption{\RCM{} loses more objects as the requested camera path grows; GEN3C does not. Share of the
+  1,903 archive cases in which each model retains the hidden object (hidden permanence $\ge 0.5$), by
+  quartile of requested path length (pooled quartiles). The fall is sharpest in the longest quartile for
+  static scenes.}
   \label{fig:quartiles}
 \end{figure}
 
@@ -711,10 +706,10 @@ building with a curved roof (10--25 units, forward), for example, went from a hi
 
 \begin{table}[t]
   \centering
-  \caption{Downscaling screens (step-10 previews): correctly placed failure generations, correctly
-  placed retained generations, and the retained cases' mean hidden IoU. Pilot: 5 failure cases and 1
-  retained case $\times$ 3 seeds. Balanced: 12 failure and 6 retained cases $\times$ 2 seeds.
-  Forward-only (Fwd.-only) scaling is an ablation (Section~\ref{sec:ablation-direction}).}
+  \caption{Downscaling screens (step-10 previews): correctly placed failure and retained generations, and
+  the retained cases' mean hidden IoU. Pilot: 5 failure and 1 retained case $\times$ 3 seeds; balanced:
+  12 failure and 6 retained cases $\times$ 2 seeds. Forward-only (Fwd.-only) scaling is an ablation
+  (Section~\ref{sec:ablation-direction}).}
   \label{tab:balanced}
   \footnotesize
   \setlength{\tabcolsep}{3pt}
@@ -736,10 +731,10 @@ building with a curved roof (10--25 units, forward), for example, went from a hi
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{figures/fig_rescued.pdf}
-  \caption{Frames from two balanced-screen failure cases under the requested camera, the downscaled
-  camera ($\times0.1794$, outlined in blue) and the reference view. The first frame is the same in all
-  three; at a late frame the object has disappeared with the requested camera but is still in place
-  with the downscaled camera (step-10 previews).}
+  \caption{Downscaling recovers objects that the requested camera loses. Two balanced-screen failure
+  cases under the requested camera, the downscaled camera ($\times0.1794$, outlined in blue) and the
+  reference view: the first frame is shared, and at a late frame the object is gone with the requested
+  camera but in place with the downscaled one (step-10 previews).}
   \label{fig:rescued}
 \end{figure}
 
@@ -841,9 +836,9 @@ still place it in the wrong position.
 
 \begin{table}[t]
   \centering
-  \caption{Scaled camera ($\times0.1794$) supplied to a subset of blocks, with the requested camera in
-  the remaining blocks. Lost case, seed~1, step-10 previews; Figure~\ref{fig:app-blocks} shows every
-  condition and seed~2.}
+  \caption{Block-wise camera substitution: the scaled camera ($\times0.1794$) in a subset of blocks and the
+  requested camera elsewhere. Lost case, seed~1, step-10 previews; Figure~\ref{fig:app-blocks} shows
+  every condition and seed~2.}
   \label{tab:blockscale}
   \small
   \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xc@{}}
@@ -999,16 +994,13 @@ At inference, a model that already tracks objects across views may need explicit
 part it cannot infer: rendering rotation with the model and applying translation through depth is the
 direction we pursue next.
 
-\paragraph{Author contributions.} Muhammad Farhan Fadhilah designed the evaluation protocol and prepared the cases,
-proposed the translation hypothesis, and conducted the camera-geometry analysis, the archive and depth
-analyses and the downscaling experiments (Sections~\ref{sec:setup}, \ref{sec:geometry}, \ref{sec:pathlength}, \ref{sec:downscaling} and
-\ref{sec:ablation-direction}--\ref{sec:percase}). Jiwon Jeong conducted the attention analysis, the
-knockout and attention-boosting experiments, the depth test, the block-wise camera substitution and its
-block-window ablation, and the rotation-only and geometric-translation experiments (Sections~\ref{sec:attention}, \ref{sec:carried},
-\ref{sec:offset}, \ref{sec:blocks-scale} and \ref{sec:future}). Shifeng Hong carried out the
-residual-stream and head-level analysis (Section~\ref{sec:future}). All three
-authors contributed to writing the report. The work was carried out with the assistance of Claude
-(Anthropic).
+\paragraph{Author contributions.} M.\,F.~Fadhilah prepared the cases and evaluation and ran the camera-geometry,
+archive, depth and downscaling experiments (Sections~\ref{sec:data}--\ref{sec:evaluation}, \ref{sec:carried}--\ref{sec:geometry},
+\ref{sec:pathlength}, \ref{sec:downscaling}, \ref{sec:ablation-direction}--\ref{sec:percase}). J.~Jeong ran
+the attention, knockout, boosting, depth-test, block-wise, rotation-only and reprojection experiments
+(Sections~\ref{sec:attention}, \ref{sec:carried}, \ref{sec:offset}, \ref{sec:blocks-scale},
+\ref{sec:future}). S.~Hong ran the residual-stream and head-level analyses (Section~\ref{sec:future})
+and designed the block-18 and blocks 15--20 conditions (Section~\ref{sec:blocks-scale}). All authors wrote the report.
 
 \paragraph{Reproducibility.} Every generation records its seed, case, condition, configuration hash,
 repository commit and \RCM{} commit. Case tables, analysis code and pre-registrations, where they exist, are kept in the project's private
@@ -1038,9 +1030,9 @@ Sections~\ref{sec:misplaced} and~\ref{sec:downscaling} show that many are not.
 
 \begin{table}[H]
   \centering
-  \caption{Case pools, defined by \RCM{}'s per-case permanence in the benchmark's own run: in
-  visible frames (at least 0.8 required) and in hidden frames (1: kept in every hidden frame; 0: lost
-  in every one). Entries are numbers of cases, with distinct source videos in parentheses.}
+  \caption{Case pools, by \RCM{}'s per-case permanence in the benchmark's own run: visible frames (at
+  least 0.8 required) and hidden frames (1: kept in every hidden frame; 0: lost in every one). Numbers
+  of cases, with distinct source videos in parentheses.}
   \label{tab:pools}
   \small
   \begin{tabular}{@{}llcc@{}}
@@ -1158,26 +1150,24 @@ All frames are step-10 previews, decoded from the model's estimate of the finish
 \begin{figure*}[p]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_app_depth.jpg}
-  \caption{The depth test (Section~\ref{sec:offset}) at video frame~32: each scene's own footage as
-  input, and \RCM{}'s generation with no offset and with sideways (to the right) and forward offsets of
-  0.5 to 4 pose units (seed~0). Dashed orange: the object's position in the input footage. Under correct
-  geometry, the offset moves the near tree far more than the distant dam tower; \RCM{} moves all three
-  scenes by similar amounts (Table~\ref{tab:offset}). Even with no offset, the generations depart from the
-  input (median displacement of 115, 43 and 171 pixels for the near, middle and far scenes), so each
-  offset is compared with the no-offset generation rather than with the input.}
+  \caption{\RCM{} moves near and far scenes by similar amounts under the same camera offset. The depth
+  test (Section~\ref{sec:offset}) at video frame~32: each scene's own footage as input, and \RCM{}'s
+  generation with no offset and with sideways (to the right) and forward offsets of 0.5 to 4 pose units
+  (seed~0). Dashed orange: the object's position in the input footage. Even with no offset the
+  generations depart from the input (median 115, 43 and 171 pixels for the near, middle and far scenes),
+  so each offset is compared with the no-offset generation.}
   \label{fig:app-depth}
 \end{figure*}
 
 \begin{figure*}[p]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_app_downscale.jpg}
-  \caption{Frames of the lost dam tower with the requested camera ($\times1.0$) and with its translation
-  downscaled ($\times0.1794$), at seeds 1 and 2 (Section~\ref{sec:results} reports seed~0). The layout is that of Figure~\ref{fig:teaser}, whose seed-1 rows are repeated
-  here (IoUs may differ by 0.01 because the tracks were recomputed). At both seeds the requested camera
-  carries the tower away from $\Oref$ by video frame~32, whereas the downscaled camera keeps it near
-  $\Oref$ into the hidden frames; at seed~2 it drifts further by video frame~80 (IoU 0.16 in that
-  frame). Dashed orange: $\Oref$,
-  where the tower should be; blue: SAM~2 track of the generated tower; IoU: their pixel overlap.}
+  \caption{Downscaling keeps the lost tower near $\Oref$ at both seeds shown. The lost dam tower with the
+  requested camera ($\times1.0$) and the downscaled camera ($\times0.1794$) at seeds 1 and 2, with the
+  reference view (Section~\ref{sec:results} reports seed~0). The requested camera carries the tower away
+  from $\Oref$ by video frame~32; the downscaled camera keeps it near $\Oref$ into the hidden frames,
+  drifting at seed~2 by video frame~80 (IoU 0.16 in that frame). Dashed orange: $\Oref$; blue: SAM~2
+  track of the generated tower; IoU: their overlap.}
   \label{fig:app-downscale}
 \end{figure*}
 
@@ -1185,15 +1175,13 @@ All frames are step-10 previews, decoded from the model's estimate of the finish
   \centering
   \includegraphics[width=\textwidth]{figures/fig_app_blocks.jpg}
   \caption{Every block-wise camera substitution on the lost dam tower (Section~\ref{sec:blocks-scale}),
-  one condition per row. Left: the blocks that receive the downscaled camera ($\times0.1794$, dark); the
-  others receive the requested camera. The dashed box marks blocks 9--14 and the triangle block~18.
-  Right: video frames 48 (the tower still visible in the input) and 72 (after it has left the input
-  view) at seeds 1 and 2; only six conditions were run at seed~2. Labels give the hidden-frame IoU with
-  $\Oref$ and whether the tower is in place (\checkmark: present in at least half of the hidden frames,
-  with IoU $\ge 0.15$). At seed~1, scaling blocks 9--14 alone keeps the tower in place, as does every
-  prefix that reaches block~11, while scaling only blocks 15--29, which include block~18, does not; at
-  seed~2, of the six conditions shown, only scaling every block does. Dashed orange: $\Oref$; blue: SAM~2 track of the generated
-  tower.}
+  one condition per row. Left: blocks given the downscaled camera ($\times0.1794$, dark), the requested
+  camera elsewhere; dashed box: blocks 9--14; triangle: block~18. Right: video frames 48 (tower still in
+  the input) and 72 (hidden) at seeds 1 and 2; six conditions were run at seed~2. Labels give the
+  hidden-frame IoU with $\Oref$ and whether the tower is in place (\checkmark: present in at least half of
+  the hidden frames with IoU $\ge 0.15$). Scaling blocks 9--14 keeps the tower in place at seed~1, as does
+  every prefix reaching block~11, while scaling blocks 15--29 does not; at seed~2, scaling every block
+  does. Dashed orange: $\Oref$; blue: SAM~2 track.}
   \label{fig:app-blocks}
 \end{figure*}
 

@@ -1,8 +1,8 @@
 """Figures for the final report, rebuilt from the underlying data (CPU only, no new generations).
 
     fig_downscale_qualitative   the lost dam tower at the requested camera (x1.0) and with the translation
-                                downscaled (x0.1794), seed 1, step-10 previews (E3P baseline / units), next to the
-                                input video and the reference view; O_ref and the SAM 2 track of the output outlined.
+                                downscaled (x0.1794, "ours", boxed), seed 1, step-10 previews (E3P baseline / units),
+                                under the input video; O_ref and the SAM 2 track of the output outlined.
     fig_following_by_block      following ratio Phi per block, step 10 (data/following_by_block.json).
     fig_path_quartiles          share of archive cases with hidden permanence >= 0.5, by quartile of requested path
                                 length (pooled quartiles), ReCamMaster vs GEN3C (p4/archive_camera_paths_scored.csv).
@@ -15,7 +15,7 @@
 Inputs come from the environment so the script runs on any machine that holds the results:
     PB_CASE_DIR   prepared case folder of Film_Animation_vwTFMeeFads_0000017_obj_0003
                   (source.mp4, reference.mp4, reference_mask.npz)          default ~/pb_prepared/static/<uid>
-    E3M_RESULTS   results root with outputs/E3P and p4/g1_masks            default ~/e3m_results
+    E3M_RESULTS   results root with outputs/E3P and output_masks            default ~/e3m_results
     DECK_PPTX     the final presentation                                  default report/Final Project Presentation.pptx
 
     python report/figures/scripts/make_figures.py
@@ -86,11 +86,11 @@ def crop_mask(mask: np.ndarray) -> np.ndarray:
     return mask[ys][:, xs]
 
 
-def sam_track(condition: str) -> dict[int, np.ndarray]:
-    z = np.load(RES / "p4" / "g1_masks" / f"E3P_{condition}_{UID}_s{SEED}.npz")
+def sam_track(condition: str) -> np.ndarray:
+    """SAM 2 track of the generated tower, all 81 video frames (the same files as the appendix figures)."""
+    z = np.load(RES / "output_masks" / f"e3p_{condition}_s{SEED}.npz")
     shape = tuple(z["shape"])
-    m = np.unpackbits(z["masks"])[: np.prod(shape)].reshape(shape).astype(bool)
-    return {int(f): m[i] for i, f in enumerate(z["video_frames"])}
+    return np.unpackbits(z["masks"])[: np.prod(shape)].reshape(shape).astype(bool)
 
 
 def iou(a: np.ndarray, b: np.ndarray) -> float:
@@ -106,19 +106,17 @@ def outline(ax, mask: np.ndarray, color: str, ls: str) -> None:
 
 def fig_downscale() -> dict:
     src = read_video(CASE / "source.mp4")
-    ref = read_video(CASE / "reference.mp4")
     ref_mask = np.load(CASE / "reference_mask.npz")["masks"]
     gen = {c: read_video(RES / "outputs" / "E3P" / c / f"{UID}_s{SEED}" / "video.mp4") for c in ("baseline", "units")}
     track = {c: sam_track(c) for c in gen}
 
     rows = [("Input\nvideo", src, None),
-            ("Reference\n(ground truth)", ref, None),
-            ("Requested\n×1.0", gen["baseline"], "baseline"),
-            ("Downscaled\n×0.1794", gen["units"], "units")]
+            ("Requested\ncamera ×1.0", gen["baseline"], "baseline"),
+            ("Ours:\ndownscaled\n×0.1794", gen["units"], "units")]
     numbers = {}
-    fig, axes = plt.subplots(len(rows), len(FRAMES), figsize=(7.0, 2.95),
-                             gridspec_kw={"wspace": 0.03, "hspace": 0.06, "left": 0.105, "right": 0.998,
-                                          "top": 0.875, "bottom": 0.07})
+    fig, axes = plt.subplots(len(rows), len(FRAMES), figsize=(7.0, 2.35),
+                             gridspec_kw={"wspace": 0.03, "hspace": 0.06, "left": 0.115, "right": 0.998,
+                                          "top": 0.85, "bottom": 0.12})
     for r, (label, video, cond) in enumerate(rows):
         for c, f in enumerate(FRAMES):
             ax = axes[r, c]
@@ -128,7 +126,7 @@ def fig_downscale() -> dict:
             for s in ax.spines.values():
                 s.set_visible(False)
             o_ref = crop_mask(ref_mask[f])
-            if r >= 1:
+            if cond is not None:
                 outline(ax, o_ref, ORANGE, (0, (3, 1.5)))
             if cond is not None:
                 outline(ax, track[cond][f], BLUE, "-")
@@ -137,15 +135,22 @@ def fig_downscale() -> dict:
                 ax.text(0.97, 0.06, f"IoU {v:.2f}", transform=ax.transAxes, ha="right", va="bottom", fontsize=6.5,
                         color=INK, bbox=dict(boxstyle="round,pad=0.18", fc="white", ec="none", alpha=0.85))
             if r == 0:
-                ax.set_title(f"frame {f}", fontsize=7, color=INK2, pad=2)
+                ax.set_title(f"video frame {f}", fontsize=7, color=INK2, pad=2)
             if c == 0:
-                ax.text(-0.06, 0.5, label, transform=ax.transAxes, ha="right", va="center", fontsize=7, color=INK)
+                ours = cond == "units"
+                ax.text(-0.06, 0.5, label, transform=ax.transAxes, ha="right", va="center", fontsize=7,
+                        color=INK, fontweight="bold" if ours else "normal")
+
+    # A frame around our row.
+    p0, p1 = axes[-1, 0].get_position(), axes[-1, -1].get_position()
+    fig.add_artist(plt.Rectangle((p0.x0 - 0.004, p0.y0 - 0.012), p1.x1 - p0.x0 + 0.006, p0.y1 - p0.y0 + 0.024,
+                                 transform=fig.transFigure, fill=False, lw=1.3, ec=INK))
 
     # Bracket over the frames in which the tower is no longer in the input view.
     hidden = [c for c, f in enumerate(FRAMES) if f >= HIDDEN_FROM]
     x0 = axes[0, hidden[0]].get_position().x0
     x1 = axes[0, hidden[-1]].get_position().x1
-    y = axes[0, 0].get_position().y1 + 0.075
+    y = axes[0, 0].get_position().y1 + 0.085
     fig.add_artist(plt.Line2D([x0, x1], [y, y], color=INK2, lw=0.8, transform=fig.transFigure))
     for x in (x0, x1):
         fig.add_artist(plt.Line2D([x, x], [y, y - 0.015], color=INK2, lw=0.8, transform=fig.transFigure))

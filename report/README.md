@@ -20,7 +20,8 @@ entry was checked against arXiv and, where published, the venue's proceedings (D
 
 `figures/fig_downscale_qualitative.pdf` (Figure 1) and `figures/fig_following_by_block.pdf` (Figure 4) are
 built by `figures/scripts/make_figures.py` (CPU only, needs `opencv-python` and `matplotlib`). Figure 1 reads the
-lost-tower case media (`PB_CASE_DIR`) and the E3P step-10 previews and SAM 2 masks (`E3M_RESULTS`); Figure 4
+lost-tower case media (`PB_CASE_DIR`), the E3P step-10 previews and their SAM 2 tracks
+(`$E3M_RESULTS/output_masks`, the same files as the appendix figures); Figure 4
 reads `figures/data/following_by_block.json`, whose `_source` field says where the values come from. The
 script also writes the numbers drawn in the figures to `figures/data/figure_numbers.json`.
 
