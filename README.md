@@ -36,6 +36,17 @@ hidden. We find that lost objects are mostly **displaced, not forgotten**:
 
 ## 🔎 Findings → code
 
+The four headline claims (the TL;DR), each linked to its folder:
+
+| Claim (number from the report) | § | Slide | Folder | Registered? | Author |
+|---|---|---|---|---|---|
+| Retained objects are tracked: Φ about 6 at block 10, 10.0 at block 18; the block-18 knockout keeps at least 98% of the object (SSIM 0.88 / 0.70 vs 0.94) | 4.1–4.2 | 10–13 | [02](experiments/02_attention_tracking/), [03](experiments/03_block18_knockout/) | pre-registered (E3M, E3K); Φ exploratory | Jiwon |
+| No depth: predicted 29 / 0.5 tokens vs a similar 4–11 tokens; ρ = −0.45 (ReCamMaster) vs ρ = +0.006 (GEN3C) | 5.3–5.4 | 17 | [05](experiments/05_depth_test/), [06](experiments/06_path_length_archive/) | E3O pre-registered; path length exploratory | Jiwon, Hans |
+| Downscaling: s = 2.0 / 11.146 = 0.1794; 4 / 24 → 8 / 24; 8 / 8 / 2 per case | 6 | 5, 19 | [07](experiments/07_translation_downscaling/) | pre-registered; verdict "no setting passes" | Hans |
+| Placement in blocks 9–14: hidden IoU 0.41; no effect at block 18 | 7.4 | 20, 21 | [09](experiments/09_blockwise_camera/) | pre-registered (E3P; seed caveat, T51) | Jiwon, Shifeng |
+
+<details><summary>All findings → code (15)</summary>
+
 | Claim (number from the report) | § | Slide | Folder | Pre-registration | Registered? | Author |
 |---|---|---|---|---|---|---|
 | 34 cases drawn with seed 5787; permanence 93.50 visible → 57.55 hidden (Table 1) | 3.1 | 6 | [01](experiments/01_case_selection/) | [rules](data/cases/README.md) | rules fixed before generation | Hans |
@@ -53,6 +64,8 @@ hidden. We find that lost objects are mostly **displaced, not forgotten**:
 | Object direction: 5–140 of the 1,536 channels, 0.48 at block 17; block-18 heads 5, 8 and 11 | 8.2 | — | [10](experiments/10_residual_stream/) | none | exploratory | Shifeng |
 | Removing the direction at blocks 12–23 erased the whole scene | 8.2 | — | [10c](experiments/10_residual_stream/e3u_direction_removal/) | [E3U](prereg/E3U.md) | pre-registered; rule not met | Shifeng |
 | Future direction, preliminary: rotation by the model, translation by geometry ("four cases at one seed") | 8.2 | 22 | [11](experiments/11_geometry_translation/) | [E3W](prereg/E3W.md) | pre-registered | Jiwon |
+
+</details>
 
 Every pre-registration, with its anchors and report sections: [`prereg/README.md`](prereg/README.md).
 
