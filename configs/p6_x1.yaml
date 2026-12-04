@@ -3,7 +3,7 @@
 # Runbook: p6/p6_runpod.md (p6_runpod.sh; RunPod A100, 3 blocks by slot, both arms of a block in one session). Read-out:
 # p6/p6_read.py. Tables: p6/p6_prepare.py. As p5/p5_x1.yaml, without stop_after.
 # The case table and the block's uids are given with --set cases.table=... cases.uids=[...]
-inherit: ../../../configs/base.yaml     # kept in notebooks/hans_e1/ so Phase 6 touches only notebooks/
+inherit: base.yaml
 experiment: hans_e1_ttm_p6
 
 model:

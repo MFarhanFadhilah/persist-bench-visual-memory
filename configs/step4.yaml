@@ -9,7 +9,7 @@
 #
 # Run with --set cases.table=<captioned table> (the notebook builds it with scripts/case_table_with_captions.py
 # from data/cases/captions.csv, so the prompt is caption_final).
-inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
+inherit: base.yaml
 experiment: hans_e1_step4
 
 cases:

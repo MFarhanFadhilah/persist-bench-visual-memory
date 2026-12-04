@@ -2,7 +2,7 @@
 # notebook: notebooks/hans_e1/e2_colab.ipynb. The cameras are in the CASE TABLE: run with
 # --set cases.table=<e2_cases.csv> (cameras unchanged).
 # All three E2 files write to outputs/hans_e1_e2/<setting>/<uid>_s<seed>/ (video.mp4 = the step-10 estimate).
-inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
+inherit: base.yaml
 experiment: hans_e1_e2
 
 cases:

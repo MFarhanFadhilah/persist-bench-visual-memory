@@ -9,7 +9,7 @@
 #
 # Both clips (the kept clip must still follow its camera: do no harm), seed 0, stop after step 10: check B showed
 # the step-10 preview gives the same tower position as the finished clip (camera readings need full runs).
-inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
+inherit: base.yaml
 experiment: hans_e1_units
 
 cases:

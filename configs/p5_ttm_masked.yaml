@@ -2,7 +2,7 @@
 # arm ttm_masked -- Time-to-Move 3/7 with masked_start, existing Phase 3 guides, cameras as given (p5_cases.csv)
 # Runbook: notebooks/hans_e1/p5/p5_vm.sh (GCP VM vmem-e3m, L4). Read-out: p5_read.py. Tables: p5_prepare.py.
 # The case table and the guide registry are given with --set cases.table=... model.ttm.registry=...
-inherit: ../../../configs/base.yaml     # kept in notebooks/hans_e1/ so Phase 5 touches only notebooks/
+inherit: base.yaml
 experiment: hans_e1_ttm_p5
 
 model:

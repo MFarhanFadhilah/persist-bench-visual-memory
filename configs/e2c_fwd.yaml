@@ -4,7 +4,7 @@
 # (camera_units.py --scale 0.1794 --forward-only).
 # Every row of the table is run (18 clean cases from select_cases.py).
 # Outputs: outputs/hans_e1_e2c/fwd0.1794/<uid>_s<seed>/ (video.mp4 = the step-10 estimate).
-inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
+inherit: base.yaml
 experiment: hans_e1_e2c
 
 cases:

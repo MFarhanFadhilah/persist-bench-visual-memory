@@ -7,7 +7,7 @@
 #
 # Run with --set cases.table=notebooks/hans_e1/step5b_cases.csv (the one-row table: media prepared by
 # prepare_spare.py, prompt = step5b_caption.txt; this case is in neither dev.csv nor test_candidates.csv).
-inherit: ../../configs/base.yaml        # kept in notebooks/hans_e1/ so the pilot touches only notebooks/
+inherit: base.yaml
 experiment: hans_e1_step5b
 
 cases:
