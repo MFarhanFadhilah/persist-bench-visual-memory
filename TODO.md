@@ -13,8 +13,8 @@ T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z
 ## Hans
 
 ### Result files
-- [ ] **T49** (Hans) — result files behind §7.2–7.3 that exist only as text pasted into `prereg/hans_e1_PREREG.md`: the depth check's `depth_stats.csv` (ρ −0.449 / −0.484) and the Phase 5 read-out (`p5_verdict.txt` / `.csv`). Both are on the team Drive; they could not be read from `~/Downloads` on 4 Dec (macOS refused access). Phase 6's `p6_verdict.txt` is done: `experiments/08_scaling_ablations/results/`, per-case judge scores redacted
-- [ ] **T35** (Hans) — `e2c_readout.csv` (+ `e2c_readout.txt`), the per-case IoUs behind slide 19: downloaded from the team Drive but not readable from `~/Downloads` on 4 Dec (macOS refused access) — `experiments/07_translation_downscaling/results/`
+- [x] **T49** (Hans) — §7.2–7.3 result files: `depth_stats.csv`, `p5_verdict.txt` / `.csv`, `p5_summary.csv` (team Drive) and `p6_verdict.txt` (Mac) are in `experiments/08_scaling_ablations/results/`; every number checks against the report. The depth check's ρ values cannot be recomputed from `depth_stats.csv` without Guangzhao's scores (T44); they stand as the prereg's pasted output
+- [ ] **T35** (Hans) — `e2c_readout.csv` is now in `experiments/07_translation_downscaling/results/` and matches Table 3, §7.1 and the curved-roof example. But §6.2's per-case count "improved 8 of the 18 cases, left 8 unchanged and worsened 2" (also slides 19 and 23) does not follow from it: in-place seeds per case give 5 / 8 / 5, and mean hidden IoU gives 8 / 4 / 6 at a 0.02 threshold and never 8 / 8 / 2. State the rule used, or correct the number
 
 ### Figures & media
 - [ ] **T29** (Hans) — Fig. 6 reads `archive_camera_paths_scored.csv`, i.e. the score-free `archive_camera_paths.csv` joined with Guangzhao's `per_case_scores.csv` by `archive_scores.py`; the scored file must not be committed (see T44) — document the join and the data request in `experiments/06_path_length_archive/README.md`

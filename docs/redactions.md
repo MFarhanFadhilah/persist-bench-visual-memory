@@ -35,3 +35,7 @@ committed.
 | File on this branch | Source | What is redacted |
 |---|---|---|
 | [`experiments/08_scaling_ablations/results/p6_verdict.txt`](../experiments/08_scaling_ablations/results/p6_verdict.txt) | Hans's Mac, `~/e3m_results/p6/pod/p6/p6_verdict.txt` (written 27 Nov 2026 on the RunPod pod) | the "per-case values" table (20 cases × 6 metrics × 2 arms), as `[redacted: per-case tier-A judge scores, …]`; the means of the two single-case categories (Comedy, Education), as `[redacted: single-case judge score difference]` |
+
+Checked and copied unredacted, because they hold no benchmark or judge scores (only depths, or our own SAM 2 IoUs and
+in-place calls): `experiments/08_scaling_ablations/results/depth_stats.csv`, `p5_verdict.txt`, `p5_verdict.csv`,
+`p5_summary.csv`, and `experiments/07_translation_downscaling/results/e2c_readout.csv` / `.txt` (4 Dec 2026).
