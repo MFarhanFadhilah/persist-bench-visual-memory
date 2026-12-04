@@ -57,7 +57,7 @@ Hans's clips are on the team Drive (E2, E2C), the GCP VM `vmem-e3m` (Phase 5) an
 the bucket. Phase 5's per-clip read-outs (`p5_<arm>_<case>_s0.csv` / `.json`), SAM 2 masks (`*_masks.npz`) and frame
 sheets (`sheets/*.png`) stay on the team Drive in `hans_e1_ttm_p5_checks`; only the verdict and summary are in `results/`.
 
-> **TODO T26 (all):** move the clips behind reported numbers to a permanent home and record the paths here.
+These clips stay where they are; no permanent home is planned for them (T26, Hans's part handed off).
 
 ## Results
 

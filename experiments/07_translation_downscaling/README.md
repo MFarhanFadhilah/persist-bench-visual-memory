@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Question** | If distant objects are lost because the model over-displaces them, does shrinking the requested translation recover them? |
-| **Answer** | Partly. With one fixed factor, s = 2.0 / 11.146 = 0.1794, the balanced screen's correctly placed failure generations go from 4 / 24 to 8 / 24, but retained generations fall from 8 / 12 to 5 / 12 (Table 3). Counted per case (more, the same or fewer seeds in place at ×0.1794 than at ×1.0), downscaling improved 5 of the 18 cases, left 8 unchanged and worsened 5. Pilot: 1 / 15 → 6 / 15. Diagnostic: a rotation-only camera keeps the lost tower in place in a full 50-step generation (hidden IoU from 0.00 to 0.86). |
+| **Answer** | Partly. With one fixed factor, s = 2.0 / 11.146 = 0.1794, the balanced screen's correctly placed failure generations go from 4 / 24 to 8 / 24, but retained generations fall from 8 / 12 to 5 / 12 (Table 3). Counted per case (more, the same or fewer seeds in place at ×0.1794 than at ×1.0), downscaling improved 5 of the 18 cases, left 8 unchanged and worsened 5 (the report's §6.2 still prints 8 / 8 / 2; T60). Pilot: 1 / 15 → 6 / 15. Diagnostic: a rotation-only camera keeps the lost tower in place in a full 50-step generation (hidden IoU from 0.00 to 0.86). |
 | **Report § / Slide** | §6.1, §6.2, Table 3, Figure 7; §8.2 (rotation-only) · slides 5, 19 |
 | **Pre-registration** | [`prereg/hans_e1_PREREG.md`](../../prereg/hans_e1_PREREG.md): camera-units run ([15 Nov](../../prereg/hans_e1_PREREG.md#2026-11-15-free-checks-a-and-b-done-camera-units-run-added-before-any-attention-method-hans), [15 Nov, second](../../prereg/hans_e1_PREREG.md#2026-11-15-second-check-c-and-the-camera-units-run-done-new-working-setup-for-step-3-hans)), [Step 4](../../prereg/hans_e1_PREREG.md#step-4--a-static-failure-at-in-range-camera-size-registered-15-nov-2026-before-any-clip), [Step 5](../../prereg/hans_e1_PREREG.md#step-5--a-short-path-static-failure-camera-following-registered-15-nov-2026-before-any-clip), [E2](../../prereg/hans_e1_PREREG.md#e2--camera-scale-fix-on-six-clips-registered-16-nov-2026-before-any-e2-clip-hans) and [its result](../../prereg/hans_e1_PREREG.md#e2--result-16-nov-2026-hans), [E2C](../../prereg/hans_e1_PREREG.md#e2c--camera-size-on-clean-cases-registered-16-nov-2026-before-any-e2c-clip-hans) and [its result](../../prereg/hans_e1_PREREG.md#e2c--result-17-nov-2026-hans). Rotation-only: [`prereg/E3I.md` → amendment 9 (b)](../../prereg/E3I.md#result-amendment-9-b-and-c-28-nov-2026-run-0414-0542-utc-on-vmem-e3m-vmem-da24897-e3m_resultsanalysise3i_results_controljson-e3i_filler_testjson) |
 | **Registered?** | Steps 4, 5, 5b, E2 and E2C: pre-registered. The factor 0.1794: an amendment, fixed before any scaled clip. The per-case count (5 / 8 / 5): exploratory, not in the prereg; counted by [`scripts/e2c_per_case.py`](scripts/e2c_per_case.py) after the result. E3I 9b: amendment, labelled diagnostic here |
@@ -62,14 +62,15 @@ E3I log: [`logs/2026-11-26_injected-reprojection.md`](logs/2026-11-26_injected-r
 Hans's clips (step-10 previews and full clips) are on the team Drive (`hans_e1_*` folders), not in the bucket. E3I 9b:
 `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3I/rotonly_full/`.
 
-> **TODO T26 (all):** move the clips behind reported numbers to a permanent home and replace these paths.
+> **TODO T26 (Jiwon):** E3I's clips: move them to a permanent home and replace these paths. Hans's clips stay where they are
+> (T26, Hans's part handed off).
 
 ## Results
 
 | File | Origin | Matches report? |
 |---|---|---|
 | E2 and E2C counts (1/15 → 6/15, 0.35 → 0.26; 4/24 → 8/24, 8/12 → 5/12, 0.26 → 0.22; fwd 5/24, 10/12, 0.31) | `e2_read.py`, `e2c_read.py`; text in the prereg's E2 and E2C results | yes |
-| [`results/e2c_readout.csv`](results/e2c_readout.csv), [`results/e2c_readout.txt`](results/e2c_readout.txt) | Hans, from the team Drive (downloaded to `~/e3m_results/drive_results/`, 4 Dec 2026); the `e2c_read.py` output behind the prereg's E2C result (17 Nov). Per-clip SAM 2 IoUs and in-place calls for 18 cases × 2 seeds × 3 settings, no benchmark or judge scores | Table 3, yes: ×1.0 4/24, 8/12, 0.260; ×0.1794 8/24, 5/12, 0.216 (the report's 0.22); fwd-only 5/24, 10/12, 0.308 (0.31). §7.1, yes: long forward cells 0 → 6 of 8, backward 10–25 3 → 0 of 4, forward-only 1 of 8. §6.2 curved roof 0.00 → 0.78 and 0.69, yes. §6.2 per-case count 5 / 8 / 5, yes: [`scripts/e2c_per_case.py`](scripts/e2c_per_case.py) → [`results/e2c_per_case.csv`](results/e2c_per_case.csv) |
+| [`results/e2c_readout.csv`](results/e2c_readout.csv), [`results/e2c_readout.txt`](results/e2c_readout.txt) | Hans, from the team Drive (downloaded to `~/e3m_results/drive_results/`, 4 Dec 2026); the `e2c_read.py` output behind the prereg's E2C result (17 Nov). Per-clip SAM 2 IoUs and in-place calls for 18 cases × 2 seeds × 3 settings, no benchmark or judge scores | Table 3, yes: ×1.0 4/24, 8/12, 0.260; ×0.1794 8/24, 5/12, 0.216 (the report's 0.22); fwd-only 5/24, 10/12, 0.308 (0.31). §7.1, yes: long forward cells 0 → 6 of 8, backward 10–25 3 → 0 of 4, forward-only 1 of 8. §6.2 curved roof 0.00 → 0.78 and 0.69, yes. §6.2 per-case count, **no**: the report prints 8 / 8 / 2; this file gives 5 / 8 / 5 ([`scripts/e2c_per_case.py`](scripts/e2c_per_case.py) → [`results/e2c_per_case.csv`](results/e2c_per_case.csv)); TODO T60 |
 | [`scripts/step5_results/step5b_screen.csv`](scripts/step5_results/step5b_screen.csv) | Step 5b screen, with eye calls | not checked ([T28](../../TODO.md)) |
 | `e3i_results_control.json`, `e3i_rotonly_geometry.json` (hidden IoU 0.00 → 0.86) | TODO T02 — requested from Jiwon (`e3i_results.py control`, `e3i_rotonly_geometry.py`; not in git or the bucket) | |
 
@@ -81,5 +82,5 @@ Hans's clips (step-10 previews and full clips) are on the team Drive (`hans_e1_*
   generation is E3I amendment 9b).
 - Figure 7 is cropped from the deck's slide 19 ([T36](../../TODO.md)).
 - The per-case count was first given as 8 improved / 8 unchanged / 2 worse, tallied from per-cell totals before
-  `e2c_readout.csv` was downloaded, with no stated rule. It is corrected to 5 / 8 / 5 under the in-place-seed rule
-  ([`scripts/e2c_per_case.py`](scripts/e2c_per_case.py); T35, closed). The deck still says 8 / 8 / 2 ([T57](../../TODO.md)).
+  `e2c_readout.csv` was downloaded, with no stated rule. Under the in-place-seed rule it is 5 / 8 / 5
+  ([`scripts/e2c_per_case.py`](scripts/e2c_per_case.py); T35). The report's §6.2 still prints 8 / 8 / 2 until it is fixed by hand ([T60](../../TODO.md)). The deck still says 8 / 8 / 2 ([T57](../../TODO.md)).

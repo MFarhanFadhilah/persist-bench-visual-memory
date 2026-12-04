@@ -40,7 +40,7 @@ paths = pd.read_csv("experiments/06_path_length_archive/scripts/archive_camera_p
 with_scores(paths).to_csv("<E3M_RESULTS>/p4/archive_camera_paths_scored.csv", index=False)   # stays out of git
 ```
 
-> **TODO T29 (Hans):** Figure 6 can be rebuilt only with Guangzhao's `per_case_scores.csv`; document the data request here once T44 is answered.
+Figure 6 can be rebuilt only with Guangzhao's `per_case_scores.csv` ([T44](../../TODO.md)).
 
 ## Outputs
 
@@ -53,7 +53,7 @@ No clips. The tables below are the outputs.
 | [`scripts/archive_check_summary.txt`](scripts/archive_check_summary.txt) | `archive_check`, 15 Nov 2026 (Colab) | yes: `rcm_inv all` −0.449 rounds to the report's ρ = −0.45; `gen3c_inv all` +0.006 as reported; longest quartile, visible below 0.8: 0.208 static and 0.317 dynamic round to the report's 21% and 32%; static success 0.631 forward and 0.819 backward round to the report's 0.63 and 0.82 |
 | [`scripts/archive_camera_paths.csv`](scripts/archive_camera_paths.csv) | camera columns only (scores removed at `0b34ee3`) | input, not a reported number |
 | [`scripts/short_path_failures.csv`](scripts/short_path_failures.csv) | short-path failures; Step 5's case was chosen from it ([07](../07_translation_downscaling/), prereg line 199); score columns redacted ([`docs/redactions.md`](../../docs/redactions.md)) | input, not a reported number |
-| Figure 6's per-quartile rates | TODO T29 — requested from Hans (`make_figures.py` on the scored table) | |
+| Figure 6's per-quartile rates | not reproduced here: `make_figures.py` needs the scored table, i.e. Guangzhao's per-case scores (T44); T29 won't do | |
 
 ## Known issues
 
