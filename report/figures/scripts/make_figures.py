@@ -248,31 +248,60 @@ def fig_quartiles() -> dict:
             "rate": {f"{m}_{sub}": [round(v, 2) for v in r] for (m, sub), r in rate.items()}}
 
 
+TRACK_CASES = [("Retained\n(building)", "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000", range(16, 21)),
+               ("Lost\n(tower)", "Film_Animation_vwTFMeeFads_0000017_obj_0003", range(15, 21))]
+TRACK_FRAMES = [0, 3, 6, 9, 12]           # input latent frames shown
+TRACK_STEP, TRACK_BLOCK = 10, 18
+MEDIA = Path(os.environ.get("PB_MEDIA_DIR", Path.home() / "e3m_media" / "static"))
+
+
 def fig_tracking_maps() -> None:
-    """Crop block 18, step 10 from the E3M readout's attention sheet (figures/obj_s10.png): attention from the
-    hidden frames' O_ref tokens to each input frame, input object outlined in white. Panel boxes measured from
-    the sheet's dark separators."""
-    sheet = cv2.cvtColor(cv2.imread(str(E3M_ANALYSIS / "figures" / "obj_s10.png")), cv2.COLOR_BGR2RGB)
-    cols = {0: (60, 216), 3: (218, 374), 6: (376, 532), 9: (534, 690), 12: (692, 848)}
-    rows = {"retained\n(building)": (385, 475), "lost\n(tower)": (1129, 1219)}
-    fig, axes = plt.subplots(2, len(cols), figsize=(3.33, 0.98),
-                             gridspec_kw={"wspace": 0.04, "hspace": 0.05, "left": 0.16, "right": 0.995,
-                                          "top": 0.8, "bottom": 0.01})
-    for r, (label, (y0, y1)) in enumerate(rows.items()):
-        for c, (frame, (x0, x1)) in enumerate(cols.items()):
+    """Attention from the hidden frames' O_ref tokens to five input frames (block 18, step 10), drawn from the E3M
+    baseline's logged maps (outputs/E3M/baseline/<uid>_s0/attn_groups_maps.npy, (steps, blocks, generated groups,
+    2 x 21 frames, 30, 52); key frames 0-20 are the generated video, 21-41 the input; generated group 3f is frame f's
+    object). Each panel: the input frame (video frame 4t, model view), dimmed; attention as a heat overlay, one colour
+    scale per row; the input object's token mask outlined."""
+    from matplotlib import cm
+    fig, axes = plt.subplots(2, len(TRACK_FRAMES), figsize=(7.0, 2.05),
+                             gridspec_kw={"wspace": 0.03, "hspace": 0.06, "left": 0.085, "right": 0.93,
+                                          "top": 0.86, "bottom": 0.02})
+    cmap = cm.get_cmap("inferno")
+    for r, (label, uid, hidden) in enumerate(TRACK_CASES):
+        run = RES / "outputs" / "E3M" / "baseline" / f"{uid}_s0"
+        logs = np.load(run / "logs.npz")
+        si = list(logs["attn_groups_maps_steps"]).index(TRACK_STEP)
+        maps = np.load(run / "attn_groups_maps.npy", mmap_mode="r")
+        att = np.mean([np.asarray(maps[si, TRACK_BLOCK, 3 * f, 21:], dtype=np.float64) for f in hidden], axis=0)
+        tg = logs["attn_groups_token_group"].reshape(2, 21, 30, 52)
+        obj = tg[1] == (np.arange(21)[:, None, None] * 3 + 63)
+        frames = read_video(MEDIA / uid / "source.mp4")
+        vmax = max(np.quantile(att[t], 0.995) for t in TRACK_FRAMES)
+        for c, t in enumerate(TRACK_FRAMES):
             ax = axes[r, c]
-            ax.imshow(sheet[y0:y1, x0:x1], interpolation="lanczos")
+            img = to_model_view(frames[min(4 * t, len(frames) - 1)]).astype(np.float64) / 255
+            base = 0.35 * img.mean(-1, keepdims=True).repeat(3, -1)
+            heat = np.clip(att[t] / vmax, 0, 1)
+            heat_px = cv2.resize(heat, (W, H), interpolation=cv2.INTER_CUBIC).clip(0, 1)
+            rgb = cmap(heat_px)[..., :3]
+            alpha = (0.25 + 0.75 * heat_px)[..., None]
+            out = base * (1 - alpha) + rgb * alpha
+            ax.imshow(cv2.resize(out, PANEL, interpolation=cv2.INTER_AREA), interpolation="none")
+            m = cv2.resize(obj[t].astype(np.uint8), PANEL, interpolation=cv2.INTER_NEAREST)
+            if m.any():
+                ax.contour(m, levels=[0.5], colors=["white"], linewidths=1.0)
             ax.set_xticks([]), ax.set_yticks([])
             for sp in ax.spines.values():
                 sp.set_visible(False)
             if r == 0:
-                ax.set_title(f"frame {frame}", fontsize=6.3, color=INK2, pad=1.5)
+                ax.set_title(f"input latent frame {t}", fontsize=7, color=INK2, pad=2)
             if c == 0:
-                ax.text(-0.08, 0.5, label, transform=ax.transAxes, ha="right", va="center", fontsize=6.5,
-                        color=INK)
-    fig.text(0.58, 0.985, "input video frames (block 18, step 10)", ha="center", va="top", fontsize=6.5, color=INK)
-    fig.savefig(FIG / "fig_tracking_maps.pdf", dpi=400)
-    fig.savefig(FIG / "fig_tracking_maps.png", dpi=250)
+                ax.text(-0.06, 0.5, label, transform=ax.transAxes, ha="right", va="center", fontsize=7, color=INK)
+    cax = fig.add_axes([0.945, 0.1, 0.012, 0.7])
+    cb = fig.colorbar(cm.ScalarMappable(cmap=cmap), cax=cax, ticks=[0, 1])
+    cb.ax.set_yticklabels(["low", "high"], fontsize=6.5)
+    cb.outline.set_visible(False)
+    fig.savefig(FIG / "fig_tracking_maps.pdf", dpi=300)
+    fig.savefig(FIG / "fig_tracking_maps.png", dpi=200)
     plt.close(fig)
 
 
