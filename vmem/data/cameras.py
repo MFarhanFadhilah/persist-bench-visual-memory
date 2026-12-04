@@ -41,10 +41,39 @@ if TYPE_CHECKING:
     import pandas as pd
 
 
+OFFSET_KEYS = {"x", "y", "z", "ramp_latent"}
+
+
+def check_offset(offset: dict | None) -> dict | None:
+    """Validate ``sampling.camera_offset``: ``{x, y, z, ramp_latent}``. x right, y down, z forward (OpenCV axes of
+    the origin pose), in the units the model reads (after ``translation_scale``); ``ramp_latent`` >= 0 is the latent
+    pose by which the shift is complete (0 = from the first pose on). None or {} = no offset."""
+    if not offset:
+        return None
+    if not isinstance(offset, dict) or set(offset) - OFFSET_KEYS:
+        raise ValueError(f"camera_offset must be a mapping with keys from {sorted(OFFSET_KEYS)}, got {offset!r}")
+    vals = {k: offset.get(k, 0) for k in OFFSET_KEYS}
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in vals.values()):
+        raise ValueError(f"camera_offset values must be numbers, got {offset!r}")
+    if vals["ramp_latent"] < 0 or int(vals["ramp_latent"]) != vals["ramp_latent"]:
+        raise ValueError(f"camera_offset.ramp_latent must be a whole number >= 0, got {vals['ramp_latent']!r}")
+    return {k: float(v) for k, v in vals.items()}
+
+
 def relative_poses(target_c2w: np.ndarray, reference_c2w: np.ndarray | None = None,
-                   translation_scale: float = 1.0) -> np.ndarray:
+                   translation_scale: float = 1.0, offset: dict | None = None,
+                   rotation_only: bool = False) -> np.ndarray:
     """(N, 4, 4) target poses relative to ``reference_c2w[0]`` (or ``target_c2w[0]`` if None), with
-    the relative translations multiplied by ``translation_scale`` (1.0 = unchanged)."""
+    the relative translations multiplied by ``translation_scale`` (1.0 = unchanged), then shifted by ``offset``
+    (``check_offset``): the shift is applied in the origin pose's camera axes, growing linearly from nothing at
+    pose 0 to its full size at pose ``ramp_latent`` and constant after. Rotations are never changed.
+
+    ``rotation_only`` (``sampling.camera_rotation_only``): every relative translation is set to 0 and the rotations
+    kept, i.e. the camera turns as requested but stays at the origin pose's position. It cannot be combined with a
+    translation scale or an offset (both would be dropped)."""
+    if rotation_only and (translation_scale != 1.0 or check_offset(offset) is not None):
+        raise ValueError("camera_rotation_only drops every translation: it cannot be combined with "
+                         "camera_translation_scale or camera_offset")
     target = np.asarray(target_c2w, dtype=np.float64)
     origin = target[0] if reference_c2w is None else np.asarray(reference_c2w, dtype=np.float64)[0]
     rel = np.linalg.inv(origin) @ target
@@ -52,6 +81,13 @@ def relative_poses(target_c2w: np.ndarray, reference_c2w: np.ndarray | None = No
         if not translation_scale > 0:
             raise ValueError(f"translation_scale must be > 0, got {translation_scale}")
         rel[:, :3, 3] *= float(translation_scale)
+    off = check_offset(offset)
+    if off is not None:
+        ramp = off["ramp_latent"]
+        w = np.ones(len(rel)) if ramp == 0 else np.clip(np.arange(len(rel)) / ramp, 0.0, 1.0)
+        rel[:, :3, 3] += w[:, None] * np.array([off["x"], off["y"], off["z"]])
+    if rotation_only:
+        rel[:, :3, 3] = 0.0
     return rel
 
 

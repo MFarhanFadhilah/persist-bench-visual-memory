@@ -128,6 +128,49 @@ def scheduler_sigma(scheduler: Any, timestep: Any) -> float:
     return float(scheduler.sigmas[index])
 
 
+def scheduler_next_sigma(scheduler: Any, timestep: Any) -> float:
+    """The sigma ``FlowMatchScheduler.step`` steps to from ``timestep``: the next one in its list, or at the last
+    step 0 (1 for inverse or reversed schedules), as ``diffsynth/schedulers/flow_match.py`` ``step`` does."""
+    import torch
+
+    value = torch.as_tensor(timestep).detach().cpu().reshape(-1)[0].float()
+    index = int(torch.argmin((scheduler.timesteps.float() - value).abs()))
+    if index + 1 >= len(scheduler.timesteps):
+        return 1.0 if (getattr(scheduler, "inverse_timesteps", False) or getattr(scheduler, "reverse_sigmas", False)) \
+            else 0.0
+    return float(scheduler.sigmas[index + 1])
+
+
+VAE_TEMPORAL, VAE_SPATIAL = 4, 8      # Wan's VAE: latent frame 0 = video frame 0, then 4 frames per latent; 8 x 8 px
+
+
+def encode_video(pipe: Any, video: Any, tiled: bool = True) -> Any:
+    """Latents of a (1, C, T, H, W) video in [-1, 1] by the pipeline's own VAE, with the tiling the pipeline uses for
+    the source video (PIPE:247, its defaults tile_size (30, 52), tile_stride (15, 26))."""
+    pipe.load_models_to_device(["vae"])
+    video = video.to(dtype=pipe.torch_dtype, device=pipe.device)
+    return pipe.encode_video(video, tiled=tiled, tile_size=(30, 52), tile_stride=(15, 26)).to(
+        dtype=pipe.torch_dtype, device=pipe.device)
+
+
+def latent_known_mask(known: Any, latent_shape: tuple) -> Any:
+    """(T, H, W) bool pixel mask -> a (1, 1, F, H/8, W/8) bool mask over the VAE latents: a latent cell is known only
+    if every pixel it encodes is (latent frame 0 = video frame 0; latent frame j >= 1 = video frames 4j-3 .. 4j)."""
+    import numpy as np
+    import torch
+
+    known = np.asarray(known, bool)
+    T, H, W = known.shape
+    F, h, w = int(latent_shape[2]), int(latent_shape[3]), int(latent_shape[4])
+    if T != 1 + VAE_TEMPORAL * (F - 1) or H != VAE_SPATIAL * h or W != VAE_SPATIAL * w:
+        raise ValueError(f"a {known.shape} pixel mask does not match latents {tuple(latent_shape)}")
+    cells = known.reshape(T, h, VAE_SPATIAL, w, VAE_SPATIAL).all(axis=(2, 4))      # (T, h, w)
+    out = np.empty((F, h, w), bool)
+    out[0] = cells[0]
+    out[1:] = cells[1:].reshape(F - 1, VAE_TEMPORAL, h, w).all(axis=1)
+    return torch.as_tensor(out)[None, None]
+
+
 def x0_estimate(scheduler: Any, model_output: Any, timestep: Any, sample: Any) -> Any:
     """Clean-latent (Tweedie) estimate ``x0_hat = x_t - sigma_t * v_hat``, for the scheduler's
     convention ``x_t = (1 - sigma) x0 + sigma * noise`` with ``v_hat ~ noise - x0``
