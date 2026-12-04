@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, final-project-submission]
   pull_request:
 
 jobs:
@@ -23,10 +23,17 @@ jobs:
       # the version is the one those tests were written against. No GPU, no diffsynth.
       # torchvision: vmem.data.inputs reads the source video with it (tests/test_knockout_tokens.py).
       - run: python -m pip install "torch==2.14.1" "torchvision==0.29.1" --index-url https://download.pytorch.org/whl/cpu
+      # What the experiment scripts' tests (tests/experiments/) import beyond the library: cv2 (warp_guide,
+      # start_fix), matplotlib (figure helpers), statsmodels and scikit-learn (the Phase 4 analysis).
+      - run: python -m pip install opencv-python-headless==5.0.0.93 matplotlib==3.11.2 statsmodels==0.15.0 scikit-learn==1.9.1
       # `ruff format` is deliberately not enforced: it would reformat files nobody is
       # changing, and a diff like that cannot be reviewed.
       - run: ruff check .
-      - run: pytest -q
+      # tests/ includes tests/experiments/, the experiment scripts' own tests.
+      - run: pytest -q tests
+      # Every script under experiments/ and scripts/ compiles and finds its imports, and every shell runner
+      # parses and names only paths that exist. Nothing is run (see the script's docstring).
+      - run: python scripts/import_check.py
       # The hook and ablation tests drive ReCamMaster's real DiTBlock, and they skip themselves when
       # the checkout or a dependency is missing. Assert they actually ran: a green run that quietly
       # tested nothing is worse than a red one. pipefail matters here - without it `tee` would
