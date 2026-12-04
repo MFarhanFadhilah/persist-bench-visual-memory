@@ -11,10 +11,10 @@ p3_runpod.sh; each piece is the one an earlier phase used, pointed at the 24 Pha
   gate      rule (b): a case whose depth-scale fit is at the edge of its range (warp.json scale_at_edge) is
             replaced before any clip. Lists depth_scale / sharpness / at_edge per case; exit 1 names the edge cases.
 
-    python notebooks/hans_e1/p3_prepare.py table --data-root /workspace/p3/data --out /root/stage/p3_cases.csv
-    python notebooks/hans_e1/p3_prepare.py registry --table /root/stage/p3_cases.csv --guides /workspace/p3/data/ttm \
+    python experiments/08_scaling_ablations/scripts/p3_prepare.py table --data-root /workspace/p3/data --out /root/stage/p3_cases.csv
+    python experiments/08_scaling_ablations/scripts/p3_prepare.py registry --table /root/stage/p3_cases.csv --guides /workspace/p3/data/ttm \
         --out /root/stage/ttm_registry_p3.json
-    python notebooks/hans_e1/p3_prepare.py gate --guides /workspace/p3/data/ttm
+    python experiments/08_scaling_ablations/scripts/p3_prepare.py gate --guides /workspace/p3/data/ttm
 """
 from __future__ import annotations
 

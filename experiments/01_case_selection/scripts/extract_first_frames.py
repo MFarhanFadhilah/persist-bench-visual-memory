@@ -8,8 +8,8 @@ For exactly the (subset, uid) rows of archive_camera_paths.csv this script:
 Nothing is skipped silently: every case without a readable input video is listed.
 CPU only; no network; no paid APIs.
 
-    python notebooks/hans_e1/extract_first_frames.py --inspect
-    python notebooks/hans_e1/extract_first_frames.py
+    python experiments/01_case_selection/scripts/extract_first_frames.py --inspect
+    python experiments/01_case_selection/scripts/extract_first_frames.py
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/p4/scripts/analyse.py on synthetic data only (no score file)."""
+"""experiments/08_scaling_ablations/scripts/p4/scripts/analyse.py on synthetic data only (no score file)."""
 import importlib.util
 import math
 import sys

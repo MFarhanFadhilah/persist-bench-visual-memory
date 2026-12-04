@@ -7,7 +7,7 @@ Buckets (guide step 4):
 If fewer than 10% of the cohort falls on either side of a cut-off, that bucket switches to the top quartile.
 Histograms -> p4/analysis/hist_<column>.png.
 
-    python notebooks/hans_e1/p4/scripts/camera_distributions.py
+    python experiments/08_scaling_ablations/scripts/p4/scripts/camera_distributions.py
 """
 from __future__ import annotations
 

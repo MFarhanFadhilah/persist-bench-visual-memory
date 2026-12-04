@@ -7,7 +7,7 @@ from the v2 PNGs or was converted from v7), then vmem.data.scoring_dataset.write
 that dataset's data.db, and vmem.data.scoring_dataset.check runs PersistBench's own loader over the result.
 Nothing here reads a score: data.db is the release's metadata index.
 
-    python notebooks/hans_e1/p6/p6_smoke_dataset.py --src ~/pb_p3_dataset_v2 --out ~/pb_p6_smoke_dataset \\
+    python experiments/08_scaling_ablations/scripts/p6/p6_smoke_dataset.py --src ~/pb_p3_dataset_v2 --out ~/pb_p6_smoke_dataset \\
         --tar ~/hans_p6_smoke_dataset.tar
     # then copy the tar to MyDrive/vmem_e3m/hans_p6_smoke_dataset.tar
 """

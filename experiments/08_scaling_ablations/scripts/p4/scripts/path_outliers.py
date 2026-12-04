@@ -5,7 +5,7 @@ Per case: the per-step translation norms of the requested camera over the 21 lat
 0), max step / median step, net displacement; and a contact sheet of 6 input frames (evenly spaced over the video,
 labelled with video frame and latent step) written to <out>/<uid>.png.
 
-    ARCHIVE=... E3M_RESULTS=... python notebooks/hans_e1/p4/scripts/path_outliers.py
+    ARCHIVE=... E3M_RESULTS=... python experiments/08_scaling_ablations/scripts/p4/scripts/path_outliers.py
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from vmem.data.archive import ArchiveCase
 from vmem.data.cameras import LATENT_STRIDE, relative_poses
 from vmem.data.matching import model_indices
 
-HERE = Path(__file__).resolve().parents[1]           # notebooks/hans_e1/p4
+HERE = Path(__file__).resolve().parents[1]           # experiments/08_scaling_ablations/scripts/p4
 N_SHEET = 6
 
 

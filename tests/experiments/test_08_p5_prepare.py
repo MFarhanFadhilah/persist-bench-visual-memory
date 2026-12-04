@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/p5/p5_prepare.py: the registered case rule on synthetic guides (no media, no GPU)."""
+"""experiments/08_scaling_ablations/scripts/p5/p5_prepare.py: the registered case rule on synthetic guides (no media, no GPU)."""
 import importlib.util
 from pathlib import Path
 

@@ -12,13 +12,13 @@ Both can hold if the object moves *by itself*. This module measures that, for an
 3. Given camera_follow_check's CSV for the same video: how far the object moved beyond what the generated camera's
    turn explains (pure-rotation approximation). Near 0: the camera moved it. Large: it moved in the scene.
 
-    python notebooks/hans_e1/tower.py --case-dir <data>/static/<uid> --video <clip>/video.mp4 --hidden 60-80 \\
+    python experiments/_shared/tower.py --case-dir <data>/static/<uid> --video <clip>/video.mp4 --hidden 60-80 \\
         --checkpoint sam2.1_hiera_small.pt --camera-csv <camera_check>.csv --out <dir>/<name>
-    python notebooks/hans_e1/tower.py --summarize <dir>          # one row per checked video
+    python experiments/_shared/tower.py --summarize <dir>          # one row per checked video
 
 Writes <out>.csv (per tracked frame), <out>.json (summary) and <out>_masks.npz. Needs SAM2 (extern/sam2) and a GPU
-for speed (CPU works, slowly). The pure functions below are what notebooks/hans_e1/test_tower.py covers
-(run it with: pytest notebooks/hans_e1). Kept inside notebooks/ so this pilot touches nothing else in the repo.
+for speed (CPU works, slowly). The pure functions below are what tests/experiments/test_shared_tower.py covers
+(run it with: pytest tests/experiments).
 """
 from __future__ import annotations
 
@@ -130,7 +130,7 @@ def frame_table(tracked: dict[int, np.ndarray], requested: np.ndarray, k: np.nda
 
 
 def summarize_frames(t: pd.DataFrame, hidden: set[int]) -> dict:
-    """The few numbers a screen is judged by (see notebooks/hans_e1/PREREG.md)."""
+    """The few numbers a screen is judged by (see prereg/hans_e1_PREREG.md)."""
     present = t["area"] >= PRESENT_FRACTION * t["requested_area"].clip(lower=1)
     is_hidden = t["video_frame"].isin(hidden)
     away = t[(t["iou"] < 0.1) & (t["latent_frame"] > 0)]

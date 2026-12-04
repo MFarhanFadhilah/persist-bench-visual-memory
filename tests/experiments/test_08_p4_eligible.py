@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/p4/scripts/eligible.py: exclusion order, cohorts and flags on a synthetic case table."""
+"""experiments/08_scaling_ablations/scripts/p4/scripts/eligible.py: exclusion order, cohorts and flags on a synthetic case table."""
 import importlib.util
 from pathlib import Path
 

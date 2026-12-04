@@ -16,11 +16,11 @@ score. Every piece reuses an earlier phase's code (p5/p5_prepare.py's pattern):
             every case's guide passes replacement rule (b) (p6/check_guides.py: not at the edge, s within 5% of the
             draw's). Both tables carry the same prompts, so one registry serves ttm_masked_scale (and x1.0 has none).
 
-    python notebooks/hans_e1/p6/p6_prepare.py slots
-    python notebooks/hans_e1/p6/p6_prepare.py table --data-root <data>
-    python notebooks/hans_e1/p6/p6_prepare.py scaled --data-root <data>
-    python notebooks/hans_e1/p6/p6_prepare.py check --data-root <data>
-    python notebooks/hans_e1/p6/p6_prepare.py registry --data-root <data> --out <stage>/ttm_registry_p6.json
+    python experiments/08_scaling_ablations/scripts/p6/p6_prepare.py slots
+    python experiments/08_scaling_ablations/scripts/p6/p6_prepare.py table --data-root <data>
+    python experiments/08_scaling_ablations/scripts/p6/p6_prepare.py scaled --data-root <data>
+    python experiments/08_scaling_ablations/scripts/p6/p6_prepare.py check --data-root <data>
+    python experiments/08_scaling_ablations/scripts/p6/p6_prepare.py registry --data-root <data> --out <stage>/ttm_registry_p6.json
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-HERE = Path(__file__).resolve().parent                 # notebooks/hans_e1/p6
+HERE = Path(__file__).resolve().parent                 # experiments/08_scaling_ablations/scripts/p6
 HANS_E1 = HERE.parent
 SELECTION = HERE / "p6_selection.csv"
 SPARES = HERE / "p6_spares.csv"

@@ -1,5 +1,5 @@
 # hans_e1 camera-units run - does the lost tower stay put when the requested camera's translations are scaled
-# to ReCamMaster's size? Pre-registration: notebooks/hans_e1/PREREG.md (amendment 2026-11-15).
+# to ReCamMaster's size? Pre-registration: prereg/hans_e1_PREREG.md (amendment 2026-11-15).
 #
 # The scaling is in the CASE TABLE, not here: run this only with
 #   --set cases.table=<table from camera_units.py --build-table ... --scale 0.1794>

@@ -1,7 +1,7 @@
 """Phase 4, part G1: geometry on the E3O / E3P step-10 previews, exactly as the G1 protocol in PREREG.md
 ("Phase 4 — Amendments", 25 Nov 2026, committed at a2d74d0 before any clip was tracked).
 
-  track   SAM2.1 hiera-small through notebooks/hans_e1/tower.track, one video frame per latent frame (0, 4, ..., 80),
+  track   SAM2.1 hiera-small through experiments/_shared/tower.py's track, one video frame per latent frame (0, 4, ..., 80),
           prompted with frame 0 of reference_mask.npz (E3O: generated from the reference view) or source_mask.npz
           (E3P), loaded with vmem.data.inputs.load_mask (crop to 832x480). Masks -> $E3M_RESULTS/p4/g1_masks/.
   sheet   a 6-frame contact sheet of a tracked clip -> $E3M_RESULTS/p4/g1_sheets/ (for the eye check).
@@ -14,9 +14,9 @@
 Positions only (step-10 previews): never presence or kept/lost. No score is read. Writes only under
 $E3M_RESULTS/p4/ (outside the repo). Media: $E3M_MEDIA (the tree scenes) and ~/pb_prepared (vwTFM), or --media.
 
-    python notebooks/hans_e1/p4/scripts/g1_track.py track --only E3O/off0/Film_Animation_vwTFMeeFads_0000017_obj_0003/0
-    python notebooks/hans_e1/p4/scripts/g1_track.py sheet --only E3O/off0/Film_Animation_vwTFMeeFads_0000017_obj_0003/0
-    python notebooks/hans_e1/p4/scripts/g1_track.py stats [--track-failed <clip id> ...]
+    python experiments/08_scaling_ablations/scripts/p4/scripts/g1_track.py track --only E3O/off0/Film_Animation_vwTFMeeFads_0000017_obj_0003/0
+    python experiments/08_scaling_ablations/scripts/p4/scripts/g1_track.py sheet --only E3O/off0/Film_Animation_vwTFMeeFads_0000017_obj_0003/0
+    python experiments/08_scaling_ablations/scripts/p4/scripts/g1_track.py stats [--track-failed <clip id> ...]
 """
 from __future__ import annotations
 

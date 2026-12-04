@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/tower.py: the camera model, the movement the camera does not explain, the summary, and the whole
+"""experiments/_shared/tower.py: the camera model, the movement the camera does not explain, the summary, and the whole
 check on a synthetic clip with SAM2 replaced by a stub (no GPU, no network, no real data)."""
 import importlib.util
 import json

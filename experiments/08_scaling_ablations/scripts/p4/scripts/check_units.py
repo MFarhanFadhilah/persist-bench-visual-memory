@@ -11,7 +11,7 @@ Extra context:
 
 Reads only subset, uid and path from the camera table (no outcome columns). No GPU, writes nothing.
 
-    ARCHIVE=~/pb_archive/motion_persistence_v7_sampled_2k python notebooks/hans_e1/p4/scripts/check_units.py
+    ARCHIVE=~/pb_archive/motion_persistence_v7_sampled_2k python experiments/08_scaling_ablations/scripts/p4/scripts/check_units.py
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from vmem.data.archive import ArchiveCase
 from vmem.data.cameras import LATENT_STRIDE, path_length, relative_poses
 from vmem.data.matching import model_indices
 
-HERE = Path(__file__).resolve().parents[2]          # notebooks/hans_e1
+HERE = Path(__file__).resolve().parents[2]          # experiments/08_scaling_ablations/scripts
 FIXED = ["Film_Animation_vwTFMeeFads_0000017_obj_0003", "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000"]
 SEED, N_RANDOM = 5787, 4
 

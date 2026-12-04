@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/e2_read.py: the pre-registered E2 rule on synthetic tower-check results."""
+"""experiments/_shared/e2_read.py: the pre-registered E2 rule on synthetic tower-check results."""
 import importlib.util
 import json
 from pathlib import Path

@@ -1,5 +1,5 @@
-# hans_e1 E2, baseline: the requested cameras as given. Pre-registration: notebooks/hans_e1/PREREG.md ("E2");
-# notebook: notebooks/hans_e1/e2_colab.ipynb. The cameras are in the CASE TABLE: run with
+# hans_e1 E2, baseline: the requested cameras as given. Pre-registration: prereg/hans_e1_PREREG.md ("E2");
+# notebook: experiments/07_translation_downscaling/notebooks/e2_colab.ipynb. The cameras are in the CASE TABLE: run with
 # --set cases.table=<e2_cases.csv> (cameras unchanged).
 # All three E2 files write to outputs/hans_e1_e2/<setting>/<uid>_s<seed>/ (video.mp4 = the step-10 estimate).
 inherit: base.yaml

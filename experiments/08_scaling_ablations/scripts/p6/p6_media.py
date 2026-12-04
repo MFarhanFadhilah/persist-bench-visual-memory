@@ -8,7 +8,7 @@ As Phase 3's spares, with the same functions, case by case so that one failure d
 A case that fails either step is listed in <out>/p6_media_report.csv with the error; replacement rule (a) is then
 applied by hand in p6/p6_replacements.csv. Nothing here reads a score.
 
-    python notebooks/hans_e1/p6/p6_media.py            # defaults below
+    python experiments/08_scaling_ablations/scripts/p6/p6_media.py            # defaults below
 """
 from __future__ import annotations
 

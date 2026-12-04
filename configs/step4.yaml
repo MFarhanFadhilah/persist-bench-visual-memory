@@ -1,6 +1,6 @@
 # hans_e1 step 4 - a static failure at in-range camera size: Travel_Events_6qYUTQMay3Q_0000132_obj_0002.
-# Pre-registration: notebooks/hans_e1/PREREG.md, "Step 4" (registered 15 Nov 2026, before any clip).
-# Notebook: notebooks/hans_e1/step4_6qyut.ipynb.
+# Pre-registration: prereg/hans_e1_PREREG.md, "Step 4" (registered 15 Nov 2026, before any clip).
+# Notebook: experiments/07_translation_downscaling/notebooks/step4_6qyut.ipynb.
 #
 # Full clips (50 steps, no early stop: the camera check needs finished videos), no hooks. Two conditions, three
 # seeds each; the runner expands conditions first, then seeds, so the three scale-1.0 clips come first.

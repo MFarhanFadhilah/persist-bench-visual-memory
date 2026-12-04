@@ -10,7 +10,7 @@
 Scores are loaded and paired with p6_read.py's own functions (and so p3_read.py's). Prints aggregate numbers only.
 Tier A: compare only the two Phase 6 arms.
 
-    python notebooks/hans_e1/p6/explore/explore_p6.py --metrics ~/e3m_results/p6/pod/p6/metrics \
+    python experiments/08_scaling_ablations/scripts/p6/explore/explore_p6.py --metrics ~/e3m_results/p6/pod/p6/metrics \
         --checks ~/e3m_results/p6/pod/p6/checks
 """
 

@@ -13,7 +13,7 @@ For every E2 clip, combines tower.py's per-frame table (already written by the E
 ``sheet`` draws, for one clip, the input with its mask, the generated clip with SAM2's track and the requested
 position, and the requested view, so a tracking failure can be told from a placement failure by eye.
 
-    python notebooks/hans_e1/e2_diag.py --checks <drive>/hans_e1_e2_checks --hidden-json hidden.json
+    python experiments/_shared/e2_diag.py --checks <drive>/hans_e1_e2_checks --hidden-json hidden.json
 """
 from __future__ import annotations
 

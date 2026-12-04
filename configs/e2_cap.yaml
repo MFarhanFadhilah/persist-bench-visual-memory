@@ -1,5 +1,5 @@
 # hans_e1 E2, cap: a path longer than 10 m is shortened to 10 m (the most ReCamMaster saw in training); shorter
-# paths are untouched. Pre-registration: notebooks/hans_e1/PREREG.md ("E2"); notebook: notebooks/hans_e1/e2_colab.ipynb.
+# paths are untouched. Pre-registration: prereg/hans_e1_PREREG.md ("E2"); notebook: experiments/07_translation_downscaling/notebooks/e2_colab.ipynb.
 # The cameras are in the CASE TABLE: run with --set cases.table=<e2_cases_cap.csv> (camera_units.py --cap 10).
 # Only the 4 cases whose path exceeds 10 m: for VmhpQ (3.97) and NUIUe (5.93) the cap IS the baseline, and
 # e2_read.py uses their x1.0 clips.

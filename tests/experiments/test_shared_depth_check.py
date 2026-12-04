@@ -1,6 +1,6 @@
-"""notebooks/hans_e1/depth_check.py: the band ReCamMaster sees, the per-case depth numbers, the pre-registered
+"""experiments/_shared/depth_check.py: the band ReCamMaster sees, the per-case depth numbers, the pre-registered
 comparison, and estimate() end to end with a stub depth model (no GPU, no network, no real data).
-Run with: pytest notebooks/hans_e1"""
+Run with: pytest tests/experiments"""
 import importlib.util
 from pathlib import Path
 

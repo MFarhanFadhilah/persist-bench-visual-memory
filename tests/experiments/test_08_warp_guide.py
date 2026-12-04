@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/warp_guide.py on a synthetic textured plane seen by known cameras: lifting and projecting agree,
+"""experiments/08_scaling_ablations/scripts/warp_guide.py on a synthetic textured plane seen by known cameras: lifting and projecting agree,
 the depth scale is recovered from the input's own motion, and the fused cloud lands where the requested camera sees
 the scene, including an object the input stops seeing."""
 import importlib.util

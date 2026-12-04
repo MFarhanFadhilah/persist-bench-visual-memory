@@ -3,12 +3,12 @@
 # confirmation on PersistBench", with its Amendments; the 27 Nov 2026 one moves it to one RunPod A100 80GB). One step
 # at a time, inside tmux:
 #
-#     bash /root/vmem/notebooks/hans_e1/p6/p6_runpod.sh <step>
+#     bash /root/vmem/experiments/08_scaling_ablations/scripts/p6/p6_runpod.sh <step>
 #     setup | unpack [tar] [dataset tar] | prepare | all          (all = generate 1 2 3 -> checks -> score -> read -> pack)
 #     single steps: generate [block ...] | checks | score | read | pack | watchdog_start
 #     any time, from a second tmux window: progress | cost
 #
-# Runbook (order, what each step checks, cost): notebooks/hans_e1/p6/p6_runpod.md. Shared machinery (setup_base,
+# Runbook (order, what each step checks, cost): experiments/08_scaling_ablations/scripts/p6/p6_runpod.md. Shared machinery (setup_base,
 # to_volume, untar_tolerant, vLLM as in Phase 3, watchdog config): ../runpod_common.sh, sourced unchanged.
 # Everything Phase 6 keeps lives under /workspace/p6 on the volume; code, envs and scratch on the container disk.
 # Secrets only from the environment (GITHUB_TOKEN, read with `read -rs`) or typed at a hidden prompt (the DINOv3
@@ -17,7 +17,7 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-# shellcheck source=notebooks/hans_e1/runpod_common.sh
+# shellcheck source=experiments/08_scaling_ablations/scripts/runpod_common.sh
 source "$HERE/../runpod_common.sh"   # REPO, VOL, MODELS, STAGE, EVAL_VENV, to_volume, untar_tolerant, vllm_up, ...
 P6=$VOL/p6                            # persist_root: outputs/, logs/manifest/, metrics/, checks/, ...
 DATA=$P6/data                         # paths.data_root: static/<uid>/, ttm/<uid>/ (Mac-built guides), p6_scaled/<uid>/

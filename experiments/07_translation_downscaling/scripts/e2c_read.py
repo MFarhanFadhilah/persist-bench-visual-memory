@@ -12,7 +12,7 @@ direction; PREREG.md "E2C"). Reads tower.py's <name>.json (name = e2c_<setting>_
     fwd0.1794 (it changes less of the requested camera).
 Also prints, without a rule, in-place counts per selection cell (path bin x direction).
 
-    python notebooks/hans_e1/e2c_read.py --checks <drive>/hans_e1_e2c_checks --cases notebooks/hans_e1/e2c_cases.csv
+    python experiments/07_translation_downscaling/scripts/e2c_read.py --checks <drive>/hans_e1_e2c_checks --cases experiments/07_translation_downscaling/scripts/e2c_cases.csv
 """
 from __future__ import annotations
 

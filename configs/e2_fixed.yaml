@@ -1,5 +1,5 @@
 # hans_e1 E2, fixed factor: every requested translation x0.1794 (prereg/E0C.md: 2.0 / 11.146).
-# Pre-registration: notebooks/hans_e1/PREREG.md ("E2"); notebook: notebooks/hans_e1/e2_colab.ipynb.
+# Pre-registration: prereg/hans_e1_PREREG.md ("E2"); notebook: experiments/07_translation_downscaling/notebooks/e2_colab.ipynb.
 # The cameras are in the CASE TABLE: run with --set cases.table=<e2_cases_fixed.csv> (camera_units.py --scale 0.1794).
 # All three E2 files write to outputs/hans_e1_e2/<setting>/<uid>_s<seed>/ (video.mp4 = the step-10 estimate).
 inherit: base.yaml

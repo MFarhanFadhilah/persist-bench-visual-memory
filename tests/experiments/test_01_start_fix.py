@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/start_fix.py: the rotation homography lands a point where the requested camera sees it, and both
+"""experiments/01_case_selection/scripts/start_fix.py: the rotation homography lands a point where the requested camera sees it, and both
 variants write a consistent case folder (cameras, frames, masks)."""
 import importlib.util
 import json

@@ -8,8 +8,8 @@
 # media while p6_media.py is no longer running (their media failed: replacement rule (a)).
 # After each guide, replacement rule (b) is re-checked for all cases (p6/check_guides.py -> ~/e3m_results/p6/guides_gate.csv).
 #
-#   bash notebooks/hans_e1/p6/build_guides.sh          # starts itself detached (nohup caffeinate -i), prints the PID
-#   bash notebooks/hans_e1/p6/build_guides.sh --run    # the loop itself (what the detached process runs)
+#   bash experiments/08_scaling_ablations/scripts/p6/build_guides.sh          # starts itself detached (nohup caffeinate -i), prints the PID
+#   bash experiments/08_scaling_ablations/scripts/p6/build_guides.sh --run    # the loop itself (what the detached process runs)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../../../.." && pwd)"

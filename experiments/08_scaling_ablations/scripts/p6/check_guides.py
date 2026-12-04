@@ -5,7 +5,7 @@ Reads only warp.json (input-only) and the draw's s (p6_selection.csv / p6_spares
 order (replacements from p6_replacements.csv in their slots; replaced cases left out). Writes one row per case to
 --out (rewritten on every call); cases without a finished guide are 'pending'.
 
-    python notebooks/hans_e1/p6/check_guides.py --guides ~/hans_e1_runpod/p6/data/ttm
+    python experiments/08_scaling_ablations/scripts/p6/check_guides.py --guides ~/hans_e1_runpod/p6/data/ttm
 """
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/p4/scripts/object_depth.py: triangulation on synthetic cameras."""
+"""experiments/08_scaling_ablations/scripts/p4/scripts/object_depth.py: triangulation on synthetic cameras."""
 import importlib.util
 from pathlib import Path
 

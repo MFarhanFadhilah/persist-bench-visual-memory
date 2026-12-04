@@ -1,6 +1,6 @@
-"""notebooks/hans_e1/step4.py and step4.yaml: the run order and scales the runner will use, the step-4 clip layout,
+"""experiments/_shared/step4.py and step4.yaml: the run order and scales the runner will use, the step-4 clip layout,
 the copy from the runner's folder, and the screen row, on synthetic data (no GPU, no network, no real data).
-Run with: pytest notebooks/hans_e1"""
+Run with: pytest tests/experiments"""
 import importlib.util
 import json
 from pathlib import Path

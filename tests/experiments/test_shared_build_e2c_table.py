@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/build_e2c_table.py: the E2C table from a selection, prepared case.json files and captions."""
+"""experiments/_shared/build_e2c_table.py: the E2C table from a selection, prepared case.json files and captions."""
 import importlib.util
 import json
 from pathlib import Path

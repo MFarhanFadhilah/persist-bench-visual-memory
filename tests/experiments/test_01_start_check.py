@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/start_check.py: start pose, frame-0 overlap in the model's band, the logistic fit, and the
+"""experiments/01_case_selection/scripts/start_check.py: start pose, frame-0 overlap in the model's band, the logistic fit, and the
 registered verdict on synthetic archives (no real data)."""
 import importlib.util
 import math

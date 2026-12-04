@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/p3_prepare.py on synthetic tables and guides: the table, the registry and the rule (b) gate."""
+"""experiments/08_scaling_ablations/scripts/p3_prepare.py on synthetic tables and guides: the table, the registry and the rule (b) gate."""
 import importlib.util
 import json
 from pathlib import Path

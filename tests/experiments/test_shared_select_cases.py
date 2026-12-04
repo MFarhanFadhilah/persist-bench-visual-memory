@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/select_cases.py: the pool filters, one case per video, deterministic picks, the cost line."""
+"""experiments/_shared/select_cases.py: the pool filters, one case per video, deterministic picks, the cost line."""
 import importlib.util
 from pathlib import Path
 

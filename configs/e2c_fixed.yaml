@@ -1,5 +1,5 @@
 # hans_e1 E2C, x0.1794: every requested translation x0.1794 (E2's fixed shrink).
-# Pre-registration: notebooks/hans_e1/PREREG.md ("E2C"); notebook: notebooks/hans_e1/e2c_colab.ipynb.
+# Pre-registration: prereg/hans_e1_PREREG.md ("E2C"); notebook: experiments/07_translation_downscaling/notebooks/e2c_colab.ipynb.
 # The cameras are in the CASE TABLE: run with --set cases.table=<e2c_cases_fixed.csv>
 # (camera_units.py --scale 0.1794).
 # Every row of the table is run (18 clean cases from select_cases.py).

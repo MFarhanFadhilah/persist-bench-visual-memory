@@ -12,7 +12,7 @@ Two variants, both using only the input video, its masks and cameras, and the re
            ReCamMaster's training paths begin.
 Writes a complete case folder per variant (the reference files are copied unchanged, for evaluation only).
 
-    python notebooks/hans_e1/start_fix.py --case-dir <data>/static/<uid> --out <data>/s1/<variant>/<uid> \
+    python experiments/01_case_selection/scripts/start_fix.py --case-dir <data>/static/<uid> --out <data>/s1/<variant>/<uid> \
         --variant rotate
 """
 from __future__ import annotations

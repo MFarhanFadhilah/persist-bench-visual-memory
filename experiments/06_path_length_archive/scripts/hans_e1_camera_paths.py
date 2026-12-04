@@ -1,5 +1,5 @@
 # hans_e1: camera path length per case, and across the archive vs ReCamMaster's scores.
-# Self-contained (numpy, pandas only), for Colab. Put it in notebooks/hans_e1/ and run:
+# Self-contained (numpy, pandas only), for Colab. Put it in experiments/06_path_length_archive/scripts/ and run:
 #
 #   from hans_e1_camera_paths import prepared_paths, archive_check
 #   prepared_paths("/content/drive/MyDrive/vmem_e3m/data")                      # step 2

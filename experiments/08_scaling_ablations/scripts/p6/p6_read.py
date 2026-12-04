@@ -24,7 +24,7 @@ Secondary (reported, no verdict): hidden-frame permanence and appearance; camera
 their changes x1.0 -> ttm_masked_scale; the primary difference by path stratum, by category and by factor
 (15 / Z_input > 1: camera moves enlarged; < 1: shrunk).
 
-    python notebooks/hans_e1/p6/p6_read.py --metrics <persist_root>/metrics --outputs <persist_root>/outputs \
+    python experiments/08_scaling_ablations/scripts/p6/p6_read.py --metrics <persist_root>/metrics --outputs <persist_root>/outputs \
         --checks <tower checks dir> [--out <dir>/p6_verdict.txt]
 """
 from __future__ import annotations

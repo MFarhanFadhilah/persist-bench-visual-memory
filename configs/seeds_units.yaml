@@ -1,5 +1,5 @@
 # hans_e1 seed spread at the scaled camera - how much does the lost clip change with the starting noise alone,
-# once its camera translations are scaled by 0.1794? Pre-registration: notebooks/hans_e1/PREREG.md (second
+# once its camera translations are scaled by 0.1794? Pre-registration: prereg/hans_e1_PREREG.md (second
 # amendment of 2026-11-15). Seed 0 is the camera-units run's lost clip (units.yaml); this adds seeds 1 and 2.
 #
 # Run only with --set cases.table=<the lost-only scaled table> (camera_units.py --build-table ... --uids <lost>):

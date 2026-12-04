@@ -10,7 +10,7 @@ For each guide (<ttm>/<uid>/warp.json) whose depth-scale fit is not at the edge 
   - times s (warp.json depth_scale) -> pose units.
 Input frames, input masks and cameras only; no score is read.
 
-    python notebooks/hans_e1/p4/scripts/depth_pro_check.py --ttm <dir>/ttm --prepared <dir>/static \\
+    python experiments/08_scaling_ablations/scripts/p4/scripts/depth_pro_check.py --ttm <dir>/ttm --prepared <dir>/static \\
         --checkpoint <ml-depth-pro>/checkpoints/depth_pro.pt --device mps --out $E3M_RESULTS/p4/depthpro_check.csv
 """
 from __future__ import annotations

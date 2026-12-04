@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/p5/p5_read.py: the registered Phase 5 rule on synthetic tower.py summaries."""
+"""experiments/08_scaling_ablations/scripts/p5/p5_read.py: the registered Phase 5 rule on synthetic tower.py summaries."""
 import importlib.util
 import json
 from pathlib import Path

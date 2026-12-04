@@ -16,9 +16,9 @@ an estimated depth, and the requested camera (AGENTS.md rule 12); the reference 
   check  evaluation only: overlap of warp_object with the requested view's object mask at frame 0, while visible
          and in the hidden frames, plus coverage. A high hidden-frame overlap = the guide carries the memory.
 
-    python notebooks/hans_e1/warp_guide.py build --case-dir <data>/static/<uid> --out <data>/ttm/<uid> \
+    python experiments/08_scaling_ablations/scripts/warp_guide.py build --case-dir <data>/static/<uid> --out <data>/ttm/<uid> \
         --checkpoint depth_pro.pt
-    python notebooks/hans_e1/warp_guide.py check --case-dir <data>/static/<uid> --warp <data>/ttm/<uid>
+    python experiments/08_scaling_ablations/scripts/warp_guide.py check --case-dir <data>/static/<uid> --warp <data>/ttm/<uid>
 """
 from __future__ import annotations
 

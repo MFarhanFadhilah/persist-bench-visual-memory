@@ -1,5 +1,5 @@
 # hans_e1 E2C, x1.0: the requested cameras as given (baseline).
-# Pre-registration: notebooks/hans_e1/PREREG.md ("E2C"); notebook: notebooks/hans_e1/e2c_colab.ipynb.
+# Pre-registration: prereg/hans_e1_PREREG.md ("E2C"); notebook: experiments/07_translation_downscaling/notebooks/e2c_colab.ipynb.
 # The cameras are in the CASE TABLE: run with --set cases.table=<e2c_cases.csv (cameras unchanged)>.
 # Every row of the table is run (18 clean cases from select_cases.py).
 # Outputs: outputs/hans_e1_e2c/x1.0/<uid>_s<seed>/ (video.mp4 = the step-10 estimate).

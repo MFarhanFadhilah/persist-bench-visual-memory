@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/p4/scripts/case_geometry.py: parallax P and misplacement M(D) on synthetic cameras."""
+"""experiments/08_scaling_ablations/scripts/p4/scripts/case_geometry.py: parallax P and misplacement M(D) on synthetic cameras."""
 import importlib.util
 import os
 from pathlib import Path

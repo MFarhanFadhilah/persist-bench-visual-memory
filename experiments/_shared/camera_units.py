@@ -13,14 +13,14 @@ any turn: the "unexplained" movement in tower.py could be that. This tool tests 
                 inv(ref0) @ pose, translation times the scale), which this branch does not have; nothing else in
                 the table changes.
 
-    python notebooks/hans_e1/camera_units.py --report --case-dir <data>/static/<uid>
-    python notebooks/hans_e1/camera_units.py --build-table <cases.csv> --data-root <data> --scale 0.1794 \\
+    python experiments/_shared/camera_units.py --report --case-dir <data>/static/<uid>
+    python experiments/_shared/camera_units.py --build-table <cases.csv> --data-root <data> --scale 0.1794 \\
         --out-dir <drive>/hans_e1_units/x0.1794 --out-table /content/hans_e1_cases_units.csv
-    python notebooks/hans_e1/camera_units.py --build-table <cases.csv> --data-root <data> \\
+    python experiments/_shared/camera_units.py --build-table <cases.csv> --data-root <data> \\
         --scales-json <uid -> factor .json> --out-dir ... --out-table ...      # one factor per case (TTM Phase 2)
 
 0.1794 = 2.0 / 11.146: brings the median PersistBench path (11.146 units over the 21 latent poses, 34 cases) to
-the presets' 2.0 m (prereg/E0C.md). Tests: notebooks/hans_e1/test_camera_units.py.
+the presets' 2.0 m (prereg/E0C.md). Tests: tests/experiments/test_shared_camera_units.py.
 """
 from __future__ import annotations
 

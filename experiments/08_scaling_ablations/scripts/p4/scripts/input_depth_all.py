@@ -15,7 +15,7 @@ Resumable: one row per case is appended to --out (default $E3M_RESULTS/p4/input_
 are skipped. A case that fails gets a row with `error` set (delete that row to retry it).
 
     ARCHIVE=~/pb_archive/motion_persistence_v7_sampled_2k E3M_RESULTS=~/e3m_results \\
-        python notebooks/hans_e1/p4/scripts/input_depth_all.py \\
+        python experiments/08_scaling_ablations/scripts/p4/scripts/input_depth_all.py \\
         --checkpoint ~/e3m_results/p4/tools/ml-depth-pro/checkpoints/depth_pro.pt --device mps \\
         [--uid <uid> ...] [--limit N] [--check-ttm ~/hans_e1_runpod/p3/data/ttm]
 """

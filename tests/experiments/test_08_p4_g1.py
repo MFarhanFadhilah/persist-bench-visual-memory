@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/p4/scripts/g1_track.py: the G1 rules on synthetic rays (no clip, no SAM2)."""
+"""experiments/08_scaling_ablations/scripts/p4/scripts/g1_track.py: the G1 rules on synthetic rays (no clip, no SAM2)."""
 import importlib.util
 import math
 import sys

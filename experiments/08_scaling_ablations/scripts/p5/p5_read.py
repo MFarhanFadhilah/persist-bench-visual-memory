@@ -13,7 +13,7 @@ guidance (screen)"), on tower.py's check JSONs named p5_<arm>_<uid>_s0.json.
 A missing check JSON leaves the verdict "not final" and is listed. Placement only (tower.py is a proxy for
 PersistBench's metrics); no score file is read.
 
-    python notebooks/hans_e1/p5/p5_read.py --checks <checks dir> [--out <verdict.txt>]
+    python experiments/08_scaling_ablations/scripts/p5/p5_read.py --checks <checks dir> [--out <verdict.txt>]
 """
 from __future__ import annotations
 

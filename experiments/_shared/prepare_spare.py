@@ -1,6 +1,6 @@
 """Prepare media for spare cases that are in neither dev.csv nor test_candidates.csv (hans_e1). CPU only.
 
-    python notebooks/hans_e1/prepare_spare.py --uids <uid> [<uid> ...]      # subset static
+    python experiments/_shared/prepare_spare.py --uids <uid> [<uid> ...]      # subset static
 
 1. Official visibility labels for exactly these uids, rebuilt from the Hugging Face annotations with
    scripts/rebuild_visibility.py's functions (not its rebuild_list.csv), written to

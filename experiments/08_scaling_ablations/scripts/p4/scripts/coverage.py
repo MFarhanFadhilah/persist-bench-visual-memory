@@ -1,10 +1,10 @@
 """Phase 4, steps 3d-3e: reliable-depth coverage and the gate inputs, per cohort (cameras and masks only).
 
 Reads p4/analysis/eligible.csv, distance_limit_cases.csv and object_depth.csv; no score file. The loss rates are the
-published overall static rates from notebooks/hans_e1/archive_check_summary.txt (1 - rcm_success by direction),
+published overall static rates from experiments/06_path_length_archive/scripts/archive_check_summary.txt (1 - rcm_success by direction),
 written here as constants, never computed from scores.
 
-    python notebooks/hans_e1/p4/scripts/coverage.py
+    python experiments/08_scaling_ablations/scripts/p4/scripts/coverage.py
 """
 from __future__ import annotations
 

@@ -10,17 +10,17 @@ archive_check_summary.txt). Pre-registration: PREREG.md, section of 2026-11-16. 
                 set by the case's own focal length (intrinsics.csv) -> depth_stats.csv; resumes after a disconnect
   compare       (anywhere, seconds) Spearman of rcm_inv with path vs path / depth, paired bootstrap, the verdict
 
-    python notebooks/hans_e1/depth_check.py export-masks --archive ~/pb_archive/motion_persistence_v7_sampled_2k \\
+    python experiments/_shared/depth_check.py export-masks --archive ~/pb_archive/motion_persistence_v7_sampled_2k \\
         --out ~/pb_archive_frames
-    python notebooks/hans_e1/depth_check.py estimate --frames <dir>/frames --intrinsics <dir>/intrinsics.csv \\
+    python experiments/_shared/depth_check.py estimate --frames <dir>/frames --intrinsics <dir>/intrinsics.csv \\
         --masks <dir>/masks --checkpoint depth_pro.pt --out depth_stats.csv
-    python notebooks/hans_e1/depth_check.py compare --depth depth_stats.csv --out depth_check_result.txt
+    python experiments/_shared/depth_check.py compare --depth depth_stats.csv --out depth_check_result.txt
 
 Depth per case is taken inside the band of frame 0 that ReCamMaster actually sees (cover-resize to 832x480, centre
 crop): 20th percentile (primary, as ZeroNVS), median (as ParaScale), and the median inside the object's frame-0
 mask. Depth Pro runs once per image without a focal length; its depth is then rescaled to the case's fx (Depth Pro's
 depth is proportional to the focal length used), so its own focal estimate is kept as a sanity column for free.
-Tests: notebooks/hans_e1/test_depth_check.py.
+Tests: tests/experiments/test_shared_depth_check.py.
 """
 from __future__ import annotations
 

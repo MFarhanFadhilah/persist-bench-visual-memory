@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/p3_read.py: the registered Phase 3 rule on synthetic per-clip scores."""
+"""experiments/08_scaling_ablations/scripts/p3_read.py: the registered Phase 3 rule on synthetic per-clip scores."""
 import importlib.util
 import json
 from pathlib import Path

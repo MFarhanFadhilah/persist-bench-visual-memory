@@ -1,4 +1,4 @@
-"""Phase 4 analysis: exactly the registered section "Phase 4: translation-distance limit" of notebooks/hans_e1/PREREG.md
+"""Phase 4 analysis: exactly the registered section "Phase 4: translation-distance limit" of prereg/hans_e1_PREREG.md
 (registered at a780aa7, scripts at b22360b). Anything not in that section is labelled EXPLORATORY.
 
 Inputs (joined IN MEMORY on (subset, uid); nothing per-case is written):
@@ -6,7 +6,7 @@ Inputs (joined IN MEMORY on (subset, uid); nothing per-case is written):
   per_case_scores.csv (--scores)                                         ReCamMaster and GEN3C, judge JUDGE only
 Outputs (aggregates and figures only): p4/analysis/phase4_results.md, phase4_results.json, fig_*.png.
 
-    python notebooks/hans_e1/p4/scripts/analyse.py --scores data/raw/per_case_scores.csv
+    python experiments/08_scaling_ablations/scripts/p4/scripts/analyse.py --scores data/raw/per_case_scores.csv
 """
 from __future__ import annotations
 

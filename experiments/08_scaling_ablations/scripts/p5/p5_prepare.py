@@ -17,11 +17,11 @@ the 12 cases, their case tables and the guide registry. No GPU, no score. Every 
   check     12 rows, 12 different prompts, the same rows in both tables, factors equal to the registration,
             unscaled cameras untouched and scaled cameras = scale_translations(original, factor).
 
-    python notebooks/hans_e1/p5/p5_prepare.py select --ttm <data>/ttm --depthpro $E3M_RESULTS/p4/depthpro_check.csv
-    python notebooks/hans_e1/p5/p5_prepare.py table --data-root <data>
-    python notebooks/hans_e1/p5/p5_prepare.py scaled --data-root <data>
-    python notebooks/hans_e1/p5/p5_prepare.py registry --data-root <data> --out <stage>/ttm_registry_p5.json
-    python notebooks/hans_e1/p5/p5_prepare.py check --data-root <data>
+    python experiments/08_scaling_ablations/scripts/p5/p5_prepare.py select --ttm <data>/ttm --depthpro $E3M_RESULTS/p4/depthpro_check.csv
+    python experiments/08_scaling_ablations/scripts/p5/p5_prepare.py table --data-root <data>
+    python experiments/08_scaling_ablations/scripts/p5/p5_prepare.py scaled --data-root <data>
+    python experiments/08_scaling_ablations/scripts/p5/p5_prepare.py registry --data-root <data> --out <stage>/ttm_registry_p5.json
+    python experiments/08_scaling_ablations/scripts/p5/p5_prepare.py check --data-root <data>
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-HERE = Path(__file__).resolve().parent                 # notebooks/hans_e1/p5
+HERE = Path(__file__).resolve().parent                 # experiments/08_scaling_ablations/scripts/p5
 HANS_E1 = HERE.parent
 REPO = HANS_E1.parents[2]
 SELECTION = HERE / "p5_selection.csv"

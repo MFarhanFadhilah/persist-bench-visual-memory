@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/p6/p6_read.py: the registered Phase 6 rule on synthetic results (no scores read, no GPU)."""
+"""experiments/08_scaling_ablations/scripts/p6/p6_read.py: the registered Phase 6 rule on synthetic results (no scores read, no GPU)."""
 import importlib.util
 import json
 from pathlib import Path

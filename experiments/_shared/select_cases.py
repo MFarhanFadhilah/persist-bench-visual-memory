@@ -11,7 +11,7 @@ failures in the archive: path length and forward motion (PREREG.md, depth check'
 Only one case per source video, so the screen does not lean on a few scenes. Within a cell, cases are drawn at
 random with the repo's selection seed (5787); alternates are listed in case a case's media cannot be prepared.
 
-    python notebooks/hans_e1/select_cases.py --starts notebooks/hans_e1/start_offsets.csv --out e3_cases.csv
+    python experiments/_shared/select_cases.py --starts experiments/01_case_selection/scripts/start_offsets.csv --out e3_cases.csv
 """
 from __future__ import annotations
 

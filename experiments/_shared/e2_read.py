@@ -8,7 +8,7 @@ PREREG.md's E2 rule:
   - it "does no harm" if the kept clip is in place in >= 2 of 3 seeds and its mean iou_hidden is >= 90% of x1.0's;
   - the cap leaves paths <= 10 m untouched, so for those clips its result IS x1.0's (not generated twice).
 
-    python notebooks/hans_e1/e2_read.py --checks <drive>/hans_e1_e2_checks
+    python experiments/_shared/e2_read.py --checks <drive>/hans_e1_e2_checks
 """
 from __future__ import annotations
 

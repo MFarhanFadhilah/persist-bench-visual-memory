@@ -7,7 +7,7 @@
 # Refuses unless every one of the 20 guides passes replacement rule (b) (p6_prepare.rule_b) and the tables pass
 # p6_prepare.py check. CPU only. Then copy both tars to MyDrive/vmem_e3m/.
 #
-#   bash notebooks/hans_e1/p6/make_bundle.sh
+#   bash experiments/08_scaling_ablations/scripts/p6/make_bundle.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../../../.." && pwd)"

@@ -1,6 +1,6 @@
 # hans_e1 Phase 5 (registered: PREREG.md "Phase 5: depth-matched camera scale + masked-start guidance (screen)"):
 # arm ttm_masked_scale -- both: the same Phase 3 guides (drawn at the TRUE cameras), camera conditioning x 15/Z_input (p5_cases_scaled.csv)
-# Runbook: notebooks/hans_e1/p5/p5_vm.sh (GCP VM vmem-e3m, L4). Read-out: p5_read.py. Tables: p5_prepare.py.
+# Runbook: experiments/08_scaling_ablations/scripts/p5/p5_vm.sh (GCP VM vmem-e3m, L4). Read-out: p5_read.py. Tables: p5_prepare.py.
 # The case table and the guide registry are given with --set cases.table=... model.ttm.registry=...
 inherit: base.yaml
 experiment: hans_e1_ttm_p5

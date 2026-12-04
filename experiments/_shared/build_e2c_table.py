@@ -4,8 +4,8 @@ Same columns as step5_cases.csv (paths relative to paths.data_root), plus ``role
 (path bin x direction) from select_cases.py. ``hidden_frames`` comes from each case's case.json as written by
 prepare_spare.py (vmem.data.prepare's features), so the table cannot disagree with the media.
 
-    python notebooks/hans_e1/build_e2c_table.py --selection ~/e3_candidates.csv --prepared ~/pb_prepared_spare \
-        --captions notebooks/hans_e1/e2c_captions.csv --out notebooks/hans_e1/e2c_cases.csv
+    python experiments/_shared/build_e2c_table.py --selection ~/e3_candidates.csv --prepared ~/pb_prepared_spare \
+        --captions experiments/07_translation_downscaling/scripts/e2c_captions.csv --out experiments/07_translation_downscaling/scripts/e2c_cases.csv
 """
 from __future__ import annotations
 

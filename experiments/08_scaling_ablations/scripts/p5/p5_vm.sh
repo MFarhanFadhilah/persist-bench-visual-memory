@@ -2,7 +2,7 @@
 # hans_e1 Phase 5 on the team's GCP VM vmem-e3m (NVIDIA L4). Registered: PREREG.md "Phase 5: depth-matched camera
 # scale + masked-start guidance (screen)". One step at a time, in tmux:
 #
-#     bash notebooks/hans_e1/p5/p5_vm.sh <step>
+#     bash experiments/08_scaling_ablations/scripts/p5/p5_vm.sh <step>
 #     first time:  check | setup | unpack [tar] | tables
 #     session 1:   session1     (x1.0 + scale_15_over_Z, 24 step-10 previews, ~4 h)
 #     session 2:   session2     (ttm_masked + ttm_masked_scale, 24 previews, ~4 h)  -- a NEW VM start

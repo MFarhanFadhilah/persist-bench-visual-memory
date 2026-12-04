@@ -23,7 +23,7 @@ Columns (pose units for lengths):
                          unconstrained case is not labelled "far" from it
 No reliability rule is applied here. Cameras and masks only; no score is read.
 
-    ARCHIVE=... E3M_RESULTS=... python notebooks/hans_e1/p4/scripts/object_depth.py --uid <uid> ...
+    ARCHIVE=... E3M_RESULTS=... python experiments/08_scaling_ablations/scripts/p4/scripts/object_depth.py --uid <uid> ...
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ NOISE_PX = 2.0
 SENS_PX = (5, 10)
 N_DRAWS = 20
 SEED = 0
-HERE = Path(__file__).resolve().parents[2]          # notebooks/hans_e1
+HERE = Path(__file__).resolve().parents[2]          # experiments/08_scaling_ablations/scripts
 
 
 def triangulate(C: np.ndarray, r: np.ndarray) -> tuple[np.ndarray | None, float]:

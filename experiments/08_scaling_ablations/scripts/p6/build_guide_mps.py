@@ -5,7 +5,7 @@ does not have. This wrapper does exactly what that CLI's `build` does (same dept
 fx / f_est, then warp_guide.build), with device="mps", as input_depth_all.py ran when it fitted the draw's s
 (registration: guides on the Mac, so the guide's s and the draw's s come from the same precision).
 
-    python notebooks/hans_e1/p6/build_guide_mps.py --case-dir <data>/static/<uid> --out <data>/ttm/<uid> \\
+    python experiments/08_scaling_ablations/scripts/p6/build_guide_mps.py --case-dir <data>/static/<uid> --out <data>/ttm/<uid> \\
         --checkpoint ~/e3m_results/p4/tools/ml-depth-pro/checkpoints/depth_pro.pt
 """
 from __future__ import annotations

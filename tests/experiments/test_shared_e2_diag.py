@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/e2_diag.py: the camera and placement calls, the visible-frame drift, and the picture's pieces."""
+"""experiments/_shared/e2_diag.py: the camera and placement calls, the visible-frame drift, and the picture's pieces."""
 import importlib.util
 import json
 from pathlib import Path

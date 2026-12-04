@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/ttm_loader.py: the Time-to-Move rule, the guided scheduler step (still reachable after a hook
+"""experiments/08_scaling_ablations/scripts/ttm_loader.py: the Time-to-Move rule, the guided scheduler step (still reachable after a hook
 wraps it, as vmem's Tweedie hook does), the latent mask, and the per-clip lookup on a small stand-in pipeline."""
 import importlib.util
 from pathlib import Path

@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/e2c_read.py: the registered E2C rule on synthetic tower-check results."""
+"""experiments/07_translation_downscaling/scripts/e2c_read.py: the registered E2C rule on synthetic tower-check results."""
 import importlib.util
 import json
 from pathlib import Path

@@ -1,5 +1,5 @@
 # hans_e1 E2C, fwd0.1794: only the FORWARD part of each requested translation x0.1794; sideways, vertical
-# and rotations unchanged. Pre-registration: notebooks/hans_e1/PREREG.md ("E2C"); notebook: e2c_colab.ipynb.
+# and rotations unchanged. Pre-registration: prereg/hans_e1_PREREG.md ("E2C"); notebook: e2c_colab.ipynb.
 # The cameras are in the CASE TABLE: run with --set cases.table=<e2c_cases_fwd.csv>
 # (camera_units.py --scale 0.1794 --forward-only).
 # Every row of the table is run (18 clean cases from select_cases.py).

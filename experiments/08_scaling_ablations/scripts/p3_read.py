@@ -20,7 +20,7 @@ and their changes x1.0 -> ttm_3_7, and the split by dev/spare and archive stratu
 Not registered, decided here (before any Phase 3 clip): a guardrail metric that is missing for a case in one arm
 (e.g. no visible-frame track) is averaged over the cases where both arms have it; the count is printed.
 
-    python notebooks/hans_e1/p3_read.py --metrics <persist_root>/metrics --checks <tower checks dir> \
+    python experiments/08_scaling_ablations/scripts/p3_read.py --metrics <persist_root>/metrics --checks <tower checks dir> \
         [--out <dir>/p3_verdict.txt]
 """
 from __future__ import annotations

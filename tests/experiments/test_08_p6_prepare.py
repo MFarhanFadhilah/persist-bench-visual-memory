@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/p6/p6_prepare.py: slots, replacements, rule (b), the table check (synthetic; no media, no GPU)."""
+"""experiments/08_scaling_ablations/scripts/p6/p6_prepare.py: slots, replacements, rule (b), the table check (synthetic; no media, no GPU)."""
 import importlib.util
 import json
 from pathlib import Path

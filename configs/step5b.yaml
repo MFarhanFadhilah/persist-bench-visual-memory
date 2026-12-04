@@ -1,17 +1,17 @@
 # hans_e1 step 5 backup - a short-path static failure, camera following: Travel_Events_NUIUeDoy7SI_0000084_obj_0006.
-# Pre-registration: notebooks/hans_e1/PREREG.md, "Step 5", "Backup" (registered 15 Nov 2026, before any NUIUe clip).
-# Notebook: notebooks/hans_e1/step5b_nuiue.ipynb.
+# Pre-registration: prereg/hans_e1_PREREG.md, "Step 5", "Backup" (registered 15 Nov 2026, before any NUIUe clip).
+# Notebook: experiments/07_translation_downscaling/notebooks/step5b_nuiue.ipynb.
 #
 # Same as step5.yaml except: experiment name, the case. (step5.yaml = step4.yaml with one translation scale, 1.0.) Full clips
 # (50 steps, no early stop: the camera check needs finished videos), no hooks, seeds 0, 1, 2.
 #
-# Run with --set cases.table=notebooks/hans_e1/step5b_cases.csv (the one-row table: media prepared by
+# Run with --set cases.table=experiments/07_translation_downscaling/scripts/step5b_cases.csv (the one-row table: media prepared by
 # prepare_spare.py, prompt = step5b_caption.txt; this case is in neither dev.csv nor test_candidates.csv).
 inherit: base.yaml
 experiment: hans_e1_step5b
 
 cases:
-  table: data/cases/dev.csv          # replaced by --set cases.table=notebooks/hans_e1/step5b_cases.csv; see above
+  table: data/cases/dev.csv          # replaced by --set cases.table=experiments/07_translation_downscaling/scripts/step5b_cases.csv; see above
   uids:
     - Travel_Events_NUIUeDoy7SI_0000084_obj_0006   # static spare failure, path 5.93 over the 21 latent poses
 

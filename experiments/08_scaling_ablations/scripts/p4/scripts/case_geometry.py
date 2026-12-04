@@ -35,7 +35,7 @@ scripts/rebuild_visibility.py) through vmem.data.matching.case_features(..., off
 Reads only subset and uid from the camera table: no score column is read or written.
 
     ARCHIVE=~/pb_archive/motion_persistence_v7_sampled_2k E3M_RESULTS=~/e3m_results \\
-        python notebooks/hans_e1/p4/scripts/case_geometry.py --uid Film_Animation_vwTFMeeFads_0000017_obj_0003
+        python experiments/08_scaling_ablations/scripts/p4/scripts/case_geometry.py --uid Film_Animation_vwTFMeeFads_0000017_obj_0003
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ from vmem.data.cameras import LATENT_STRIDE, first_pose_offsets, path_length, re
 from vmem.data.matching import case_features, model_indices
 from vmem.data.splits import video_id
 
-HERE = Path(__file__).resolve().parents[2]          # notebooks/hans_e1
+HERE = Path(__file__).resolve().parents[2]          # experiments/08_scaling_ablations/scripts
 DEPTHS = (5, 10, 15, 20, 30, 50, 100)
 MIN_AREA = 0.001                                     # fraction of the image
 EPS_DISP = 1e-6

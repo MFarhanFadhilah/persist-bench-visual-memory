@@ -1,4 +1,4 @@
-"""notebooks/hans_e1/camera_units.py: the scaled copy equals main's camera_translation_scale, through the branch's
+"""experiments/_shared/camera_units.py: the scaled copy equals main's camera_translation_scale, through the branch's
 own camera code; the path report and the table copy (no GPU, no network, no real data)."""
 import importlib.util
 from pathlib import Path

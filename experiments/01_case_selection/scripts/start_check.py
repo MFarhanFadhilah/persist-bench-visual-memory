@@ -5,7 +5,7 @@ clips too), while the requested camera starts turned 1-12 degrees away from it. 
 the requested first view, a clip that starts at the input view has it off position from frame 0, whatever the model
 remembers. This asks, across the archive, whether that start offset predicts ReCamMaster's failures beyond the camera
 path, and whether it does so for ReCamMaster specifically (GEN3C renders from 3D and should not care).
-Pre-registration: notebooks/hans_e1/PREREG.md, "Start check".
+Pre-registration: prereg/hans_e1_PREREG.md, "Start check".
 
   measure  (where the archive is; CPU, numpy only): per case, from the archive's own files,
            start_turn_deg / start_shift: the reference camera's first pose seen from the input camera's first pose;
@@ -15,8 +15,8 @@ Pre-registration: notebooks/hans_e1/PREREG.md, "Start check".
   compare  the registered analysis: logistic regression of success (inv >= 0.5) on log path, forward, subset and
            start_overlap, for each model; the ReCamMaster - GEN3C difference by paired bootstrap; success by bin.
 
-    python notebooks/hans_e1/start_check.py measure --archive <archive> --out start_offsets.csv
-    python notebooks/hans_e1/start_check.py compare --starts start_offsets.csv
+    python experiments/01_case_selection/scripts/start_check.py measure --archive <archive> --out start_offsets.csv
+    python experiments/01_case_selection/scripts/start_check.py compare --starts start_offsets.csv
 """
 from __future__ import annotations
 

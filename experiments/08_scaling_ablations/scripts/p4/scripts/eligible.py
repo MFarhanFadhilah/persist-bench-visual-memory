@@ -14,7 +14,7 @@ From p4/analysis/distance_limit_cases.csv, one row per static case with:
   pose_jump                     max_step > POSE_JUMP x median step AND > JUMP_SHARE x path: excluded
   eligible_with_pose_jump       the primary rule without the pose-jump exclusion (registered sensitivity)
 
-    python notebooks/hans_e1/p4/scripts/eligible.py
+    python experiments/08_scaling_ablations/scripts/p4/scripts/eligible.py
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ import pandas as pd
 
 from vmem.data.splits import video_id
 
-P4 = Path(__file__).resolve().parents[1]                 # notebooks/hans_e1/p4
+P4 = Path(__file__).resolve().parents[1]                 # experiments/08_scaling_ablations/scripts/p4
 REPO = P4.parents[3]
 
 EXCLUDE = {
