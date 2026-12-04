@@ -45,7 +45,8 @@ E3M_ANALYSIS = Path(os.environ.get("E3M_ANALYSIS", Path.home() / "e3m" / "analys
 
 INK, INK2, GRID, BAND = "#0b0b0b", "#52514e", "#e1e0d9", "#f0efec"
 BLUE, ORANGE = "#2a78d6", "#eb6834"       # validated pair (dataviz reference palette)
-AQUA = "#1baf7a"                          # slot 3; with ORANGE passes CVD, low contrast -> direct labels + markers
+AQUA = "#1baf7a"
+OURS, OURS_TEXT = "#1baf7a", "#0d7a52"    # Figure 1's highlight of our row                          # slot 3; with ORANGE passes CVD, low contrast -> direct labels + markers
 
 plt.rcParams.update({
     "font.family": "sans-serif", "font.sans-serif": ["Helvetica", "Arial", "DejaVu Sans"],
@@ -139,12 +140,15 @@ def fig_downscale() -> dict:
             if c == 0:
                 ours = cond == "units"
                 ax.text(-0.06, 0.5, label, transform=ax.transAxes, ha="right", va="center", fontsize=7,
-                        color=INK, fontweight="bold" if ours else "normal")
+                        color=OURS_TEXT if ours else INK, fontweight="bold" if ours else "normal")
 
-    # A frame around our row.
+    # Highlight our row: a thin green frame fitted around its six frames (green is free here: orange = O_ref,
+    # blue = SAM 2 track), with the row label in green.
     p0, p1 = axes[-1, 0].get_position(), axes[-1, -1].get_position()
-    fig.add_artist(plt.Rectangle((p0.x0 - 0.004, p0.y0 - 0.012), p1.x1 - p0.x0 + 0.006, p0.y1 - p0.y0 + 0.024,
-                                 transform=fig.transFigure, fill=False, lw=1.3, ec=INK))
+    pad_x, pad_y = 0.0025, 0.006
+    fig.add_artist(plt.Rectangle((p0.x0 - pad_x, p0.y0 - pad_y), p1.x1 - p0.x0 + 2 * pad_x,
+                                 p0.y1 - p0.y0 + 2 * pad_y, transform=fig.transFigure, fill=False,
+                                 lw=1.6, ec=OURS, joinstyle="miter"))
 
     # Bracket over the frames in which the tower is no longer in the input view.
     hidden = [c for c, f in enumerate(FRAMES) if f >= HIDDEN_FROM]
