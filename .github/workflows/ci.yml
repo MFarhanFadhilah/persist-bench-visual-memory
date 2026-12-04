@@ -38,10 +38,13 @@ jobs:
       # the checkout or a dependency is missing. Assert they actually ran: a green run that quietly
       # tested nothing is worse than a red one. pipefail matters here - without it `tee` would
       # swallow a pytest failure and this step would pass on a broken suite.
+      # test_key_attention_on_the_gpu_kernel is GPU-only by design (it checks the kernel the run uses) and
+      # always skips on this runner, so it is left out here; every CPU real-block test must still run.
       - name: the real-block tests must run, not skip
         run: |
           set -o pipefail
           pytest tests/test_hooks.py tests/test_ablation.py -q --no-header -p no:cacheprovider \
+            --deselect tests/test_hooks.py::test_key_attention_on_the_gpu_kernel \
             | tee /tmp/real.txt
           grep -qE "^[0-9]+ passed" /tmp/real.txt
           ! grep -q skipped /tmp/real.txt
