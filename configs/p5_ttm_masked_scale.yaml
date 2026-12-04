@@ -1,0 +1,30 @@
+# hans_e1 Phase 5 (registered: PREREG.md "Phase 5: depth-matched camera scale + masked-start guidance (screen)"):
+# arm ttm_masked_scale -- both: the same Phase 3 guides (drawn at the TRUE cameras), camera conditioning x 15/Z_input (p5_cases_scaled.csv)
+# Runbook: notebooks/hans_e1/p5/p5_vm.sh (GCP VM vmem-e3m, L4). Read-out: p5_read.py. Tables: p5_prepare.py.
+# The case table and the guide registry are given with --set cases.table=... model.ttm.registry=...
+inherit: ../../../configs/base.yaml     # kept in notebooks/hans_e1/ so Phase 5 touches only notebooks/
+experiment: hans_e1_ttm_p5
+
+model:
+  loader: notebooks.hans_e1.ttm_loader:load_pipeline
+  ttm: {registry: TODO-set-by-runbook, tweak_index: 3, tstrong_index: 7, masked_start: true}
+cases:
+  table: data/cases/dev.csv          # replaced by --set cases.table=<p5_cases.csv or p5_cases_scaled.csv>
+  uids: null                         # every row: the 12 Phase 5 cases
+
+conditions:
+  - name: ttm_masked_scale
+
+seeds: [0]
+
+hooks:
+  tweedie:
+    stop_after: 10                   # step-10 previews (registered; the pilot showed they agree with finished clips)
+
+compute:
+  gpu: NVIDIA L4 (GCP g2-standard-8)
+  gpu_usd_per_hour: 0.85             # as the E3O/E3P runs on vmem-e3m (meta.json config.compute); TODO: verify
+  est_minutes_per_clip: 34.0         # a full 50-step clip on an L4 (Phase 2); run.py scales it to stop_after + 1 steps
+  vae_minutes: 1.9
+  load_minutes: 7
+  max_usd: 3.00                      # 12 previews ~ $1.6 at the figures above
