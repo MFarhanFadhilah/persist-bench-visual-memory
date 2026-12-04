@@ -69,6 +69,9 @@ Owners: Hans = Muhammad Farhan Fadhilah · Jiwon = Jiwon Jeong · Shifeng = Shif
 ### Answers needed
 - [ ] **T46** (Jiwon + Shifeng) — review the merged `prereg/E3P.md` (amendment 2 from `b9c46bb`, amendment 3 from `9320664`, joined by hand in date order)
 
+### Infrastructure
+- [ ] **T47** (Jiwon + Shifeng) — `vmem/analysis/e3m.py` `Clip.load` was changed two ways: Jiwon's E3R `key_maps` lookup (in this branch's `vmem/`, from `b9c46bb`) and Shifeng's `grid` argument (`441e3bd`), which the object-direction script needs. They touch the same lines, so the `vmem.patch` saved in `experiments/10_residual_stream/object_direction/` applies to `vmem @ 492d68f` only. Reconcile them in `vmem/` on `main` — until then the object direction runs on `vmem @ 441e3bd` and its test is not in `tests/`
+
 ## Hans + Jiwon
 
 ### Result files
