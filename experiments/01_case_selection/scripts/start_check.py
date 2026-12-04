@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-if str(Path(__file__).resolve().parent) not in sys.path:      # archive_scores.py sits next to this file
+if str(Path(__file__).resolve().parents[2] / "_shared") not in sys.path:      # archive_scores.py is in experiments/_shared/
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_shared"))
 from archive_scores import SCORES, with_scores  # noqa: E402
 
