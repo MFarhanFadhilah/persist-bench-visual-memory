@@ -14,25 +14,15 @@ translation by 0.1794 keeps it near where it should be. Seed 1, step-10 previews
 
 </div>
 
-> **TODO T08 (slides owner):** the deck is 101 MB and not committed; the Slides link points to `TODO.md` until a PDF export is in `report/`.
->
-> **TODO T09 (slides owner):** host the GIFs of slides 5, 19 and 20 and show them here.
-
 ## 📖 TL;DR
 
 On PersistBench, ReCamMaster's object permanence falls from 93.5% while an object is visible to 57.6% once it is
 hidden. We find that lost objects are mostly **displaced, not forgotten**:
 
-- **Retained objects are tracked in attention, from early-to-middle blocks.** The following ratio Φ "reaches about 6
-  at block 10" and peaks at 10.0 at block 18, yet knocking out attention to the object at block 18 keeps "at least
-  98% of its baseline tracked area" (SSIM 0.88; 0.70 for blocks 15–25, against 0.94 for the control).
-- **ReCamMaster does not account for depth.** Under a 4-unit sideways offset, geometry predicts 29 tokens for the
-  tree and 0.5 for the dam tower, but all three scenes shift by a similar 4–11 tokens. Across 1,903 archive cases,
-  hidden permanence falls with path length (Spearman ρ = −0.45), whereas GEN3C shows no relationship (ρ = +0.006).
-- **Downscaling the camera translation partly fixes it.** With s = 2.0 / 11.146 = 0.1794, correctly placed failure
-  generations go from 4 / 24 to 8 / 24; counted per case, 8 of the 18 cases improved, 8 were unchanged and 2 got worse.
-- **The camera's effect on placement sits in blocks 9–14.** The scaled camera in those blocks alone keeps the tower in
-  place (hidden IoU 0.41, the same as scaling every block); it has no effect at block 18.
+- **Block 18 not needed:** Φ about 6 at block 10, 10.0 at block 18; its knockout keeps at least 98% of the object.
+- **Depth-blind:** 29 vs 0.5 tokens predicted, a similar 4–11 observed; ρ = −0.45 with path length (GEN3C: +0.006).
+- **Downscaling helps:** s = 0.1794 lifts placed failures from 4 / 24 to 8 / 24; per case 8 improved, 8 unchanged, 2 worse.
+- **Blocks 9–14:** the scaled camera there alone keeps the tower in place (hidden IoU 0.41); no effect at block 18.
 
 ## 🔎 Findings → code
 
@@ -114,6 +104,10 @@ Seeds, pins, judge tiers and the scripts that run only at their source commit: [
 
 **Submission snapshot, work in progress.** 50 items are open in [`TODO.md`](TODO.md), grouped by owner: missing
 result files, figure inputs, report fixes and questions. Every gap is marked where it occurs as `TODO T##`.
+
+> **TODO T08 (slides owner):** the deck is 101 MB and not committed; the Slides link points to `TODO.md` until a PDF export is in `report/`.
+>
+> **TODO T09 (slides owner):** host the GIFs of slides 5, 19 and 20 and show them here.
 
 > **TODO T27 (all):** decide whether this repository goes public before its URL goes into the report (it holds
 > per-case scores in its history, T44).

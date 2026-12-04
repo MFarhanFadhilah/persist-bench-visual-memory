@@ -125,6 +125,6 @@ T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z
 
 ### Infrastructure
 - [ ] **T26** (all) — a permanent home for the clips behind reported numbers (Hugging Face / Zenodo / Drive); then replace the `gs://` paths in the READMEs
-- [ ] **T27** (all) — decide the repo's visibility (public or private) before the URL goes into the report. This branch inherits `main`'s history, which holds Guangzhao's per-case scores (T44), and so do other branches (`model/e3m-attention-maps`, `hans-model-experiments`, `hans_e2`). If the repo goes public, rebuild this branch as an orphan branch by replaying these commits onto an empty root (authors kept), and handle the other branches first
+- [ ] **T27** (all) — decide the repo's visibility (public or private) before the URL goes into the report. This branch inherits `main`'s history, which holds Guangzhao's per-case scores (T44), and so do other branches (`model/e3m-attention-maps`, `hans-model-experiments`, `hans_e2`). If the repo goes public, rebuild this branch as an orphan branch by replaying these commits onto an empty root (authors kept), and handle the other branches first. The local `src/*` tags must not be pushed to any public copy; they point into history that holds the scores
 - [ ] **T28** (all) — after merging, check every "matches report?" cell in the Results tables
 - [x] **T37** (all) — won't do: no `archive/main-nov15` branch. The README's "Other branches" table points at `main @ 492d68f` for E0, E1 and E3F
