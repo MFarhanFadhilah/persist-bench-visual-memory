@@ -11,7 +11,7 @@
 # Scope (19 Nov): the kept case and the mute only. Excite, add and the former lost case are deferred
 # (prereg/E3U.md); the mode supports them (gain > 1, add, clamp) when they are pre-registered.
 # Stage 2 (configs/e3u_windows.yaml) localises within 12-23, only if stage 1's mute meets the decision rule.
-inherit: base.yaml
+inherit: ../../../../configs/base.yaml
 experiment: E3U
 
 cases:

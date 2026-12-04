@@ -4,7 +4,7 @@
 # The same mute as stage 1, one 4-block window at a time, each with its random-direction control. Kept case
 # only (the former lost case has no kept object to localise). Baseline: stage 1's baseline clip of this case.
 # The leave-one-window-out variant (mute 12-23 except one window) is deferred (prereg/E3U.md).
-inherit: base.yaml
+inherit: ../../../../configs/base.yaml
 experiment: E3U_windows
 
 cases:
