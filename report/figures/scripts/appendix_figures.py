@@ -37,7 +37,7 @@ RES = Path(os.environ.get("E3M_RESULTS", Path.home() / "e3m_results"))
 MEDIA = Path(os.environ.get("PB_MEDIA_DIR", Path.home() / "e3m_media" / "static"))
 TOWER = MEDIA / UID
 
-DEPTH_SCENES = [("Near: tree\n(depth ~5–6)", "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001"),
+DEPTH_SCENES = [("Near: tree\n(depth ~4.5)", "Autos_Vehicles_w4-_aKB8W7s_0000001_obj_0001"),
                 ("Middle: park\n(depth ~22)", "Travel_Events_R_rM_y5P9KY_0000001_obj_0025"),
                 ("Far: dam tower\n(depth ~620)", UID)]
 DEPTH_CONDS = [("Input", None), ("No offset", "off0"), ("Side 0.5", "side0p5"), ("Side 1", "side1"),
