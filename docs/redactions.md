@@ -11,7 +11,7 @@ Everything else in them is byte-identical to the source. To remove the redaction
 | File on this branch | Source (ref @ sha) | What is redacted |
 |---|---|---|
 | [`prereg/E3M.md`](../prereg/E3M.md) | `prereg/E3M.md` @ `b9c46bb` (`origin/model/e3m-attention-maps`) | source lines 19–22, 81–83, 121: tier-B permanence / continuity / appearance of the E3M cases (a header names them) |
-| [`configs/e3_maps.yaml`](../configs/e3_maps.yaml) | `configs/e3_maps.yaml` @ `b9c46bb` | lines 18–19: the score part of the two case comments (`# kept` / `# lost` are kept) |
+| [`configs/e3_maps.yaml`](../configs/e3_maps.yaml) | `configs/e3_maps.yaml` @ `b9c46bb` | lines 18–19 (same in the source): the score part of the two case comments, now `# kept [redacted, T44]` and `# lost [redacted, T44]` |
 | [`data/cases/contrast_cases.csv`](../data/cases/contrast_cases.csv) | @ `492d68f` (`origin/main`) | columns `rcm_perm_visible`, `rcm_perm_invisible`, `gen3c_perm_visible`, `gen3c_perm_invisible` |
 | [`data/cases/human_check_40.csv`](../data/cases/human_check_40.csv) | @ `492d68f` | columns `object_permanence_visible`, `object_permanence_invisible` |
 | [`data/cases/selection_manifest.csv`](../data/cases/selection_manifest.csv) | @ `492d68f` | columns `object_permanence_visible`, `object_permanence_invisible`, `motion_continuity_invisible`, `appearance_preservation_invisible` |

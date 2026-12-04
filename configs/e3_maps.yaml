@@ -15,8 +15,8 @@ cases:
   uids:
     # Scores are Guangzhao's tier-B for his own ReCamMaster run (released per-case scores, hidden frames);
     # ours are scored after generation and can differ. Media from his second archive (prereg amendment 1).
-    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000    # kept
-    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # lost
+    - People_Blogs_4AEMa_Zt4_4_0000007_obj_0000    # kept [redacted, T44]
+    - Film_Animation_vwTFMeeFads_0000017_obj_0003  # lost [redacted, T44]
 
 hooks:
   attention_groups:
