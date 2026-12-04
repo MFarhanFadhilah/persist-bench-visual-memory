@@ -48,8 +48,6 @@ No new clips. The rotation-only clips are E3I's, in `gs://persistbench-e3m-outpu
 
 ## Known issues
 
-- See [`TODO.md`](../../TODO.md) for T10 (Jiwon): §8.2's "Early runs cover four cases at one seed" describes injecting the
-  geometry-built target into the latents (E3J), not this folder. E3J is not on any remote branch, so it is not here.
-- See [`TODO.md`](../../TODO.md) for T30 (Jiwon): the `\todo{Add a one-line preliminary result}` in §8.2.
-- See [`TODO.md`](../../TODO.md) for T20 (Jiwon): the `\todo` on the source of the rotation-only generation (E3I amendment 9b).
-- See [`TODO.md`](../../TODO.md) for T18 (all): the report's Appendix A table has no E3W row.
+- §8.2's "Early runs cover four cases at one seed" describes injecting the geometry-built target into the latents
+  (E3J), not this folder. Its prereg is [`prereg/E3J.md`](../../prereg/E3J.md); its run folder stays on
+  `model/e3m-attention-maps` @ `a8a508c` (`experiments/jiwon/2026-11-29_slide-inject/`).

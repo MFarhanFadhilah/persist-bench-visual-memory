@@ -45,7 +45,7 @@ Clips: `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3K/<condition>/People_Bl
 
 | File | Origin | Matches report? |
 |---|---|---|
-| tracked area 0.98, SSIM 0.70 / 0.88 / 0.94 | TODO T06 — requested from Jiwon ([`logs/2026-10-29_e3k-cut-e3s-screen.md`](logs/2026-10-29_e3k-cut-e3s-screen.md) (Results); no result file in git) | yes: tracked area 0.98 of the baseline is the report's "at least 98%"; SSIM 0.70 / 0.88 / 0.94 as reported |
+| [`results/e3k.json`](results/e3k.json) (the file the TODO called `e3k_results.json`): tracked area 0.98, SSIM 0.70 / 0.88 / 0.94 | `scripts/e3k.py`, 29 Oct ([`logs/2026-10-29_e3k-cut-e3s-screen.md`](logs/2026-10-29_e3k-cut-e3s-screen.md)); Jiwon, from the bucket mirror `~/e3m_results/analysis/` (downloaded before billing closed on 30 Nov), 4 Dec 2026 | yes: tracked area 0.98 of the baseline is the report's "at least 98%"; SSIM 0.70 / 0.88 / 0.94 as reported |
 | centre shift 2.5 px under the blocks 15–25 cut | [`docs/e3m_notes.md`](../../docs/e3m_notes.md) finding 22 | yes |
 
 ## Known issues

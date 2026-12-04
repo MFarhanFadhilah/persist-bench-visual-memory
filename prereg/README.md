@@ -28,8 +28,9 @@ branches (T46), and per-case benchmark scores are redacted in `E3M.md` ([`docs/r
 | Object direction; head circuits | none | §8.2 | exploratory | [10](../experiments/10_residual_stream/) |
 | E3U (removing the object direction) | [`E3U.md`](E3U.md), [amendment 2: result](E3U.md#amendments) | §8.2 | pre-registered; decision rule not met, stage 2 not run | [10c](../experiments/10_residual_stream/e3u_direction_removal/) |
 | E3W (translation by geometry) | [`E3W.md`](E3W.md) | §8.2 (proposal; no number) | pre-registered, amendments 1–3 | [11](../experiments/11_geometry_translation/) |
+| E3J (reprojected object held in the sampler) | [`E3J.md`](E3J.md) | §8.2 (preliminary: 6 of 12 clips) | pre-registered, amendments 1–4 | run folder on `model/e3m-attention-maps` @ `a8a508c` |
 
-The report's Appendix A table lists most of these; T18 and T19 in [`TODO.md`](../TODO.md) cover its missing rows
-(E3I, E3U, E3W), its "Phases 3–4" entry and its `notebooks/hans_e1/PREREG.md` paths (now `prereg/hans_e1_PREREG.md`).
+The report's Appendix A table lists these, with the E3I, E3J, E3U and E3W rows, the "Depth check; Phase 4" entry and the
+`prereg/` paths added on 4 Dec; T18 and T19 in [`TODO.md`](../TODO.md) track the remaining checks.
 
-Not on this branch: E0, E1 and E3F (on `main` @ `492d68f`, see the root README's *Other branches*) and E3J (T10).
+Not on this branch: E0, E1 and E3F (on `main` @ `492d68f`, see the root README's *Other branches*).

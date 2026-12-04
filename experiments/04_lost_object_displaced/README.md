@@ -49,7 +49,7 @@ Clips: `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3B/` and `outputs/E3S/` 
 | File | Origin | Matches report? |
 |---|---|---|
 | [`02/results/numbers.json`](../02_attention_tracking/results/numbers.json) (`fig4`) | `_shared/report_figures.py`, from `e3b_results.json` | yes: IoU 0.0168 (no boost) and 0.0167 (block 1) round to the report's 0.017; 0.0186 (blocks 2–3) rounds to the report's 0.019; hidden frames with the tower 2 / 0 / 5 are the report's "5 of 6 hidden frames instead of 2" |
-| `e3b_results.json` | TODO T06 — requested from Jiwon (`scripts/e3b_results.py`; not in git or the bucket) | |
+| [`results/e3b_results.json`](results/e3b_results.json) | `scripts/e3b_results.py`, 5 Nov; Jiwon, from the bucket mirror `~/e3m_results/analysis/` (downloaded before billing closed on 30 Nov), 4 Dec 2026 | yes: `clips.*.outcome` gives visible IoU 0.0168 / 0.0167 / 0.0186 and hidden frames with the tower 2 / 0 / 5 (no boost, block 1, blocks 2–3), the values `fig4` in `numbers.json` reads |
 | tower growth 49.6k → 113.6k px; path 11.2 sideways, 10.6 forward | [`prereg/hans_e1_PREREG.md`](../../prereg/hans_e1_PREREG.md) (15 Nov, second amendment) | yes |
 | rotation 1.1–4.1° | [`docs/e3m_notes.md`](../../docs/e3m_notes.md), finding 18 | yes |
 

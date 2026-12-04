@@ -48,8 +48,8 @@ Clips: `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3O/<condition>/<uid>_s0/
 
 | File | Origin | Matches report? |
 |---|---|---|
-| `e3o_results.json`, `e3o_amended.json` | TODO T01 — requested from Jiwon (`e3o_measure.py run`; not in git or the bucket) | |
-| `stereo_<scene>.npz` (dense true depth) | TODO T01 — requested from Jiwon (`e3o_measure.py stereo`; media-sized, belongs in the media home) | |
+| [`results/e3o_results.json`](results/e3o_results.json), [`results/e3o_amended.json`](results/e3o_amended.json) | [`_shared/e3o_measure.py`](../_shared/e3o_measure.py) `run`, 19 Nov; Jiwon, from the bucket mirror `~/e3m_results/analysis/` (downloaded before billing closed on 30 Nov), 4 Dec 2026 | partly. Geometry column (side4, step 10, `correspondence_attended`): 29.9 / 10.4 / 0.6 tokens, the report's 29 / 11 / 0.5. RCM column, per-block medians from block 6 on: tree 2.4–8.4, park 1.3–4.8, dam 6.3–10.9. The dam's 7–11 matches (blocks 18 and 25); the tree's 4–8 and the park's 3.6–4.8 are tighter than the file and the rule behind them is not recorded (see T33). The output displacements 3 / 5 / 199 px: not re-derived here |
+| `stereo_<scene>.npz` (dense true depth) | `e3o_measure.py stereo`; 85 MB in all, so not in git. Kept in Jiwon's bucket mirror (`~/e3m_results/analysis/e3o/`) until the media home exists ([T26](../../TODO.md)) | |
 | the result tables | [`prereg/E3O.md` → Result](../../prereg/E3O.md#result-19-nov-2026-e3m_resultsanalysise3oe3o_resultsjson-e3o_amendedjson) (text) | Table 2's 4–8 / 3.6–4.8 / 7–11 and the 3, 5, 199 px: yes. See Known issues |
 
 ## Known issues

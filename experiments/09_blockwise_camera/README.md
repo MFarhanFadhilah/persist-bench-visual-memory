@@ -52,9 +52,10 @@ Clips: `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3P/<condition>/Film_Anim
 
 | File | Origin | Matches report? |
 |---|---|---|
-| `e3p_results.json`, `figures/e3p_strip.png` | TODO T03 — requested from Jiwon + Shifeng (`e3p_results.py`, `frame_strips.py`; not in git) | |
+| [`results/e3p_results.json`](results/e3p_results.json) | `e3p_results.py`, 18 Nov; Jiwon, from the bucket mirror `~/e3m_results/analysis/` (downloaded before billing closed on 30 Nov), 4 Dec 2026. 22 runs: the sweep and amendment 2 (seed 2, `win_*`, `ex_b09-14`) | yes: b* = 11; `units` iouHidden 0.407 and `win_b09-14` 0.411 at seed 1 (the report's 0.41); Table 4's zeros (`baseline`, `ex_b09-14`, `suf_b15-29`, `pre_b00-08`) are 0.0 at seed 1 |
+| `figures/e3p_strip.png`; amendment 3 readout (`ex_b18`) | TODO T03 — the strip is 5.2 MB, above the 5 MB rule: media home (T26). Amendment 3 (`ex_b18`) is not in `e3p_results.json`: requested from Shifeng | |
 | the result text | [`prereg/E3P.md`](../../prereg/E3P.md), results of the sweep and amendments 2–3 | yes: b* = 11; `suf_b09-29` in place, `suf_b15-29` not; `units` and `win_b09-14` iou_hidden 0.41 (seed 1); `ex_b09-14`, `win_b09-11`, `win_b12-14` not in place; `ex_b18` in place at both seeds |
-| Table 4's zeros (none, all except 9–14, 15–29, 0–8) | the deck's notes to slide 21 ("0 for the other four"), from Jiwon's result page | the in-place calls match the prereg; the values themselves wait for T03 |
+| Table 4's zeros (none, all except 9–14, 15–29, 0–8) | the deck's notes to slide 21 ("0 for the other four"), from Jiwon's result page | yes: the in-place calls match the prereg, and [`results/e3p_results.json`](results/e3p_results.json) gives iouHidden 0.0 for all four at seed 1 |
 
 ## Known issues
 

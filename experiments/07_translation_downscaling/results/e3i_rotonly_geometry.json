@@ -1,0 +1,914 @@
+{
+ "kept": {
+  "uid": "People_Blogs_4AEMa_Zt4_4_0000007_obj_0000",
+  "hidden_latents": [
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "outcome": "in place in every condition",
+  "predicted_iou_hidden": 0.38175268776259597,
+  "explained": true,
+  "median_offset_px_hidden": 47.92291802043891,
+  "behind_camera_share_hidden": 0.0,
+  "median_parallax_deg_hidden": 4.933108251492316,
+  "median_depth_hidden": 39.308099176013584,
+  "travel_end": 12.413843456321292,
+  "per_latent": [
+   {
+    "latent": 0,
+    "visible": true,
+    "travel": 0.0,
+    "parallax_deg": 0.0,
+    "depth_now": null,
+    "offset_px": 2.442012534579383e-07,
+    "predicted_iou": 1.0,
+    "object_width_px": 215.0
+   },
+   {
+    "latent": 1,
+    "visible": true,
+    "travel": 0.6227937621258097,
+    "parallax_deg": 0.3473745874598932,
+    "depth_now": null,
+    "offset_px": 3.3638238378006586,
+    "predicted_iou": 0.9611115484531213,
+    "object_width_px": 211.0
+   },
+   {
+    "latent": 2,
+    "visible": true,
+    "travel": 1.122782620367361,
+    "parallax_deg": 0.8134408670263903,
+    "depth_now": 35.22660306912055,
+    "offset_px": 7.877273357674913,
+    "predicted_iou": 0.8988440446601176,
+    "object_width_px": 206.0
+   },
+   {
+    "latent": 3,
+    "visible": true,
+    "travel": 1.7401912291489876,
+    "parallax_deg": 1.3668475549345922,
+    "depth_now": 32.52794203157855,
+    "offset_px": 13.236595796399696,
+    "predicted_iou": 0.8396219224026221,
+    "object_width_px": 203.0
+   },
+   {
+    "latent": 4,
+    "visible": true,
+    "travel": 2.3594308373634396,
+    "parallax_deg": 1.5955292191207686,
+    "depth_now": 38.784799606885315,
+    "offset_px": 15.450165460493796,
+    "predicted_iou": 0.819435196427872,
+    "object_width_px": 198.0
+   },
+   {
+    "latent": 5,
+    "visible": true,
+    "travel": 2.8455742914527384,
+    "parallax_deg": 1.6795504402406274,
+    "depth_now": 41.888518969084956,
+    "offset_px": 16.264269776831366,
+    "predicted_iou": 0.81065648013232,
+    "object_width_px": 196.0
+   },
+   {
+    "latent": 6,
+    "visible": true,
+    "travel": 3.503387251570251,
+    "parallax_deg": 1.9857569006848765,
+    "depth_now": 41.74179184330239,
+    "offset_px": 19.23272533788711,
+    "predicted_iou": 0.7759244689221085,
+    "object_width_px": 194.0
+   },
+   {
+    "latent": 7,
+    "visible": true,
+    "travel": 4.224451230934186,
+    "parallax_deg": 2.5378334351765073,
+    "depth_now": 38.13004068576447,
+    "offset_px": 24.586131145871992,
+    "predicted_iou": 0.7141914191419142,
+    "object_width_px": 180.0
+   },
+   {
+    "latent": 8,
+    "visible": true,
+    "travel": 4.9679026591091935,
+    "parallax_deg": 3.399951264495123,
+    "depth_now": 32.114567030424155,
+    "offset_px": 32.94666556703136,
+    "predicted_iou": 0.6186152099886493,
+    "object_width_px": 167.0
+   },
+   {
+    "latent": 9,
+    "visible": true,
+    "travel": 5.5342232821389326,
+    "parallax_deg": 4.146001906618339,
+    "depth_now": 29.185191067155767,
+    "offset_px": 40.18364802654246,
+    "predicted_iou": 0.547042836806005,
+    "object_width_px": 159.0
+   },
+   {
+    "latent": 10,
+    "visible": true,
+    "travel": 6.273982861941777,
+    "parallax_deg": 4.516674407597355,
+    "depth_now": 28.908421185577307,
+    "offset_px": 43.794066367484625,
+    "predicted_iou": 0.4884157208517025,
+    "object_width_px": 145.0
+   },
+   {
+    "latent": 11,
+    "visible": true,
+    "travel": 6.937644631054781,
+    "parallax_deg": 4.929770070658487,
+    "depth_now": 28.887070696610415,
+    "offset_px": 47.81711114641867,
+    "predicted_iou": 0.4369432952056461,
+    "object_width_px": 139.0
+   },
+   {
+    "latent": 12,
+    "visible": true,
+    "travel": 7.4130139682168,
+    "parallax_deg": 5.229360179239883,
+    "depth_now": 28.497924750385263,
+    "offset_px": 50.734902126940014,
+    "predicted_iou": 0.40252105027153606,
+    "object_width_px": 132.0
+   },
+   {
+    "latent": 13,
+    "visible": true,
+    "travel": 8.07931830809641,
+    "parallax_deg": 5.712749027693508,
+    "depth_now": 27.66567718961246,
+    "offset_px": 55.43555595981985,
+    "predicted_iou": 0.3449888188656231,
+    "object_width_px": 127.0
+   },
+   {
+    "latent": 14,
+    "visible": true,
+    "travel": 8.733875243789871,
+    "parallax_deg": 5.730495248663426,
+    "depth_now": 28.99655065817823,
+    "offset_px": 55.623246734033174,
+    "predicted_iou": 0.3329169269206746,
+    "object_width_px": 154.0
+   },
+   {
+    "latent": 15,
+    "visible": true,
+    "travel": 9.372078710050813,
+    "parallax_deg": 5.342775695334793,
+    "depth_now": 31.994326800411514,
+    "offset_px": 51.88041216920758,
+    "predicted_iou": 0.36082474226804123,
+    "object_width_px": 173.0
+   },
+   {
+    "latent": 16,
+    "visible": true,
+    "travel": 9.861565419439874,
+    "parallax_deg": 4.712508673633615,
+    "depth_now": 37.64142876869542,
+    "offset_px": 45.782891479686285,
+    "predicted_iou": 0.40131373162339695,
+    "object_width_px": 176.0
+   },
+   {
+    "latent": 17,
+    "visible": true,
+    "travel": 10.568281222560675,
+    "parallax_deg": 4.680887171506663,
+    "depth_now": 39.308099176013584,
+    "offset_px": 45.48028844078174,
+    "predicted_iou": 0.38269240997819265,
+    "object_width_px": 172.0
+   },
+   {
+    "latent": 18,
+    "visible": true,
+    "travel": 11.266724640599405,
+    "parallax_deg": 5.002218202190397,
+    "depth_now": 38.42464289121576,
+    "offset_px": 48.593440400050234,
+    "predicted_iou": 0.3610500878734622,
+    "object_width_px": 164.0
+   },
+   {
+    "latent": 19,
+    "visible": true,
+    "travel": 11.757303098474873,
+    "parallax_deg": 4.995392321974071,
+    "depth_now": 39.83700017727788,
+    "offset_px": 48.52714752496041,
+    "predicted_iou": 0.38791030587708997,
+    "object_width_px": 153.0
+   },
+   {
+    "latent": 20,
+    "visible": true,
+    "travel": 12.413843456321292,
+    "parallax_deg": 4.933108251492316,
+    "depth_now": 41.78431124300718,
+    "offset_px": 47.92291802043891,
+    "predicted_iou": 0.3757969034608379,
+    "object_width_px": 168.0
+   }
+  ]
+ },
+ "lost": {
+  "uid": "Film_Animation_vwTFMeeFads_0000017_obj_0003",
+  "hidden_latents": [
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "outcome": "rescued by inject10_rotonly",
+  "predicted_iou_hidden": 0.844791748469047,
+  "explained": true,
+  "median_offset_px_hidden": 10.319819018252222,
+  "behind_camera_share_hidden": 0.0,
+  "median_parallax_deg_hidden": 0.806249435167903,
+  "median_depth_hidden": 694.9684080520392,
+  "travel_end": 15.554912776436069,
+  "per_latent": [
+   {
+    "latent": 0,
+    "visible": true,
+    "travel": 0.0,
+    "parallax_deg": 0.0,
+    "depth_now": null,
+    "offset_px": 1.0628059595289502e-06,
+    "predicted_iou": 1.0,
+    "object_width_px": 163.0
+   },
+   {
+    "latent": 1,
+    "visible": true,
+    "travel": 1.0743597128653046,
+    "parallax_deg": 0.16035627075126244,
+    "depth_now": null,
+    "offset_px": 2.049973398349601,
+    "predicted_iou": 0.9673951846416247,
+    "object_width_px": 163.0
+   },
+   {
+    "latent": 2,
+    "visible": true,
+    "travel": 2.131748358571411,
+    "parallax_deg": 0.33350708946487867,
+    "depth_now": null,
+    "offset_px": 4.264119215747599,
+    "predicted_iou": 0.9389562610709906,
+    "object_width_px": 162.0
+   },
+   {
+    "latent": 3,
+    "visible": true,
+    "travel": 3.5810030135824964,
+    "parallax_deg": 0.4664765169252709,
+    "depth_now": null,
+    "offset_px": 5.965800938876937,
+    "predicted_iou": 0.9088304942326789,
+    "object_width_px": 166.0
+   },
+   {
+    "latent": 4,
+    "visible": true,
+    "travel": 5.215482101586186,
+    "parallax_deg": 0.563922058747106,
+    "depth_now": 312.03821678700064,
+    "offset_px": 7.2156839459282525,
+    "predicted_iou": 0.8938434595177152,
+    "object_width_px": 166.0
+   },
+   {
+    "latent": 5,
+    "visible": true,
+    "travel": 6.470486913430016,
+    "parallax_deg": 0.7501410203909529,
+    "depth_now": 295.4782379486894,
+    "offset_px": 9.603708942654402,
+    "predicted_iou": 0.8568469334911593,
+    "object_width_px": 163.0
+   },
+   {
+    "latent": 6,
+    "visible": true,
+    "travel": 7.517379019358353,
+    "parallax_deg": 0.8235280898530013,
+    "depth_now": 315.3639860436283,
+    "offset_px": 10.55090981053466,
+    "predicted_iou": 0.8524898561416452,
+    "object_width_px": 164.0
+   },
+   {
+    "latent": 7,
+    "visible": true,
+    "travel": 8.624882841142764,
+    "parallax_deg": 0.9410006568940236,
+    "depth_now": 313.54221222423604,
+    "offset_px": 12.065049394587541,
+    "predicted_iou": 0.829301489937027,
+    "object_width_px": 165.0
+   },
+   {
+    "latent": 8,
+    "visible": true,
+    "travel": 10.02770187643328,
+    "parallax_deg": 1.090416990418492,
+    "depth_now": 315.52411907575276,
+    "offset_px": 13.986386444548518,
+    "predicted_iou": 0.8023328287774909,
+    "object_width_px": 166.0
+   },
+   {
+    "latent": 9,
+    "visible": true,
+    "travel": 11.191017105154456,
+    "parallax_deg": 1.174522695270471,
+    "depth_now": 321.5905875518222,
+    "offset_px": 15.064970381645068,
+    "predicted_iou": 0.7904980167474659,
+    "object_width_px": 166.0
+   },
+   {
+    "latent": 10,
+    "visible": true,
+    "travel": 12.293608464636685,
+    "parallax_deg": 1.3478133080575845,
+    "depth_now": 310.7559649949971,
+    "offset_px": 17.279410110234124,
+    "predicted_iou": 0.768531408438601,
+    "object_width_px": 166.0
+   },
+   {
+    "latent": 11,
+    "visible": true,
+    "travel": 13.096434920315838,
+    "parallax_deg": 1.4472731544313329,
+    "depth_now": 306.63326136936865,
+    "offset_px": 18.538524100149722,
+    "predicted_iou": 0.7530665111252166,
+    "object_width_px": 167.0
+   },
+   {
+    "latent": 12,
+    "visible": true,
+    "travel": 13.15884597664251,
+    "parallax_deg": 1.4162839977628316,
+    "depth_now": 305.75835379504656,
+    "offset_px": 18.12876444397476,
+    "predicted_iou": 0.7586218510036373,
+    "object_width_px": 166.0
+   },
+   {
+    "latent": 13,
+    "visible": true,
+    "travel": 10.935594415651668,
+    "parallax_deg": 0.7957759106744088,
+    "depth_now": 524.8466420581954,
+    "offset_px": 10.17889329892239,
+    "predicted_iou": 0.8535950013200739,
+    "object_width_px": 171.0
+   },
+   {
+    "latent": 14,
+    "visible": true,
+    "travel": 12.915318905516255,
+    "parallax_deg": 0.8411270100513601,
+    "depth_now": 676.2669868209814,
+    "offset_px": 10.751564986046466,
+    "predicted_iou": 0.8521128013521929,
+    "object_width_px": 170.0
+   },
+   {
+    "latent": 15,
+    "visible": true,
+    "travel": 13.216822917841592,
+    "parallax_deg": 0.6755691258398888,
+    "depth_now": 801.0217102333921,
+    "offset_px": 8.634202451809548,
+    "predicted_iou": 0.888798999779363,
+    "object_width_px": 168.0
+   },
+   {
+    "latent": 16,
+    "visible": true,
+    "travel": 13.410533955396888,
+    "parallax_deg": 0.6745671840079953,
+    "depth_now": 796.4003930530788,
+    "offset_px": 8.623513605674114,
+    "predicted_iou": 0.8879007853257338,
+    "object_width_px": 167.0
+   },
+   {
+    "latent": 17,
+    "visible": true,
+    "travel": 13.724777447325627,
+    "parallax_deg": 0.7099003539804273,
+    "depth_now": 759.7433118907816,
+    "offset_px": 9.081562513824531,
+    "predicted_iou": 0.874395956379256,
+    "object_width_px": 164.0
+   },
+   {
+    "latent": 18,
+    "visible": true,
+    "travel": 14.424010872196236,
+    "parallax_deg": 0.9025985163553788,
+    "depth_now": 630.1935042132968,
+    "offset_px": 11.558075522679914,
+    "predicted_iou": 0.8470778056651129,
+    "object_width_px": 166.0
+   },
+   {
+    "latent": 19,
+    "visible": true,
+    "travel": 15.137904028969018,
+    "parallax_deg": 1.0413789189643328,
+    "depth_now": 566.7165678783724,
+    "offset_px": 13.343844233967271,
+    "predicted_iou": 0.8203450327186199,
+    "object_width_px": 164.0
+   },
+   {
+    "latent": 20,
+    "visible": true,
+    "travel": 15.554912776436069,
+    "parallax_deg": 1.5314706557620632,
+    "depth_now": 423.926914344817,
+    "offset_px": 19.640170768726556,
+    "predicted_iou": 0.7502319109461967,
+    "object_width_px": 171.0
+   }
+  ]
+ },
+ "neg4": {
+  "uid": "Science_Technology_NCV9Zaha1uY_0000035_obj_0016",
+  "hidden_latents": [
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "outcome": "not in place (rotation-only)",
+  "predicted_iou_hidden": 0.0,
+  "explained": true,
+  "median_offset_px_hidden": null,
+  "behind_camera_share_hidden": 1.0,
+  "median_parallax_deg_hidden": 115.83948472442292,
+  "median_depth_hidden": 55.269506336501564,
+  "travel_end": 90.83071091206463,
+  "per_latent": [
+   {
+    "latent": 0,
+    "visible": true,
+    "travel": 0.0,
+    "parallax_deg": 0.0,
+    "depth_now": null,
+    "offset_px": 6.464750330461613e-06,
+    "predicted_iou": 1.0,
+    "object_width_px": 130.0
+   },
+   {
+    "latent": 1,
+    "visible": true,
+    "travel": 4.469228408889164,
+    "parallax_deg": 3.2709673750272956,
+    "depth_now": 34.7106220891441,
+    "offset_px": 31.61382247312441,
+    "predicted_iou": 0.43212158953800645,
+    "object_width_px": 161.0
+   },
+   {
+    "latent": 2,
+    "visible": true,
+    "travel": 7.763436771149318,
+    "parallax_deg": 8.597272402746833,
+    "depth_now": 23.938435838096677,
+    "offset_px": 83.2836580229989,
+    "predicted_iou": 0.0413359056263639,
+    "object_width_px": 177.0
+   },
+   {
+    "latent": 3,
+    "visible": true,
+    "travel": 11.915767407300425,
+    "parallax_deg": 12.525290744502023,
+    "depth_now": 23.576411135880853,
+    "offset_px": 123.67819821352795,
+    "predicted_iou": 0.0,
+    "object_width_px": 142.0
+   },
+   {
+    "latent": 4,
+    "visible": true,
+    "travel": 15.973780892060025,
+    "parallax_deg": 21.596876092811893,
+    "depth_now": 18.57696838562971,
+    "offset_px": 222.02623151030338,
+    "predicted_iou": 0.0,
+    "object_width_px": 158.0
+   },
+   {
+    "latent": 5,
+    "visible": true,
+    "travel": 20.019756543752823,
+    "parallax_deg": 28.945780830848168,
+    "depth_now": 16.857120758907943,
+    "offset_px": 315.09348026081227,
+    "predicted_iou": 0.0,
+    "object_width_px": 185.0
+   },
+   {
+    "latent": 6,
+    "visible": true,
+    "travel": 19.351575195896313,
+    "parallax_deg": 35.48296155648931,
+    "depth_now": 13.4190976736012,
+    "offset_px": 448.37027239832963,
+    "predicted_iou": 0.0,
+    "object_width_px": 205.0
+   },
+   {
+    "latent": 7,
+    "visible": true,
+    "travel": 23.71109895589986,
+    "parallax_deg": 50.48261308273508,
+    "depth_now": 14.708025860826094,
+    "offset_px": 764.899211894886,
+    "predicted_iou": 0.0,
+    "object_width_px": 200.0
+   },
+   {
+    "latent": 8,
+    "visible": true,
+    "travel": 28.740960636794295,
+    "parallax_deg": 64.36855797921832,
+    "depth_now": 16.93739693838862,
+    "offset_px": 1319.4876038204945,
+    "predicted_iou": 0.0,
+    "object_width_px": 190.0
+   },
+   {
+    "latent": 9,
+    "visible": true,
+    "travel": 32.40118077679643,
+    "parallax_deg": 73.01608247460972,
+    "depth_now": 18.714603193596865,
+    "offset_px": 2186.8524351795404,
+    "predicted_iou": 0.0,
+    "object_width_px": 128.0
+   },
+   {
+    "latent": 10,
+    "visible": true,
+    "travel": 37.85673261009621,
+    "parallax_deg": 84.37391940460522,
+    "depth_now": 20.727028367581664,
+    "offset_px": 7415.067563504194,
+    "predicted_iou": 0.0,
+    "object_width_px": 158.0
+   },
+   {
+    "latent": 11,
+    "visible": true,
+    "travel": 43.35531028092279,
+    "parallax_deg": 92.7551591436784,
+    "depth_now": 23.974515988793836,
+    "offset_px": null,
+    "predicted_iou": 0.0
+   },
+   {
+    "latent": 12,
+    "visible": true,
+    "travel": 47.38153878273025,
+    "parallax_deg": 97.535821530004,
+    "depth_now": 26.5693240799359,
+    "offset_px": null,
+    "predicted_iou": 0.0
+   },
+   {
+    "latent": 13,
+    "visible": true,
+    "travel": 52.756638146266056,
+    "parallax_deg": 102.26266425973313,
+    "depth_now": 30.00254382034405,
+    "offset_px": null,
+    "predicted_iou": 0.0
+   },
+   {
+    "latent": 14,
+    "visible": true,
+    "travel": 58.67200042649868,
+    "parallax_deg": 106.22392198719193,
+    "depth_now": 34.433992807836525,
+    "offset_px": null,
+    "predicted_iou": 0.0
+   },
+   {
+    "latent": 15,
+    "visible": true,
+    "travel": 64.47401493025579,
+    "parallax_deg": 109.03531321097446,
+    "depth_now": 39.65160646207523,
+    "offset_px": null,
+    "predicted_iou": 0.0
+   },
+   {
+    "latent": 16,
+    "visible": true,
+    "travel": 68.10167092959057,
+    "parallax_deg": 110.36710176011348,
+    "depth_now": 43.52803592680778,
+    "offset_px": null,
+    "predicted_iou": 0.0
+   },
+   {
+    "latent": 17,
+    "visible": true,
+    "travel": 74.15590147932848,
+    "parallax_deg": 112.8399253293054,
+    "depth_now": 49.83697443098975,
+    "offset_px": null,
+    "predicted_iou": 0.0
+   },
+   {
+    "latent": 18,
+    "visible": true,
+    "travel": 79.86838601081082,
+    "parallax_deg": 115.83948472442292,
+    "depth_now": 55.269506336501564,
+    "offset_px": null,
+    "predicted_iou": 0.0
+   },
+   {
+    "latent": 19,
+    "visible": true,
+    "travel": 84.77554723071263,
+    "parallax_deg": 117.4558149551177,
+    "depth_now": 59.21702101675985,
+    "offset_px": null,
+    "predicted_iou": 0.0
+   },
+   {
+    "latent": 20,
+    "visible": true,
+    "travel": 90.83071091206463,
+    "parallax_deg": 119.36188662359973,
+    "depth_now": 63.17395640160678,
+    "offset_px": null,
+    "predicted_iou": 0.0
+   }
+  ]
+ },
+ "neg6": {
+  "uid": "Travel_Events_yd5rmt7dn0s_0000035_obj_0001",
+  "hidden_latents": [
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "outcome": "not in place (rotation-only)",
+  "predicted_iou_hidden": 0.0,
+  "explained": true,
+  "median_offset_px_hidden": 106.317419062254,
+  "behind_camera_share_hidden": 0.0,
+  "median_parallax_deg_hidden": 11.710808148245356,
+  "median_depth_hidden": 193.61081206729133,
+  "travel_end": 47.054891253127806,
+  "per_latent": [
+   {
+    "latent": 0,
+    "visible": true,
+    "travel": 0.0,
+    "parallax_deg": 0.0,
+    "depth_now": null,
+    "offset_px": 9.081795800705224e-06,
+    "predicted_iou": 1.0,
+    "object_width_px": 99.0
+   },
+   {
+    "latent": 1,
+    "visible": true,
+    "travel": 2.4906403404706134,
+    "parallax_deg": 0.6201041742453769,
+    "depth_now": 216.38133487459066,
+    "offset_px": 5.666280614561601,
+    "predicted_iou": 0.8516543045253772,
+    "object_width_px": 81.0
+   },
+   {
+    "latent": 2,
+    "visible": true,
+    "travel": 4.359185488361603,
+    "parallax_deg": 0.9362018437918104,
+    "depth_now": 258.7191165300912,
+    "offset_px": 8.52078999356386,
+    "predicted_iou": 0.7607772697583279,
+    "object_width_px": 71.0
+   },
+   {
+    "latent": 3,
+    "visible": true,
+    "travel": 6.868548326879594,
+    "parallax_deg": 1.8619286950978313,
+    "depth_now": 162.84181325733368,
+    "offset_px": 16.858431926520193,
+    "predicted_iou": 0.5756084930088037,
+    "object_width_px": 72.0
+   },
+   {
+    "latent": 4,
+    "visible": true,
+    "travel": 9.400614631037447,
+    "parallax_deg": 3.142824863645902,
+    "depth_now": 119.8258502454791,
+    "offset_px": 28.382787616935467,
+    "predicted_iou": 0.44480205986482135,
+    "object_width_px": 71.0
+   },
+   {
+    "latent": 5,
+    "visible": true,
+    "travel": 11.302846814220814,
+    "parallax_deg": 3.7573781781296782,
+    "depth_now": 126.05661178627534,
+    "offset_px": 33.955804063993156,
+    "predicted_iou": 0.35499283325370284,
+    "object_width_px": 71.0
+   },
+   {
+    "latent": 6,
+    "visible": true,
+    "travel": 13.843668169017356,
+    "parallax_deg": 4.678454515088256,
+    "depth_now": 126.19923080573052,
+    "offset_px": 42.47749048554986,
+    "predicted_iou": 0.28172205438066467,
+    "object_width_px": 74.0
+   },
+   {
+    "latent": 7,
+    "visible": true,
+    "travel": 16.37161018475985,
+    "parallax_deg": 5.306588665911424,
+    "depth_now": 144.4266748957188,
+    "offset_px": 48.637462317165465,
+    "predicted_iou": 0.22611083181870914,
+    "object_width_px": 79.0
+   },
+   {
+    "latent": 8,
+    "visible": true,
+    "travel": 18.928143097605673,
+    "parallax_deg": 5.551778313624616,
+    "depth_now": 172.85426321192165,
+    "offset_px": 51.49674462382866,
+    "predicted_iou": 0.1879322136940497,
+    "object_width_px": 85.0
+   },
+   {
+    "latent": 9,
+    "visible": true,
+    "travel": 20.85378663370392,
+    "parallax_deg": 6.151678375987757,
+    "depth_now": 172.48349692286408,
+    "offset_px": 57.49524597036569,
+    "predicted_iou": 0.10394116014432417,
+    "object_width_px": 80.0
+   },
+   {
+    "latent": 10,
+    "visible": true,
+    "travel": 23.4780004982611,
+    "parallax_deg": 6.896807458911974,
+    "depth_now": 187.55772944863838,
+    "offset_px": 65.30036628126571,
+    "predicted_iou": 0.04740132166458296,
+    "object_width_px": 91.0
+   },
+   {
+    "latent": 11,
+    "visible": true,
+    "travel": 26.084625030844713,
+    "parallax_deg": 7.295827290106884,
+    "depth_now": 200.38738197297164,
+    "offset_px": 69.58759872455327,
+    "predicted_iou": 0.024946351931330473,
+    "object_width_px": 87.0
+   },
+   {
+    "latent": 12,
+    "visible": true,
+    "travel": 28.053751801405255,
+    "parallax_deg": 7.526286133066601,
+    "depth_now": 207.97629213822373,
+    "offset_px": 71.4191035281875,
+    "predicted_iou": 0.007793904886358333,
+    "object_width_px": 80.0
+   },
+   {
+    "latent": 13,
+    "visible": true,
+    "travel": 30.650005613881998,
+    "parallax_deg": 8.68317248478702,
+    "depth_now": 191.29455578488543,
+    "offset_px": 81.81508035105227,
+    "predicted_iou": 0.0,
+    "object_width_px": 83.0
+   },
+   {
+    "latent": 14,
+    "visible": true,
+    "travel": 33.0795822984764,
+    "parallax_deg": 8.782527589807458,
+    "depth_now": 212.6649254479089,
+    "offset_px": 81.26827800034881,
+    "predicted_iou": 0.0,
+    "object_width_px": 81.0
+   },
+   {
+    "latent": 15,
+    "visible": true,
+    "travel": 35.65613214892756,
+    "parallax_deg": 9.620691228364526,
+    "depth_now": 208.81751481041397,
+    "offset_px": 88.18492797639296,
+    "predicted_iou": 0.0,
+    "object_width_px": 82.0
+   },
+   {
+    "latent": 16,
+    "visible": true,
+    "travel": 37.5492030037333,
+    "parallax_deg": 10.203502922289593,
+    "depth_now": 206.05673884907833,
+    "offset_px": 93.02419807534316,
+    "predicted_iou": 0.0,
+    "object_width_px": 82.0
+   },
+   {
+    "latent": 17,
+    "visible": true,
+    "travel": 40.07559018397264,
+    "parallax_deg": 11.16577221518241,
+    "depth_now": 196.60868119885887,
+    "offset_px": 101.4120342670181,
+    "predicted_iou": 0.0,
+    "object_width_px": 78.0
+   },
+   {
+    "latent": 18,
+    "visible": true,
+    "travel": 42.59720157826857,
+    "parallax_deg": 12.255844081308302,
+    "depth_now": 188.40279057701636,
+    "offset_px": 111.2228038574899,
+    "predicted_iou": 0.0,
+    "object_width_px": 88.0
+   },
+   {
+    "latent": 19,
+    "visible": true,
+    "travel": 44.52438976719211,
+    "parallax_deg": 12.72847046825773,
+    "depth_now": 190.36986187085992,
+    "offset_px": 115.49248220965059,
+    "predicted_iou": 0.0,
+    "object_width_px": 87.0
+   },
+   {
+    "latent": 20,
+    "visible": true,
+    "travel": 47.054891253127806,
+    "parallax_deg": 13.731719459023326,
+    "depth_now": 190.6129429357238,
+    "offset_px": 124.66720802893319,
+    "predicted_iou": 0.0,
+    "object_width_px": 90.0
+   }
+  ]
+ }
+}

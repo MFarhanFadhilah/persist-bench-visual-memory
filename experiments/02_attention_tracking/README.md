@@ -60,12 +60,11 @@ Clips: `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3M/baseline/` and `outpu
 | [`results/numbers.json`](results/numbers.json) | `_shared/report_figures.py`, 16 Nov (log: [`logs/2026-11-16_report-figures.md`](logs/2026-11-16_report-figures.md)) | yes. `fig3`: Φ 10.03 at block 18 rounds to the report's 10.0; median 6.52 over blocks 15–25 rounds to the report's 6.5; background 0.44 and lost 0.74 as reported. `fig1`: κ 10.7 at block 18 as reported |
 | [`results/numbers_fig5.json`](results/numbers_fig5.json), [`results/numbers_fig6.json`](results/numbers_fig6.json) | `boost_figure.py` (04), `hop_figure.py`, 16 Nov | not quoted in the report |
 | [`report/figures/data/following_by_block.json`](../../report/figures/data/following_by_block.json) | Figure 4's data | not checked ([T28](../../TODO.md)) |
-| "152 of the 360 attention heads … only 85 of these lie in blocks 15–25" | TODO T41 — requested from Jiwon ([`docs/e3m_notes.md`](../../docs/e3m_notes.md) finding 11; no result file) | |
-| Lost tower: 58% / 20% / 2% / about 1%, chance about 6% | TODO T42 — requested from Jiwon ([`docs/e3m_notes.md`](../../docs/e3m_notes.md) finding 13 (`breakdown.py`); no result file) | |
+| "152 of the 360 attention heads … only 85 of these lie in blocks 15–25" | TODO T41 — requested from Jiwon ([`docs/e3m_notes.md`](../../docs/e3m_notes.md) finding 11). No saved file holds it: `looking_back.json` (`scripts/looking_back.py`) has only the per-head attention half (kept, step 10: 305 heads above 2×, 115 in blocks 15–25); the per-head following score (> 2) was printed, not saved | |
+| [`results/breakdown.json`](results/breakdown.json): lost tower 58% / 20% / 2% / about 1%, chance about 6% | `scripts/breakdown.py`, 29 Oct; Jiwon, from the bucket mirror `~/e3m_results/analysis/` (downloaded before billing closed on 30 Nov), 4 Dec 2026 | yes: `cases.lost.regions.object[step 10][block 18]`, summed over the three object parts, gives 58, 51, 42, 32, 20, 12, 7, 4, 2, 1 % at generated frames 0–9 (the report's 58 / 20 / 2 / about 1 at frames 0, 4, 8, 9+). Chance: `objectShare` 0.113 of the input tokens |
 
 ## Known issues
 
 - The page builders (`build_site.py`, `build_explorer.py`, `build_findings.py`, `build_ledger*.py`, `build_data.py`)
   need the results-site HTML templates, which this branch leaves out. They stay at `b9c46bb`.
-- See [`TODO.md`](../../TODO.md) for T23 (Jiwon): §1 and §4.1, whether tracking was logged on the downscaled run.
 - See [`TODO.md`](../../TODO.md) for T36 (Jiwon): the inputs to rebuild Figure 3.

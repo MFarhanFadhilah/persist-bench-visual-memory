@@ -72,14 +72,13 @@ Hans's clips (step-10 previews and full clips) are on the team Drive (`hans_e1_*
 | E2 and E2C counts (1/15 → 6/15, 0.35 → 0.26; 4/24 → 8/24, 8/12 → 5/12, 0.26 → 0.22; fwd 5/24, 10/12, 0.31) | `e2_read.py`, `e2c_read.py`; text in the prereg's E2 and E2C results | yes |
 | [`results/e2c_readout.csv`](results/e2c_readout.csv), [`results/e2c_readout.txt`](results/e2c_readout.txt) | Hans, from the team Drive (downloaded to `~/e3m_results/drive_results/`, 4 Dec 2026); the `e2c_read.py` output behind the prereg's E2C result (17 Nov). Per-clip SAM 2 IoUs and in-place calls for 18 cases × 2 seeds × 3 settings, no benchmark or judge scores | Table 3, yes: ×1.0 4/24, 8/12, 0.260; ×0.1794 8/24, 5/12, 0.216 (the report's 0.22); fwd-only 5/24, 10/12, 0.308 (0.31). §7.1, yes: long forward cells 0 → 6 of 8, backward 10–25 3 → 0 of 4, forward-only 1 of 8. §6.2 curved roof 0.00 → 0.78 and 0.69, yes. §6.2 per-case count, **no**: the report prints 8 / 8 / 2; this file gives 5 / 8 / 5 ([`scripts/e2c_per_case.py`](scripts/e2c_per_case.py) → [`results/e2c_per_case.csv`](results/e2c_per_case.csv)); TODO T60 |
 | [`scripts/step5_results/step5b_screen.csv`](scripts/step5_results/step5b_screen.csv) | Step 5b screen, with eye calls | not checked ([T28](../../TODO.md)) |
-| `e3i_results_control.json`, `e3i_rotonly_geometry.json` (hidden IoU 0.00 → 0.86) | TODO T02 — requested from Jiwon (`e3i_results.py control`, `e3i_rotonly_geometry.py`; not in git or the bucket) | |
+| [`results/e3i_results_control.json`](results/e3i_results_control.json), [`results/e3i_rotonly_geometry.json`](results/e3i_rotonly_geometry.json) (hidden IoU 0.00 → 0.86) | `e3i_results.py control` (28 Nov), `e3i_rotonly_geometry.py` (27 Nov); Jiwon, from the bucket mirror `~/e3m_results/analysis/` (downloaded before billing closed on 30 Nov), 4 Dec 2026 | yes: `lost/baseline` iouHidden 0.00, `lost/rotonly_full` 0.86 (in place); kept 0.33 → 0.33 |
 
 ## Known issues
 
 - See [`TODO.md`](../../TODO.md) for T24 (Hans): §6.2's case-study paragraph (departure frame 2–7 → 11, visible IoU
-  0.09–0.27 → 0.38, retained 0.29 → 0.14) conflicts with the E3P runs behind Figure 1 and Table 4.
-- See [`TODO.md`](../../TODO.md) for T20 (Jiwon): the `\todo` at `report/main.tex:881` (the source of the rotation-only
-  generation is E3I amendment 9b).
+  0.09–0.27 → 0.38, retained 0.29 → 0.14) conflicted with the E3P runs behind Figure 1 and Table 4; the paragraph now
+  splits by seed (Jiwon, 4 Dec), Hans to check.
 - Figure 7 is cropped from the deck's slide 19 ([T36](../../TODO.md)).
 - The per-case count was first given as 8 improved / 8 unchanged / 2 worse, tallied from per-cell totals before
   `e2c_readout.csv` was downloaded, with no stated rule. Under the in-place-seed rule it is 5 / 8 / 5
