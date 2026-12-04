@@ -22,7 +22,7 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
+REPO = HERE.parents[3]
 TABLE = HERE / "p6_smoke_cases_scaled.csv"
 DONE = ".complete"
 

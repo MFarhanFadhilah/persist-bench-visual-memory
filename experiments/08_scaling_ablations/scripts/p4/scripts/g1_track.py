@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 
 HANS_E1 = Path(__file__).resolve().parents[2]
-_spec = importlib.util.spec_from_file_location("hans_e1_tower", HANS_E1 / "tower.py")
+_spec = importlib.util.spec_from_file_location("hans_e1_tower", HANS_E1.parents[1] / "_shared" / "tower.py")
 tower = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tower)
 

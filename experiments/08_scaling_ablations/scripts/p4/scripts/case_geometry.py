@@ -203,7 +203,7 @@ def main() -> None:
     ap.add_argument("--archive", default=os.environ.get("ARCHIVE"))
     ap.add_argument("--visibility", default=(Path(os.environ["E3M_RESULTS"]) / "p4" / "visibility")
                     if os.environ.get("E3M_RESULTS") else None)
-    ap.add_argument("--paths", type=Path, default=HERE / "archive_camera_paths.csv")
+    ap.add_argument("--paths", type=Path, default=HERE.parents[1] / "06_path_length_archive" / "scripts" / "archive_camera_paths.csv")
     ap.add_argument("--uid", nargs="*", help="only these static uids (default: every static row)")
     ap.add_argument("--extra-depths", nargs="*", type=float, default=[],
                     help="extra D values to print (e.g. 1e4), not written to the table")

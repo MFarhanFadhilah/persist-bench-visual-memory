@@ -89,8 +89,8 @@ def cost(n_cases: int, settings: int, seeds: int) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--paths", type=Path, default=HERE / "archive_camera_paths.csv")
-    ap.add_argument("--starts", type=Path, default=HERE / "start_offsets.csv")
+    ap.add_argument("--paths", type=Path, default=HERE.resolve().parent / "06_path_length_archive" / "scripts" / "archive_camera_paths.csv")
+    ap.add_argument("--starts", type=Path, default=HERE.resolve().parent / "01_case_selection" / "scripts" / "start_offsets.csv")
     ap.add_argument("--subsets", nargs="+", default=["static"], help="static only by default, as E2")
     ap.add_argument("--failures-per-cell", type=int, default=2)
     ap.add_argument("--kept-per-cell", type=int, default=1)

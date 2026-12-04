@@ -153,7 +153,7 @@ def main() -> None:
     print(f"[{LABEL}] {len(uids)} cases, {len(done & set(uids))} done, {len(todo)} to do -> {out}", flush=True)
     if todo:
         t0 = time.time()
-        model = _load("depth_check").load_depth_pro(a.checkpoint, a.device)
+        model = _load("depth_check", "../../_shared").load_depth_pro(a.checkpoint, a.device)
         print(f"Depth Pro loaded on {a.device} in {time.time() - t0:.1f} s", flush=True)
         t0 = time.time()
         new = not out.exists()

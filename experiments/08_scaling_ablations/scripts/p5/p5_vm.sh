@@ -34,10 +34,10 @@ SAM2_COMMIT=2b90b9f                                  # the extern/sam2 pin
 BUCKET=${BUCKET:-gs://persistbench-e3m-outputs/vmem-e3m/hans_p5}   # TODO: verify write access from the VM
 MAX_UPTIME_MIN=${MAX_UPTIME_MIN:-90}                 # refuse a ~4 h session later than this after boot (6 h auto-stop)
 EXP=hans_e1_ttm_p5
-P5=notebooks/hans_e1/p5
+P5=experiments/08_scaling_ablations/scripts/p5
 ARMS=(x1.0 scale_15_over_Z ttm_masked ttm_masked_scale)
-declare -A CFG=([x1.0]=$P5/p5_x1.yaml [scale_15_over_Z]=$P5/p5_scale.yaml
-                [ttm_masked]=$P5/p5_ttm_masked.yaml [ttm_masked_scale]=$P5/p5_ttm_masked_scale.yaml)
+declare -A CFG=([x1.0]=configs/p5_x1.yaml [scale_15_over_Z]=configs/p5_scale.yaml
+                [ttm_masked]=configs/p5_ttm_masked.yaml [ttm_masked_scale]=configs/p5_ttm_masked_scale.yaml)
 declare -A TAB=([x1.0]=$P5/p5_cases.csv [scale_15_over_Z]=$P5/p5_cases_scaled.csv
                 [ttm_masked]=$P5/p5_cases.csv [ttm_masked_scale]=$P5/p5_cases_scaled.csv)
 
@@ -165,7 +165,7 @@ print('\n'.join(f'{r.uid},{r.hidden_frames}' for r in t.itertuples()))")
     [ -s "$CHECKS/$name.json" ] && continue
     [ -s "$v" ] || { echo "no clip yet: $v"; continue; }
     echo "## $name"
-    "$CHECK_VENV/bin/python" notebooks/hans_e1/tower.py --case-dir "$DATA/static/$u" --video "$v" \
+    "$CHECK_VENV/bin/python" experiments/_shared/tower.py --case-dir "$DATA/static/$u" --video "$v" \
       --hidden "${HID[$u]}" --checkpoint "$SAM2_SMALL" --out "$CHECKS/$name" --device cuda
   done < <(uids); done
   ls "$CHECKS"/*.json 2>/dev/null | wc -l | xargs echo "check JSONs:"

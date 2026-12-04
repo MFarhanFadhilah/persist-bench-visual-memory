@@ -27,7 +27,7 @@ import pandas as pd
 from vmem.data.splits import video_id
 
 P4 = Path(__file__).resolve().parents[1]                 # notebooks/hans_e1/p4
-REPO = P4.parents[2]
+REPO = P4.parents[3]
 
 EXCLUDE = {
     "possible memory failure": ["People_Blogs_VmhpQ_F6k4Y_0000053_obj_0001",

@@ -31,7 +31,7 @@ SCORE_ROOT=/root/p6_score             # container-disk persist_root for scoring 
 RESULTS_TAR=hans_p6_results.tar       # built in /root, copied to $P6; runpodctl send it from /root
 EXP=hans_e1_ttm_p6
 ARMS=(ttm_masked_scale x1.0)          # the order they run in within a block (amendment of 26 Nov 2026)
-P6REL=notebooks/hans_e1/p6            # relative to $REPO
+P6REL=experiments/08_scaling_ablations/scripts/p6            # relative to $REPO
 SAM2_SMALL=$MODELS/sam2/sam2.1_hiera_small.pt   # tower.py's tracker, as Phases 2, 3, 5
 EP=$EVAL_VENV/bin/python
 USD_PER_HOUR=${P6_USD_PER_HOUR:-2.0}  # what the cost lines use; export P6_USD_PER_HOUR=<RunPod's price> to match
@@ -40,7 +40,7 @@ WATCHDOG_IDLE_MIN=30
 TAR_SHA=${P6_TAR_SHA:-f6bde7017e0c2e39709b12aedf2ed3e7cb1492800f84a1024f9c6e3ced88e469}
 DATASET_TAR_SHA=${P6_DATASET_TAR_SHA:-f0e956ebb74e6d554e7d191e4fd61b9364f6f24b32b352431f513094ab6e012e}
 
-cfg() { case $1 in x1.0) echo "$P6REL/p6_x1.yaml" ;; ttm_masked_scale) echo "$P6REL/p6_ttm_masked_scale.yaml" ;; esac; }
+cfg() { case $1 in x1.0) echo "configs/p6_x1.yaml" ;; ttm_masked_scale) echo "configs/p6_ttm_masked_scale.yaml" ;; esac; }
 table() { case $1 in x1.0) echo "$REPO/$P6REL/p6_cases.csv" ;; ttm_masked_scale) echo "$REPO/$P6REL/p6_cases_scaled.csv" ;; esac; }
 clip() { echo "$P6/outputs/$EXP/$1/${2}_s0"; }            # <arm> <uid>: run.py's clip folder
 
@@ -95,7 +95,7 @@ uids() {   # [block]: the 20 cases in use in slot order (p6_slots.csv), or one b
   (cd "$REPO" && python - "${1:-0}" <<'EOF'
 import sys
 import pandas as pd
-t = pd.read_csv("notebooks/hans_e1/p6/p6_slots.csv")
+t = pd.read_csv("experiments/08_scaling_ablations/scripts/p6/p6_slots.csv")
 t = t[t["slot"] <= 20].sort_values("slot")
 b = int(sys.argv[1])
 print("\n".join(t.loc[t["block"] == b, "uid"] if b else t["uid"]))
@@ -211,7 +211,7 @@ prepare() {   # the tables rebuilt from the volume's media and compared with the
 import json, sys
 import pandas as pd
 reg = json.load(open(sys.argv[1]))
-t = pd.read_csv("notebooks/hans_e1/p6/p6_slots.csv")
+t = pd.read_csv("experiments/08_scaling_ablations/scripts/p6/p6_slots.csv")
 use = set(t.loc[t["slot"] <= 20, "uid"])
 got = {v["uid"] for v in reg.values()}
 assert got == use and len(reg) == 20, f"registry: {len(reg)} entries; missing {use - got}, extra {got - use}"
@@ -242,7 +242,7 @@ tower_one() {   # <arm> <uid> [show]: tower.py + mask sheet for one clip -> $CHE
   [ -s "$v" ] || die "no clip $v"
   mkdir -p "$STAGE/checks" "$CHECKS/sheets"
   if [ ! -s "$CHECKS/$name.json" ]; then
-    if (cd "$REPO" && "$EP" notebooks/hans_e1/tower.py --case-dir "$DATA/static/$u" --video "$v" --hidden "$(hidden "$u")" \
+    if (cd "$REPO" && "$EP" experiments/_shared/tower.py --case-dir "$DATA/static/$u" --video "$v" --hidden "$(hidden "$u")" \
           --checkpoint "$SAM2_SMALL" --out "$STAGE/checks/$name" > "$STAGE/checks/$name.log" 2>&1); then :; else
       to_volume "$STAGE/checks/$name.log" "$CHECKS/$name.log" keep
       echo "tower.py failed on $arm/$u (log $CHECKS/$name.log)"; return 1
@@ -255,7 +255,7 @@ tower_one() {   # <arm> <uid> [show]: tower.py + mask sheet for one clip -> $CHE
     (cd "$REPO" && "$EP" - "$DATA/static/$u" "$v" "$CHECKS/${name}_masks.npz" "$(hidden "$u")" "$STAGE/checks/$name.png" <<'EOF'
 import importlib.util, sys
 from pathlib import Path
-spec = importlib.util.spec_from_file_location("e2_diag", "notebooks/hans_e1/e2_diag.py")
+spec = importlib.util.spec_from_file_location("e2_diag", "experiments/_shared/e2_diag.py")
 e2 = importlib.util.module_from_spec(spec); spec.loader.exec_module(e2)
 case, video, masks, hid, out = sys.argv[1:]
 e2.sheet(Path(case), Path(video), Path(masks), e2.tower.parse_hidden(hid), Path(out))
@@ -339,7 +339,7 @@ checks() {   # tower.py + mask sheet on all 40 clips (the guided arm's first cli
     tower_one "$a" "$u" || fails="$fails $a/$u"
   done; done < <(uids)
   [ -z "$fails" ] || die "tower.py failed on:$fails (logs in $CHECKS)"
-  "$EP" notebooks/hans_e1/tower.py --summarize "$CHECKS" | tail -3
+  "$EP" experiments/_shared/tower.py --summarize "$CHECKS" | tail -3
   echo "40 clips checked: $CHECKS (sheets in $CHECKS/sheets)"
   cost checks_done
 }

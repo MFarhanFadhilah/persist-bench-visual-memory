@@ -37,7 +37,7 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent                 # notebooks/hans_e1/p5
 HANS_E1 = HERE.parent
-REPO = HANS_E1.parent.parent
+REPO = HANS_E1.parents[2]
 SELECTION = HERE / "p5_selection.csv"
 TABLE = HERE / "p5_cases.csv"
 SCALED = HERE / "p5_cases_scaled.csv"
@@ -119,7 +119,7 @@ def relative_to(path: str, root: Path) -> str:
 
 
 def build_scaled(table: Path, data_root: Path, sel: pd.DataFrame, out_table: Path) -> pd.DataFrame:
-    cu = _load(HANS_E1 / "camera_units.py", "hans_e1_camera_units")
+    cu = _load(HANS_E1.parents[1] / "_shared" / "camera_units.py", "hans_e1_camera_units")
     scales = {r.uid: float(r.factor) for r in sel.itertuples()}
     with tempfile.TemporaryDirectory() as tmp:
         df = cu.build_table(table, data_root, 1.0, Path(data_root) / SCALED_DIR, Path(tmp) / "scaled.csv",
@@ -132,7 +132,7 @@ def build_scaled(table: Path, data_root: Path, sel: pd.DataFrame, out_table: Pat
 
 # ------------------------------------------------------------------ check
 def check(data_root: Path, sel: pd.DataFrame, table: pd.DataFrame, scaled: pd.DataFrame) -> list[str]:
-    cu = _load(HANS_E1 / "camera_units.py", "hans_e1_camera_units")
+    cu = _load(HANS_E1.parents[1] / "_shared" / "camera_units.py", "hans_e1_camera_units")
     problems = check_registered(sel)
     for name, t in (("table", table), ("scaled", scaled)):
         prompts = t["prompt"].astype(str).str.strip()

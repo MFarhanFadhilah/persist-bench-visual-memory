@@ -127,7 +127,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--archive", type=Path,
                     default=Path("~/pb_archive/motion_persistence_v7_sampled_2k"))
-    ap.add_argument("--cases", type=Path, default=HERE / "archive_camera_paths.csv")
+    ap.add_argument("--cases", type=Path, default=HERE.parents[1] / "06_path_length_archive" / "scripts" / "archive_camera_paths.csv")
     ap.add_argument("--out", type=Path, default=Path("~/pb_archive_frames"))
     ap.add_argument("--long-side", type=int, default=1024)
     ap.add_argument("--quality", type=int, default=90)

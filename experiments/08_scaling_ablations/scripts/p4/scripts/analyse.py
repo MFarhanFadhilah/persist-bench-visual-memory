@@ -23,7 +23,7 @@ from scipy.optimize import brentq
 from scipy.stats import spearmanr
 
 P4 = Path(__file__).resolve().parents[1]
-REPO = P4.parents[2]
+REPO = P4.parents[3]
 
 # ------------------------------------------------------------------ registered constants
 JUDGE = "Qwen/Qwen3.8-27B"                      # tier B

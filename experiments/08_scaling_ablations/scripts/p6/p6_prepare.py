@@ -107,7 +107,7 @@ def read_slots(path: Path = SLOTS) -> pd.DataFrame:
 
 # ------------------------------------------------------------------ tables
 def build_table(data_root: Path, uids: list[str], captions: Path = CAPTIONS) -> pd.DataFrame:
-    e2c = _load(HANS_E1 / "build_e2c_table.py", "hans_e1_build_e2c_table")
+    e2c = _load(HANS_E1.parents[1] / "_shared" / "build_e2c_table.py", "hans_e1_build_e2c_table")
     with tempfile.TemporaryDirectory() as tmp:
         sel = Path(tmp) / "selection.csv"
         pd.DataFrame({"uid": uids, "subset": SUBSET, "pick": "chosen", "role": "", "cell": ""}).to_csv(sel, index=False)
@@ -123,7 +123,7 @@ def relative_to(path: str, root: Path) -> str:
 
 
 def build_scaled(table: Path, data_root: Path, factors: dict[str, float], out_table: Path) -> pd.DataFrame:
-    cu = _load(HANS_E1 / "camera_units.py", "hans_e1_camera_units")
+    cu = _load(HANS_E1.parents[1] / "_shared" / "camera_units.py", "hans_e1_camera_units")
     with tempfile.TemporaryDirectory() as tmp:
         df = cu.build_table(table, data_root, 1.0, Path(data_root) / SCALED_DIR, Path(tmp) / "scaled.csv",
                             scales=factors)
@@ -135,7 +135,7 @@ def build_scaled(table: Path, data_root: Path, factors: dict[str, float], out_ta
 
 # ------------------------------------------------------------------ check
 def check(data_root: Path, slot_table: pd.DataFrame, table: pd.DataFrame, scaled: pd.DataFrame) -> list[str]:
-    cu = _load(HANS_E1 / "camera_units.py", "hans_e1_camera_units")
+    cu = _load(HANS_E1.parents[1] / "_shared" / "camera_units.py", "hans_e1_camera_units")
     use = in_use(slot_table)
     problems = []
     if len(use) != N_CASES or use["uid"].duplicated().any() or sorted(use["slot"]) != list(range(1, N_CASES + 1)):

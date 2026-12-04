@@ -12,7 +12,7 @@
 #   bash notebooks/hans_e1/p6/build_guides.sh --run    # the loop itself (what the detached process runs)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REPO="$(cd "$HERE/../../.." && pwd)"
+REPO="$(cd "$HERE/../../../.." && pwd)"
 PY="${PY:-$REPO/.venv/bin/python}"
 DATA="${DATA:-$HOME/hans_e1_runpod/p6/data}"
 CKPT="${CKPT:-$HOME/e3m_results/p4/tools/ml-depth-pro/checkpoints/depth_pro.pt}"

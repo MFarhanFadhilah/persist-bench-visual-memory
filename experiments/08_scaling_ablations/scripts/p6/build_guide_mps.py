@@ -21,7 +21,7 @@ HANS_E1 = Path(__file__).resolve().parents[1]
 
 
 def _load(name: str):
-    spec = importlib.util.spec_from_file_location(name, HANS_E1 / f"{name}.py")
+    spec = importlib.util.spec_from_file_location(name, next(p for p in (HANS_E1 / f"{name}.py", HANS_E1.parents[1] / "_shared" / f"{name}.py") if p.exists()))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

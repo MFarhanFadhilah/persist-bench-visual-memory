@@ -10,7 +10,7 @@
 #   bash notebooks/hans_e1/p6/make_bundle.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REPO="$(cd "$HERE/../../.." && pwd)"
+REPO="$(cd "$HERE/../../../.." && pwd)"
 PY="${PY:-$REPO/.venv/bin/python}"
 SRC="${SRC:-$HOME/hans_e1_runpod/p6}"              # holds data/{static,ttm,p6_scaled}/<uid>/
 DATASET_SRC="${DATASET_SRC:-$HOME/pb_p6_dataset}"  # the 26-case scoring dataset (p6_media.py)

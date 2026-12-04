@@ -28,7 +28,7 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).parent
-REPO = HERE.parent.parent
+REPO = HERE.resolve().parents[2]
 CAPTIONS = REPO / "data" / "cases" / "captions.csv"
 DEV_TABLE = REPO / "data" / "cases" / "dev.csv"
 P3_CAPTIONS = HERE / "p3_captions.csv"
@@ -57,7 +57,7 @@ def table(data_root: Path, cases: pd.DataFrame, dev_table: Path = DEV_TABLE, cap
     spare = cases[cases["source"] == "spare"]
     ctc = _load(REPO / "scripts" / "case_table_with_captions.py", "case_table_with_captions")
     dev = ctc.with_captions(pd.read_csv(dev_table), pd.read_csv(captions), dev_uids)
-    e2c = _load(HERE / "build_e2c_table.py", "hans_e1_build_e2c_table")
+    e2c = _load(HERE.resolve().parents[1] / "_shared" / "build_e2c_table.py", "hans_e1_build_e2c_table")
     with tempfile.TemporaryDirectory() as tmp:
         sel = Path(tmp) / "selection.csv"
         pd.DataFrame({"uid": spare["uid"], "subset": SUBSET, "pick": "chosen", "role": spare["stratum"],

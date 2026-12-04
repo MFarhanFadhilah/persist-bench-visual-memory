@@ -52,7 +52,7 @@ def case_row(archive: str | Path, subset: str, uid: str) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--archive", default=os.environ.get("ARCHIVE"))
-    ap.add_argument("--paths", type=Path, default=HERE / "archive_camera_paths.csv")
+    ap.add_argument("--paths", type=Path, default=HERE.parents[1] / "06_path_length_archive" / "scripts" / "archive_camera_paths.csv")
     ap.add_argument("--uids", nargs="*")
     ap.add_argument("--seed", type=int, default=SEED)
     a = ap.parse_args()

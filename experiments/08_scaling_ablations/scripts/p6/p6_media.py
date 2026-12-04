@@ -22,12 +22,12 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 HANS_E1 = HERE.parent
-REPO = HANS_E1.parent.parent
+REPO = HANS_E1.parents[2]
 SUBSET = "static"
 
 
 def _prepare_spare():
-    spec = importlib.util.spec_from_file_location("prepare_spare", HANS_E1 / "prepare_spare.py")
+    spec = importlib.util.spec_from_file_location("prepare_spare", HANS_E1.parents[1] / "_shared" / "prepare_spare.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

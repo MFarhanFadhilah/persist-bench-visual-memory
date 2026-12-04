@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 
 if str(Path(__file__).resolve().parent) not in sys.path:      # archive_scores.py sits next to this file
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_shared"))
 from archive_scores import SCORES, with_scores  # noqa: E402
 
 HERE = Path(__file__).parent
@@ -42,7 +42,7 @@ LOW = 0.3                          # "low start overlap" for the prevalence figu
 
 
 def _depth_check():
-    spec = importlib.util.spec_from_file_location("hans_e1_depth_check", HERE / "depth_check.py")
+    spec = importlib.util.spec_from_file_location("hans_e1_depth_check", HERE.resolve().parents[1] / "_shared" / "depth_check.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -180,10 +180,10 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("measure", help="per-case start offset from the archive (CPU)")
     m.add_argument("--archive", type=Path, required=True)
-    m.add_argument("--paths", type=Path, default=HERE / "archive_camera_paths.csv")
+    m.add_argument("--paths", type=Path, default=HERE.resolve().parents[1] / "06_path_length_archive" / "scripts" / "archive_camera_paths.csv")
     m.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("compare", help="the pre-registered analysis")
-    c.add_argument("--paths", type=Path, default=HERE / "archive_camera_paths.csv")
+    c.add_argument("--paths", type=Path, default=HERE.resolve().parents[1] / "06_path_length_archive" / "scripts" / "archive_camera_paths.csv")
     c.add_argument("--starts", type=Path, required=True)
     c.add_argument("--out", type=Path)
     c.add_argument("--n-boot", type=int, default=N_BOOT)

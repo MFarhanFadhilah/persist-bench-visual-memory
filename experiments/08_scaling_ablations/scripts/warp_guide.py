@@ -39,7 +39,7 @@ MIN_DEPTH = 0.05
 
 
 def _load(name: str):
-    spec = importlib.util.spec_from_file_location(f"hans_e1_{name}", HERE / f"{name}.py")
+    spec = importlib.util.spec_from_file_location(f"hans_e1_{name}", next(p for p in (HERE / f"{name}.py", HERE.resolve().parents[1] / "_shared" / f"{name}.py") if p.exists()))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
