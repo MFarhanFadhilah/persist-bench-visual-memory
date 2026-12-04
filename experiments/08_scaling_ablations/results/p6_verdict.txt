@@ -1,0 +1,76 @@
+primary (motion_continuity_invisible, no track = 0), seed 0, ttm_masked_scale - x1.0: mean +0.074, 95% bootstrap [-0.075, +0.226], n = 20 cases, 12 up / 7 down / 1 tied; one-sided Wilcoxon p = 0.1868 (needs < 0.05) -> not confirmed
+guardrail motion_continuity_visible: mean difference +0.126 over 20 cases (needs >= -0.05) -> ok
+guardrail object_permanence_visible: mean difference -0.055 over 20 cases (needs >= -0.05) -> FAIL
+guardrail appearance_preservation_visible: mean difference -0.027 over 20 cases (needs >= -0.05) -> ok
+
+Registered Phase 6 verdict: not confirmed.
+
+Registered sensitivity analysis (same-session pairs only; not part of the verdict):
+  every pair's two clips come from one session (20 pairs): this is the primary analysis
+  primary, ttm_masked_scale - x1.0, over 20 same-session cases: mean +0.074, 95% bootstrap [-0.075, +0.226], 12 up / 7 down / 1 tied; one-sided Wilcoxon p = 0.1868
+
+GPU types (one type registered for all clips): NVIDIA A100 80GB PCIe x40
+
+Secondary (not part of the verdict):
+  object_permanence_invisible: mean difference -0.070 over 20 cases with both arms
+  appearance_preservation_invisible: mean difference -0.096 over 14 cases with both arms
+
+  primary difference by path_stratum:
+              count   mean
+path_stratum              
+long             11  0.095
+short             9  0.049
+
+  primary difference by category:
+                    count   mean
+category                        
+Autos_Vehicles          3 -0.014
+Comedy                  1  [redacted: single-case judge score difference]
+Education               1 [redacted: single-case judge score difference]
+Entertainment           2  0.044
+Film_Animation          2  0.628
+Howto_Style             2  0.056
+People_Blogs            3  0.140
+Science_Technology      3  0.073
+Travel_Events           3 -0.008
+
+  primary difference by factor_side:
+                             count   mean
+factor_side                              
+< 1 (shrunk)                    11  0.185
+> 1 (camera moves enlarged)      9 -0.060
+
+  camera-follow labels per clip (x1.0 rows -> ttm_masked_scale columns):
+ttm_masked_scale  camera failure  kept  lost
+x1.0                                        
+camera failure                 6     3     1
+kept                           0     7     0
+lost                           1     1     1
+
+  sessions (pod_id per arm):
+                                            uid                                   x1.0              gpu x1.0                       ttm_masked_scale  gpu ttm_masked_scale  same_session
+       Howto_Style_DCsevPdUZ5s_0000000_obj_0001 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+       Howto_Style_ON3HR7aAhPo_0000007_obj_0010 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+     Travel_Events_fSc7UXWfTs0_0000004_obj_0013 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+            Comedy_2bjmLGvR5BY_0000000_obj_0001 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+    Autos_Vehicles_sBF-6wzdPXc_0000014_obj_0012 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+         Education_iBknM-KWMmE_0000029_obj_0001 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+    Autos_Vehicles_qJLbltlhKis_0000003_obj_0015 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+      People_Blogs_n06tz7q8Ngw_0000011_obj_0003 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+      People_Blogs_8FRv30Ucdvw_0000003_obj_0001 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+Science_Technology_uhaPfcudagI_0000017_obj_0009 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+Science_Technology_l4mjxR94AWI_0000000_obj_0012 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+    Film_Animation_DwctHtHz8jM_0000018_obj_0000 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+    Autos_Vehicles_nhGss2k4YoQ_0000007_obj_0004 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+     Entertainment_I9u-rdFmdT0_0000017_obj_0021 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+      People_Blogs_SHZ2KxVYubE_0000049_obj_0001 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+     Travel_Events_ALayBSMX0gc_0000029_obj_0000 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+     Entertainment_saZ0hvsOAc4_0000066_obj_0008 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+     Travel_Events_VfASQCDoubI_0000002_obj_0008 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+    Film_Animation_2L9syQXwZT4_0000017_obj_0011 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+Science_Technology_yz6cdBAEyfQ_0000002_obj_0003 r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe r2jiwwly9vksp7-20261127T130857Z-aaa314 NVIDIA A100 80GB PCIe          True
+
+  per-case values (x1.0 | ttm_masked_scale):
+[redacted: per-case tier-A judge scores, 20 cases x 6 metrics x 2 arms; see docs/redactions.md]
+
+All scores tier A (qwen3vl-8b-local, bf16 on the A100): compare only these two arms; never with Phase 3, tier B or the paper's numbers.

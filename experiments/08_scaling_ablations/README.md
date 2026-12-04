@@ -29,7 +29,9 @@ Phases 5 and 6 use Time-to-Move guidance through the config's `model.loader`
 Runbooks: [`scripts/p5/p5_vm.md`](scripts/p5/p5_vm.md), [`scripts/p6/p6_runpod.md`](scripts/p6/p6_runpod.md).
 
 The notebooks in [`notebooks/`](notebooks/) (`depth_check`, `p5_colab`, `p6_colab`, `p6_smoke_colab`) are how the
-depth check and Phases 5–6 were run on Colab.
+depth check, Phase 5 and the Phase 6 smoke run were made on Colab. `p6_colab` was drafted but never run: Phase 6 itself
+ran on RunPod through [`scripts/p6/p6_runpod.sh`](scripts/p6/p6_runpod.sh), because Colab had no L4 and GCP then had an
+L4 stockout.
 
 > **Run record; reproduce at `origin/hans_e2` @ `6d4fb77`.** The notebooks are kept unmodified and expect the old
 > `notebooks/hans_e1/` layout: `git worktree add ../at-src 6d4fb77`, then open `notebooks/hans_e1/<name>.ipynb`
@@ -52,7 +54,8 @@ Phase 4 log: [`scripts/p4/log.md`](scripts/p4/log.md).
 ## Outputs
 
 Hans's clips are on the team Drive (E2, E2C), the GCP VM `vmem-e3m` (Phase 5) and a RunPod volume (Phase 6), not in
-the bucket.
+the bucket. Phase 5's per-clip read-outs (`p5_<arm>_<case>_s0.csv` / `.json`), SAM 2 masks (`*_masks.npz`) and frame
+sheets (`sheets/*.png`) stay on the team Drive in `hans_e1_ttm_p5_checks`; only the verdict and summary are in `results/`.
 
 > **TODO T26 (all):** move the clips behind reported numbers to a permanent home and record the paths here.
 
@@ -61,15 +64,15 @@ the bucket.
 | File | Origin | Matches report? |
 |---|---|---|
 | cap 2/15 vs 1/15; by cell 0/8 → 6/8, 3/4 → 0/4, fwd-only 1/8 | `e2_read.py`, `e2c_read.py`; text in the prereg's E2 result and E2C by cell | yes |
-| depth check ρ −0.449 / −0.484, gain +0.035 [−0.003, +0.070]; log-odds −1.35 / +0.26 | TODO T49 — requested from Hans (`depth_check.py compare`; output pasted in the prereg's Depth check result; `depth_stats.csv` not in git) | yes (prereg text) |
+| [`results/depth_stats.csv`](results/depth_stats.csv) | Hans, from the team Drive (downloaded to `~/e3m_results/drive_results/`, 4 Dec 2026); the `depth_check.py` output behind the prereg's Depth check result (16 Nov; Depth Pro, first input frame). Depths only, no scores | the inputs match: 1,903 rows (one per archive case and subset; 5 cases appear in both subsets), `depth_p20` is the report's "20th percentile within the visible region", focal-estimate ratio median 1.14 as in the prereg. ρ −0.449 / −0.484, gain +0.035 [−0.003, +0.070] and the log-odds −1.35 / +0.26 match the report as the prereg records them (`depth_check.py compare`'s pasted output); they cannot be recomputed from this file alone, because `compare` joins Guangzhao's per-case scores (T44) |
 | [`scripts/p4/analysis/phase4_results.md`](scripts/p4/analysis/phase4_results.md), [`phase4_results.json`](scripts/p4/analysis/phase4_results.json), [`g1_results.json`](scripts/p4/analysis/g1_results.json) | `p4/scripts/analyse.py`, 25 Nov (tier B) | yes: permanence gain −0.034 as reported; continuity gains 0.132 and 0.285 round to the report's +0.13 to +0.29 |
-| Phase 5 screen (4 / 5 / 5 / 8 of 12) | TODO T49 — requested from Hans (`p5_read.py`; table in the prereg's Phase 5 result) | yes (prereg text) |
-| Phase 6 read-out (`p6_verdict.txt`: +0.074 [−0.075, +0.226], 12 / 7 / 1, p = 0.186, −0.055; split +0.185 / −0.060) | TODO T49 — requested from Hans (`p6_read.py`, `explore_p6.py`; verdict pasted in the prereg's Phase 6 result) | yes (prereg text): p = 0.186 rounds to the report's 0.19; the other values as reported |
+| [`results/p5_verdict.txt`](results/p5_verdict.txt), [`p5_verdict.csv`](results/p5_verdict.csv), [`p5_summary.csv`](results/p5_summary.csv) | Hans, from the team Drive folder `hans_e1_ttm_p5_checks` (downloaded to `~/e3m_results/drive_results/p5_checks/`, 4 Dec 2026); written by `p5_read.py` (file time 25 Nov). Per-case SAM 2 IoUs and in-place calls, no benchmark or judge scores | yes: in place ×1.0 4/12, `scale_15_over_Z` 5/12, `ttm_masked` 5/12, `ttm_masked_scale` 8/12 are the report's "requested camera … 4 cases, 15/Z alone 5, guidance alone 5, and the combination 8"; registered verdict "ttm_masked_scale carried to a confirmation phase" matches the prereg |
+| [`results/p6_verdict.txt`](results/p6_verdict.txt) | Hans, from `~/e3m_results/p6/pod/p6/p6_verdict.txt` on his Mac (written 27 Nov 2026 by `p6_read.py` on the RunPod pod; tier A). Per-case judge scores redacted ([`docs/redactions.md`](../../docs/redactions.md)) | yes: mean +0.074, CI [−0.075, +0.226], 12 up / 7 down / 1 tied, n = 20 as reported; Wilcoxon p = 0.1868 rounds to the report's 0.19; `object_permanence_visible` −0.055 is the report's "fell by 0.055"; factor side < 1 +0.185 and > 1 −0.060 are the report's +0.185 and "lost 0.060"; verdict "not confirmed" matches the prereg. Not in the report: the guardrail on visible permanence (−0.055, needs ≥ −0.05) reads FAIL |
 
 ## Known issues
 
 - See [`TODO.md`](../../TODO.md) for T18 (all): the report's Appendix A cites "Phases 3–4" for §7.2; it should be the
   depth check and Phase 4 (Time-to-Move Phase 3 is not used).
-- See [`TODO.md`](../../TODO.md) for T48 (Hans): `notebooks/p6_colab.ipynb` cell 6 does not parse (a typo in the copy, or a cell
-  that never ran?).
+- `notebooks/p6_colab.ipynb` cell 6 does not parse: the notebook was drafted but never run (T48, answered). Phase 6
+  ran on RunPod (see *Run*).
 - The tier-A scores of Phase 6 are not comparable with tier-B numbers elsewhere ([`docs/evaluation.md`](../../docs/evaluation.md)).

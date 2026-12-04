@@ -1,0 +1,20 @@
+x0.1794   : failures in place 8/24 (x1.0 4, gain +4, needs +6) -> does not help; kept in place 5/12 (x1.0 8), mean iou_hidden 0.22 vs 0.26 -> HARM
+fwd0.1794 : failures in place 5/24 (x1.0 4, gain +1, needs +6) -> does not help; kept in place 10/12 (x1.0 8), mean iou_hidden 0.31 vs 0.26 -> no harm
+
+Registered E2C verdict: no setting passes: no camera-size fix goes to full runs.
+
+Not part of the rule - clip-seeds in place per selection cell:
+setting                 x1.0  x0.1794  fwd0.1794
+role    cell                                    
+failure 10-25 backward     3        0          2
+        10-25 forward      0        4          1
+        <=10 backward      1        1          1
+        <=10 forward       0        0          1
+        >25 backward       0        1          0
+        >25 forward        0        2          0
+kept    10-25 backward     2        2          2
+        10-25 forward      1        0          1
+        <=10 backward      2        1          2
+        <=10 forward       1        0          2
+        >25 backward       1        1          2
+        >25 forward        1        1          1
