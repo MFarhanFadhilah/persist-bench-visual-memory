@@ -26,7 +26,7 @@ is a local working copy only, not a source anyone else needs. His clips stay whe
 
 ### Result files
 - [x] **T49** (Hans) — §7.2–7.3 result files: `depth_stats.csv`, `p5_verdict.txt` / `.csv`, `p5_summary.csv` (team Drive) and `p6_verdict.txt` (Mac) are in `experiments/08_scaling_ablations/results/`; every number checks against the report. The depth check's ρ values cannot be recomputed from `depth_stats.csv` without Guangzhao's scores (T44); they stand as the prereg's pasted output
-- [x] **T35** (Hans) — `e2c_readout.csv` is in `experiments/07_translation_downscaling/results/` and matches Table 3, §7.1 and the curved-roof example. §6.2's per-case count 8 / 8 / 2 had no rule behind it (tallied 30 Nov from per-cell totals, before the file was downloaded); corrected in §6.2 to 5 improved / 8 unchanged / 5 worse under the in-place-seed rule (same criterion as Table 4): `experiments/07_translation_downscaling/scripts/e2c_per_case.py` → `results/e2c_per_case.csv`. The deck: T57
+- [x] **T35** (Hans) — `e2c_readout.csv` is in `experiments/07_translation_downscaling/results/` and matches Table 3, §7.1 and the curved-roof example. §6.2's per-case count 8 / 8 / 2 had no rule behind it (tallied 30 Nov from per-cell totals, before the file was downloaded); 5 improved / 8 unchanged / 5 worse under the in-place-seed rule; the AI-made §6.2 edit was reverted on 4 Dec, so the report still prints 8 / 8 / 2 until it is fixed by hand (T60) (same criterion as Table 4): `experiments/07_translation_downscaling/scripts/e2c_per_case.py` → `results/e2c_per_case.csv`. The deck: T57
 
 ### Figures & media
 - [x] **T29** (Hans) — won't do: not done by Hans; the join stays as the 06 README describes it. Fig. 6 reads `archive_camera_paths_scored.csv`, i.e. the score-free `archive_camera_paths.csv` joined with Guangzhao's `per_case_scores.csv` by `archive_scores.py`; the scored file must not be committed (see T44) — document the join and the data request in `experiments/06_path_length_archive/README.md`
@@ -43,6 +43,9 @@ is a local working copy only, not a source anyone else needs. His clips stay whe
 - [ ] **T57** (whoever maintains the Google Slides deck; handed off by Hans) — the deck still says 8 / 8 / 2 per case on slide 19 and in slide 23's notes; change it to 5 improved / 8 unchanged / 5 worse (§6.2, T35) before the PDF export (T08)
 - [x] **T58** (Hans) — the current report source is this branch's `report/main.tex`. The PDF with a different §6.2 ("these two counts measure different quantities") and §7.3 ("decreased by 0.055, exceeding the −0.05 limit") was an older build (4 Dec, 00:39) of the same source, which was edited before the 01:56 rebuild. `report/README.md` now says this branch's `report/` is the only copy to edit. Whether to restore any of the older sentences is Hans's call; until then the `p6_verdict` guardrail note in `experiments/08_scaling_ablations/README.md` stays ("Not in the report")
 - [x] **T31** (Hans) — won't do: not done by Hans; `report/README.md` is left as is. `report/README.md`: figure numbering is stale ("Figure 2" = following-by-block, now Figure 4), and its build notes should say the deck stays out of git (T08)
+- [ ] **T60** (Hans) — §6.2 `main.tex:656`: the per-case count (8 / 8 / 2, no rule behind it) was reverted to the human text; write the 5 / 8 / 5 fact by hand — see [`docs/report_fixes_for_hans.md`](docs/report_fixes_for_hans.md) R2
+- [ ] **T64** (Hans) — §7.3: optionally state that visible permanence (−0.055) fails the registered −0.05 guardrail — see [`docs/report_fixes_for_hans.md`](docs/report_fixes_for_hans.md) F1
+- [ ] **T65** (Hans) — §6.2 `main.tex:635`: the red "[TO DO for next review …]" note still prints; resolve or remove it by hand — see [`docs/report_fixes_for_hans.md`](docs/report_fixes_for_hans.md) §2
 
 ### Reviews
 - [ ] **T56** (the reviewers of T54 and T55; handed off by Hans, whose own check of 4 Dec found no errors) — review the READMEs of `experiments/01_case_selection/`, `06_path_length_archive/`, `07_translation_downscaling/` (the downscaling parts) and `08_scaling_ablations/`, and the root README, `prereg/README.md`, `docs/setup.md` and `docs/reproducibility.md`
@@ -70,7 +73,7 @@ is a local working copy only, not a source anyone else needs. His clips stay whe
 - [ ] **T54** (Jiwon) — review the READMEs of `experiments/02_attention_tracking/`, `03_block18_knockout/`, `04_lost_object_displaced/`, `05_depth_test/`, `07_translation_downscaling/` (the E3I 9b parts), `09_blockwise_camera/` and `11_geometry_translation/` (E3W is Jiwon's): numbers, registered status, run steps
 
 ### Answers needed
-- [x] **T52** (Jiwon) — the report spelled the author "Jiwon Jong"; it is "Jiwon Jeong". Fixed in `report/main.tex` (lines 52, 56, 934) and `report/main.pdf` rebuilt
+- [x] **T52** (Jiwon) — the report spelled the author "Jiwon Jong"; it is "Jiwon Jeong". Fixed in `report/main.tex` (lines 52, 56, 934), then reverted on 4 Dec because GenAI may not edit report text; to be fixed by hand (T59)
 - [ ] **T13** (Jiwon, provisional) — who owns the bucket and its billing? The billing account is closed: does that block downloads, and how long will the bucket stay up?
 - [ ] **T10** (Jiwon) — push `prereg/E3J.md` and `experiments/jiwon/2026-11-29_slide-inject/` (with `e3j_target.py`): slide 22 cites them and no remote branch has them. Confirm E3J is §8.2's "four cases at one seed". E3J stays out of this branch until then
 - [ ] **T12** (Jiwon) — Is E3D (the per-block sweep, §4.2) in the report or not?
@@ -85,6 +88,7 @@ is a local working copy only, not a source anyone else needs. His clips stay whe
 - [ ] **T30** (Jiwon) — §8.2: `\todo{Add a one-line preliminary result}` at `report/main.tex:888` (E3J / E3W)
 - [ ] **T32** (Jiwon) — deck speaker notes: slide 23 cites old slide numbers (18, 28, 24, 26); slides 14 and 16 cite a "backup slide at the end" that is not in the 23-slide deck
 - [ ] **T33** (Jiwon) — slide 17 gives 28.6 / 10.6 / < 1 vs 4–7 tokens (median over blocks ≥ 6); Table 2 gives 29 / 11 / 0.5 vs 4–8 / 3.6–4.8 / 7–11. Same experiment, different summaries: align them or label both
+- [ ] **T59** (Jiwon) — the author's surname prints as "Jong" (`main.tex:52`, `56`, `934`); the AI-made fix was reverted, so correct it by hand — see [`docs/report_fixes_for_hans.md`](docs/report_fixes_for_hans.md) R1
 
 ## Shifeng
 
@@ -136,6 +140,9 @@ is a local working copy only, not a source anyone else needs. His clips stay whe
 - [ ] **T18** (all; each fixes their own rows; Hans's rows, incl. "Depth check; Phase 4", handed to Jiwon) — the Appendix A table: "Phases 3–4" → "Depth check; Phase 4"; add E3I, E3U and E3W rows; update every path to the new layout
 - [ ] **T19** (Jiwon: §5.4, §7.2 (handed off by Hans) and §8.2 E3I / E3J; Shifeng: §8.2 residual stream) — Appendix A: mark §5.4 and parts of §7.2 and §8.2 as exploratory, not pre-registered (includes the `\todo{file}` at `report/main.tex:967`)
 - [ ] **T21** (Shifeng confirms, Jiwon edits; handed off by Hans) — Author contributions: credit Shifeng for E3P amendment 3 (§7.4)
+- [ ] **T61** (all, each their own) — title block: add each author's e-mail (`\email{…}`; none present) — see [`docs/report_fixes_for_hans.md`](docs/report_fixes_for_hans.md) §3
+- [ ] **T62** (all) — switch `\drafttrue` to `\draftfalse` (`main.tex:38`) once every red note is resolved, so no draft text prints — see [`docs/report_fixes_for_hans.md`](docs/report_fixes_for_hans.md) §2
+- [ ] **T63** (all) — write the report appendix acknowledging GenAI use and listing the code collected online, from [`docs/genai_use.md`](docs/genai_use.md) and [`docs/code_sources.md`](docs/code_sources.md)
 
 ### Infrastructure
 - [ ] **T26** (Jiwon: the bucket's E3 clips. Hans's clips stay where they are: E2 and E2C on the team Drive, Phase 5 in the Drive folder `hans_e1_ttm_p5_checks`, Phase 6 on the RunPod volume) — a permanent home for the clips behind reported numbers (Hugging Face / Zenodo / Drive); then replace the `gs://` paths in the READMEs
