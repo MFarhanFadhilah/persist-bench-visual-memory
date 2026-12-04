@@ -29,7 +29,9 @@ Phases 5 and 6 use Time-to-Move guidance through the config's `model.loader`
 Runbooks: [`scripts/p5/p5_vm.md`](scripts/p5/p5_vm.md), [`scripts/p6/p6_runpod.md`](scripts/p6/p6_runpod.md).
 
 The notebooks in [`notebooks/`](notebooks/) (`depth_check`, `p5_colab`, `p6_colab`, `p6_smoke_colab`) are how the
-depth check and Phases 5–6 were run on Colab.
+depth check, Phase 5 and the Phase 6 smoke run were made on Colab. `p6_colab` was drafted but never run: Phase 6 itself
+ran on RunPod through [`scripts/p6/p6_runpod.sh`](scripts/p6/p6_runpod.sh), because Colab had no L4 and GCP then had an
+L4 stockout.
 
 > **Run record; reproduce at `origin/hans_e2` @ `6d4fb77`.** The notebooks are kept unmodified and expect the old
 > `notebooks/hans_e1/` layout: `git worktree add ../at-src 6d4fb77`, then open `notebooks/hans_e1/<name>.ipynb`
@@ -64,12 +66,12 @@ the bucket.
 | depth check ρ −0.449 / −0.484, gain +0.035 [−0.003, +0.070]; log-odds −1.35 / +0.26 | TODO T49 — requested from Hans (`depth_check.py compare`; output pasted in the prereg's Depth check result; `depth_stats.csv` not in git) | yes (prereg text) |
 | [`scripts/p4/analysis/phase4_results.md`](scripts/p4/analysis/phase4_results.md), [`phase4_results.json`](scripts/p4/analysis/phase4_results.json), [`g1_results.json`](scripts/p4/analysis/g1_results.json) | `p4/scripts/analyse.py`, 25 Nov (tier B) | yes: permanence gain −0.034 as reported; continuity gains 0.132 and 0.285 round to the report's +0.13 to +0.29 |
 | Phase 5 screen (4 / 5 / 5 / 8 of 12) | TODO T49 — requested from Hans (`p5_read.py`; table in the prereg's Phase 5 result) | yes (prereg text) |
-| Phase 6 read-out (`p6_verdict.txt`: +0.074 [−0.075, +0.226], 12 / 7 / 1, p = 0.186, −0.055; split +0.185 / −0.060) | TODO T49 — requested from Hans (`p6_read.py`, `explore_p6.py`; verdict pasted in the prereg's Phase 6 result) | yes (prereg text): p = 0.186 rounds to the report's 0.19; the other values as reported |
+| [`results/p6_verdict.txt`](results/p6_verdict.txt) | Hans, from `~/e3m_results/p6/pod/p6/p6_verdict.txt` on his Mac (written 27 Nov 2026 by `p6_read.py` on the RunPod pod; tier A). Per-case judge scores redacted ([`docs/redactions.md`](../../docs/redactions.md)) | yes: mean +0.074, CI [−0.075, +0.226], 12 up / 7 down / 1 tied, n = 20 as reported; Wilcoxon p = 0.1868 rounds to the report's 0.19; `object_permanence_visible` −0.055 is the report's "fell by 0.055"; factor side < 1 +0.185 and > 1 −0.060 are the report's +0.185 and "lost 0.060"; verdict "not confirmed" matches the prereg. Not in the report: the guardrail on visible permanence (−0.055, needs ≥ −0.05) reads FAIL |
 
 ## Known issues
 
 - See [`TODO.md`](../../TODO.md) for T18 (all): the report's Appendix A cites "Phases 3–4" for §7.2; it should be the
   depth check and Phase 4 (Time-to-Move Phase 3 is not used).
-- See [`TODO.md`](../../TODO.md) for T48 (Hans): `notebooks/p6_colab.ipynb` cell 6 does not parse (a typo in the copy, or a cell
-  that never ran?).
+- `notebooks/p6_colab.ipynb` cell 6 does not parse: the notebook was drafted but never run (T48, answered). Phase 6
+  ran on RunPod (see *Run*).
 - The tier-A scores of Phase 6 are not comparable with tier-B numbers elsewhere ([`docs/evaluation.md`](../../docs/evaluation.md)).

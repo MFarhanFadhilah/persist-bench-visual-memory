@@ -52,7 +52,9 @@ repository commit and ReCamMaster commit, and a manifest record under `logs/mani
 - **Across sessions:** generations are not bit-exact across environments. The report's §8.1 gives 26.8 dB PSNR between
   sessions at the same seed, so conditions are compared only within one session.
 
-  > **TODO T43 (Hans + Jiwon):** the 26.8 dB comparison is not in git; export it once T11 names the experiment.
+  The 26.8 dB is E2's determinism check (16 Nov): the kept clip at ×1.0, seed 0, regenerated in the E2 Colab session
+  against the old E3M baseline's `tweedie_s10.mp4` gave 26.76 dB, worst frames 69–77; the likely cause is the Colab
+  environment (Python 3.13). Recorded in [`prereg/hans_e1_PREREG.md`](../prereg/hans_e1_PREREG.md#exploratory-not-pre-registered-observations-from-the-e2-checks), line 441.
 
 - **Judges:** tier A is a local 8B judge (development), tier B is the benchmark's 27B judge. Tier A and tier B scores are
   never compared ([`evaluation.md`](evaluation.md)).

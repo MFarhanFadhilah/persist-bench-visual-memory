@@ -26,3 +26,12 @@ pre-registrations.
 No code on this branch reads the redacted columns from these files. `vmem/data/splits.py` and `vmem/data/contrast.py`
 write the three case tables, and `archive_scores.py` joins scores in at run time, all from `per_case_scores.csv`
 (never committed). `scripts/fill_configs.py` reads only `subset` and `pool` from `selection_manifest.csv`.
+
+## Per-case judge scores of our own clips
+
+Per-case judge scores (our tier-A scoring of our own generations) are kept out of git as well. Only aggregates are
+committed.
+
+| File on this branch | Source | What is redacted |
+|---|---|---|
+| [`experiments/08_scaling_ablations/results/p6_verdict.txt`](../experiments/08_scaling_ablations/results/p6_verdict.txt) | Hans's Mac, `~/e3m_results/p6/pod/p6/p6_verdict.txt` (written 27 Nov 2026 on the RunPod pod) | the "per-case values" table (20 cases × 6 metrics × 2 arms), as `[redacted: per-case tier-A judge scores, …]`; the means of the two single-case categories (Comedy, Education), as `[redacted: single-case judge score difference]` |

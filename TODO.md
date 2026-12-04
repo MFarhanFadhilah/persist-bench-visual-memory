@@ -13,8 +13,8 @@ T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z
 ## Hans
 
 ### Result files
-- [ ] **T49** (Hans) — result files behind §7.2–7.3 that exist only as text pasted into `prereg/hans_e1_PREREG.md`: the depth check's `depth_stats.csv` (ρ −0.449 / −0.484), the Phase 5 screen's read-out, and Phase 6's `p6_verdict.txt` — `experiments/08_scaling_ablations/results/`
-- [ ] **T35** (Hans) — `e2c_readout.csv`, the per-case IoUs behind slide 19 (on the team Drive, not in git) — `experiments/07_translation_downscaling/results/`
+- [ ] **T49** (Hans) — result files behind §7.2–7.3 that exist only as text pasted into `prereg/hans_e1_PREREG.md`: the depth check's `depth_stats.csv` (ρ −0.449 / −0.484) and the Phase 5 read-out (`p5_verdict.txt` / `.csv`). Both are on the team Drive; they could not be read from `~/Downloads` on 4 Dec (macOS refused access). Phase 6's `p6_verdict.txt` is done: `experiments/08_scaling_ablations/results/`, per-case judge scores redacted
+- [ ] **T35** (Hans) — `e2c_readout.csv` (+ `e2c_readout.txt`), the per-case IoUs behind slide 19: downloaded from the team Drive but not readable from `~/Downloads` on 4 Dec (macOS refused access) — `experiments/07_translation_downscaling/results/`
 
 ### Figures & media
 - [ ] **T29** (Hans) — Fig. 6 reads `archive_camera_paths_scored.csv`, i.e. the score-free `archive_camera_paths.csv` joined with Guangzhao's `per_case_scores.csv` by `archive_scores.py`; the scored file must not be committed (see T44) — document the join and the data request in `experiments/06_path_length_archive/README.md`
@@ -32,7 +32,7 @@ T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z
 - [ ] **T56** (Hans) — review the READMEs of `experiments/01_case_selection/`, `06_path_length_archive/`, `07_translation_downscaling/` (the downscaling parts) and `08_scaling_ablations/`, and the root README, `prereg/README.md`, `docs/setup.md` and `docs/reproducibility.md`
 
 ### Infrastructure
-- [ ] **T48** (Hans) — `experiments/08_scaling_ablations/notebooks/p6_colab.ipynb` cell 6 does not parse: a typo in the copy, or a cell that never ran? The notebook stays unmodified as a run record — answer here or fix it at the source
+- [x] **T48** (Hans) — `p6_colab.ipynb` cell 6 does not parse because the notebook was drafted but never run: Phase 6 ran on RunPod through `p6/p6_runpod.sh` (Colab had no L4, then a GCP L4 stockout). Recorded in `experiments/08_scaling_ablations/README.md`
 - [x] **T38** (Hans) — Hans's tests against this branch's `vmem/` (from `b9c46bb`, not `main`'s): checked 4 Dec. The 161 copied test ids give the same result at `origin/hans_e2 @ 6d4fb77` on `main`'s `vmem/` and in `tests/experiments/` here (160 passed, 1 skipped for missing archive data). Hans: review — `docs/reproducibility.md`
 
 ## Jiwon
@@ -95,13 +95,13 @@ T50 is not used: Hans's Phase 4 pre-registration already names a statistic T50(Z
 ## Hans + Jiwon
 
 ### Result files
-- [ ] **T43** (Hans + Jiwon) — 26.8 dB PSNR between sessions at the same seed (§8.1) is not in git — whoever ran it exports it as a file into the matching `results/` once T11 names the experiment
+- [x] **T43** (Hans + Jiwon) — 26.8 dB PSNR between sessions at the same seed (§8.1): E2's determinism check, 16 Nov — the kept clip at x1.0, seed 0, regenerated in the E2 Colab session against the old E3M baseline's `tweedie_s10.mp4`: PSNR 26.76 dB, worst frames 69–77, likely the Colab environment (Python 3.13). Recorded in `prereg/hans_e1_PREREG.md:441` ("Exploratory, NOT pre-registered: observations from the E2 checks"); pointed to from `docs/reproducibility.md`
 
 ### Figures & media
 - [ ] **T07** (Hans + Jiwon) — inputs needed to regenerate the report figures. Every included figure exists in `report/figures/`, but `make_figures.py` cannot rebuild them from this repository — see T29 (Fig. 6) and T36 (Figs. 1, 3, 5a, 7)
 
 ### Answers needed
-- [ ] **T11** (Hans + Jiwon) — Do E0 / E0S produce "our own baseline generations" and the 26.8 dB PSNR? If yes, their preregs and a folder come into this branch (see T43)
+- [ ] **T11** (Hans + Jiwon) — Do E0 / E0S produce "our own baseline generations" (§8.1)? If yes, their preregs and a folder come into this branch. (The 26.8 dB part is answered: it comes from E2, not E0S; see T43)
 
 ## All three
 
