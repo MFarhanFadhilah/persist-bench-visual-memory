@@ -104,19 +104,11 @@ its own run and analysis commands.
 
 ## 🔁 Reproducibility
 
-Every clip records its seed, case, condition, config hash, repository commit and ReCamMaster commit (`meta.json`).
-Fixed choices: the case draw uses seed 5787; generations use seeds 0–2 as each README states; ReCamMaster is pinned
-at `fcf98bc` (50 steps, CFG 5). Scores carry their judge tier: tier A (a local 8B judge) and tier B (Guangzhao He's
-27B, the paper's) are never compared ([`docs/evaluation.md`](docs/evaluation.md)). Sources, SHAs and the scripts that
-run only at their source commit: [`docs/reproducibility.md`](docs/reproducibility.md).
+1. **Check a number:** each folder README's Results table names the file behind it (many still `TODO T## — requested from …`).
+2. **Re-analyse from the clips:** run the folder's `scripts/` on the generated clips (their permanent home is T26).
+3. **Regenerate on a GPU:** `python -m vmem.experiments.run --config <the config the README names> --yes`.
 
-There are three levels:
-
-1. **Check a number.** Each README's Results table names the file behind every reported number. Most of these files are
-   still being exported (Results rows reading `TODO T## — requested from …`).
-2. **Re-analyse from the clips.** Run the folder's `scripts/` on the generated clips.
-   > **TODO T26 (all):** the clips are in a GCP bucket (`gs://persistbench-e3m-outputs/…`) and on a team Drive; they need a permanent public home.
-3. **Regenerate on a GPU.** Run `python -m vmem.experiments.run` with the config the README names.
+Seeds, pins, judge tiers and the scripts that run only at their source commit: [`docs/reproducibility.md`](docs/reproducibility.md).
 
 ## 🚧 Status
 
@@ -128,6 +120,8 @@ result files, figure inputs, report fixes and questions. Every gap is marked whe
 
 ## 🌿 Other branches
 
+<details><summary>Where the unused experiments live</summary>
+
 | Where | What | Why it is not here |
 |---|---|---|
 | `main` @ `492d68f` | E0 (baseline), E1 (per-block sweep), E3F (the former lost case) | not cited by the report (E0: T11) |
@@ -135,6 +129,8 @@ result files, figure inputs, report fixes and questions. Every gap is marked whe
 | `hans_e2` @ `6d4fb77` | Hans: E2-G2, E2-R, E2-RT, S1, the Time-to-Move pilot and Phase 2 | not cited by the report |
 | `model/e3d-direction-steer` @ `cd5e640` | Shifeng: E3U's `vmem/` code (here as a patch) | not merged into `vmem/` |
 | not pushed | E3J (injecting the geometry-built target) | T10 |
+
+</details>
 
 ## 👥 Contributions
 
@@ -146,6 +142,8 @@ substitution. Shifeng Hong: the residual-stream and head-level analysis. (As in 
 
 ## 🌟 Citation
 
+<details><summary>BibTeX</summary>
+
 ```bibtex
 @misc{fadhilah2026forgotten,
   title  = {Forgotten or Displaced? Diagnosing Object Permanence Failures in ReCamMaster},
@@ -154,6 +152,8 @@ substitution. Shifeng Hong: the residual-stream and head-level analysis. (As in 
   note   = {CS5787 Deep Learning final project, Cornell Tech}
 }
 ```
+
+</details>
 
 ## 🙏 Acknowledgements
 
