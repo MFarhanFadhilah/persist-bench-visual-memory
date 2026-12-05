@@ -113,6 +113,22 @@ def test_a_clip_with_unwritten_cells_is_refused(tmp_path):
         e3m.Clip.load(c.path)
 
 
+def test_the_grid_comes_from_key_maps_or_the_caller(tmp_path):
+    """E3R's clips save only key_maps; the object direction passes the grid and needs no maps at all (T47)."""
+    c = make_clip(tmp_path / "c")
+    maps = np.load(c.path / "attn_groups_maps.npy")
+    (c.path / "attn_groups_maps.npy").unlink()
+    with pytest.raises(ValueError, match="pass grid"):
+        e3m.Clip.load(c.path)
+    given = e3m.Clip.load(c.path, grid=(H, W))
+    assert (given.height, given.width) == (H, W)
+    with pytest.raises(ValueError, match="does not match"):
+        e3m.Clip.load(c.path, grid=(H, W + 1))
+    np.save(c.path / "attn_groups_key_maps.npy", maps)
+    from_keys = e3m.Clip.load(c.path)
+    assert (from_keys.height, from_keys.width) == (H, W)
+
+
 def expected_r(share: float, k: float) -> float:
     return ((1 - k) * share + k) / share
 

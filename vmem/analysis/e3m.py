@@ -57,7 +57,10 @@ class Clip:
     blocks: dict[str, list[int]]
 
     @classmethod
-    def load(cls, path: str | Path) -> Clip:
+    def load(cls, path: str | Path, grid: tuple[int, int] | None = None) -> Clip:
+        """``grid`` = (latent height, width) lets a reader that needs no maps skip ``attn_groups_maps.npy``
+        (2.7 GB per clip); without it the grid is read from the maps' shape (``key_maps`` when a clip, like E3R's,
+        saved only those)."""
         path = Path(path)
         with np.load(path / "logs.npz") as z:
             token_group = z["attn_groups_token_group"].astype(np.int64)
@@ -73,9 +76,16 @@ class Clip:
         if unwritten:
             raise ValueError(f"{path}: {unwritten} have (step, block) cells that were never written")
         frames = len(sizes) // 6
-        grid = next(path / f"attn_groups_{name}.npy" for name in ("maps", "key_maps")
-                    if (path / f"attn_groups_{name}.npy").exists())        # E3R saves only key_maps
-        height, width = np.load(grid, mmap_mode="r").shape[-2:]
+        if grid is None:
+            maps = next((path / f"attn_groups_{name}.npy" for name in ("maps", "key_maps")
+                         if (path / f"attn_groups_{name}.npy").exists()), None)     # E3R saves only key_maps
+            if maps is None:
+                raise ValueError(f"{path}: no attn_groups_maps.npy or attn_groups_key_maps.npy; pass grid=(h, w)")
+            grid = np.load(maps, mmap_mode="r").shape[-2:]
+        height, width = grid
+        if len(token_group) != 2 * frames * height * width:
+            raise ValueError(f"{path}: grid {tuple(grid)} does not match {len(token_group)} tokens "
+                             f"over {frames} frames")
         return cls(path, token_group, sizes, frames, int(height), int(width), hidden, steps, blocks)
 
     def gid(self, video: int, frame: int, kind: int) -> int:

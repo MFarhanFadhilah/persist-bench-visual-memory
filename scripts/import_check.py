@@ -37,8 +37,6 @@ TIMEOUT = 180
 
 # Files that cannot import on this branch for a known reason (see the experiment's README and TODO.md).
 EXPECTED = {
-    "experiments/10_residual_stream/object_direction/scripts/test_object_direction.py":
-        "needs vmem.analysis.object_direction from vmem @ 441e3bd (TODO T47)",
     "experiments/10_residual_stream/e3u_direction_removal/scripts/test_steering.py":
         "needs vmem with the E3U vmem.patch applied (vmem @ 492d68f + vmem.patch)",
 }

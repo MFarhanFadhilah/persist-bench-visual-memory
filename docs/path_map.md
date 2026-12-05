@@ -268,8 +268,8 @@ on its source branch.
 | `docs/object_direction/figs/fig3_denoising.png` | `experiments/10_residual_stream/object_direction/results/figs/fig3_denoising.png` | same content |
 | `docs/object_direction/milestone_d_e.md` | `experiments/10_residual_stream/object_direction/logs/milestone_d_e.md` | same content |
 | `docs/object_direction/object_direction_summary.json` | `experiments/10_residual_stream/object_direction/results/object_direction_summary.json` | same content |
-| `tests/test_object_direction.py` | `experiments/10_residual_stream/object_direction/scripts/test_object_direction.py` | same content |
-| `vmem/analysis/object_direction.py` | `experiments/10_residual_stream/object_direction/scripts/object_direction.py` | same content |
+| `tests/test_object_direction.py` | `tests/test_object_direction.py` | same content (moved back from `experiments/10_residual_stream/object_direction/scripts/` with T47) |
+| `vmem/analysis/object_direction.py` | `vmem/analysis/object_direction.py` | same content (moved back with T47; `Clip.load`'s `grid` merged with E3R's `key_maps` lookup) |
 
 ## Shifeng — `origin/docs/circuits-demo-e3m` @ `c1412c4` (21 files)
 
