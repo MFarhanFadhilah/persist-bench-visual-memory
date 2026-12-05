@@ -48,7 +48,7 @@ is a local working copy only, not a source anyone else needs. His clips stay whe
 - [x] **T65** (Hans) — §6.2 `main.tex:635`: the red "[TO DO for next review …]" note still prints; resolve or remove it by hand — see [`docs/report_fixes_for_hans.md`](docs/report_fixes_for_hans.md) §2 **Closed 5 Dec (won't do): the final report was submitted; report text is no longer edited.**
 
 ### Reviews
-- [ ] **T56** (the reviewers of T54 and T55; handed off by Hans, whose own check of 4 Dec found no errors) — review the READMEs of `experiments/01_case_selection/`, `06_path_length_archive/`, `07_translation_downscaling/` (the downscaling parts) and `08_scaling_ablations/`, and the root README, `prereg/README.md`, `docs/setup.md` and `docs/reproducibility.md`
+- [x] **T56** (the reviewers of T54 and T55; handed off by Hans, whose own check of 4 Dec found no errors) — review the READMEs of `experiments/01_case_selection/`, `06_path_length_archive/`, `07_translation_downscaling/` (the downscaling parts) and `08_scaling_ablations/`, and the root README, `prereg/README.md`, `docs/setup.md` and `docs/reproducibility.md` **Done (Jiwon), confirmed by Shifeng 5 Dec.**
 
 ### Infrastructure
 - [ ] **T27** (the team; waiting) — decide the repo's visibility (public or private) before the URL goes into the report. This branch inherits `main`'s history, which holds Guangzhao's per-case scores (T44), and so do other branches (`model/e3m-attention-maps`, `hans-model-experiments`, `hans_e2`). If the repo goes public, rebuild this branch as an orphan branch by replaying these commits onto an empty root (authors kept), and handle the other branches first. The local `src/*` tags must not be pushed to any public copy; they point into history that holds the scores
