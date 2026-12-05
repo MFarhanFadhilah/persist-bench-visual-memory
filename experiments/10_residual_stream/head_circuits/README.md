@@ -9,7 +9,7 @@
 | **Registered?** | Exploratory, not pre-registered (one case, one seed; group means, not tokens) |
 | **Author** | Shifeng |
 | **Source** | `origin/docs/circuits-demo-e3m` @ `c1412c4`: `experiments/shifeng/2026-11-05_circuits-demo/` |
-| **Review** | pending (T55, Shifeng) |
+| **Review** | Shifeng, 4 Dec 2026 (T55) |
 
 ## Run
 
@@ -25,6 +25,16 @@ python export.py && python export2.py && python export3.py      # -> work/data.j
 python headwrite.py kept && python export_wts.py                # -> work/wts_data.json
 python circuits.py kept && python gate_heads.py                 # head-level numbers
 python report_figures.py                                        # -> work/figures/a1..a4_*.png
+```
+
+To redraw the figures from the committed data alone: copy `results/wts_data.json` and `results/data.json.gz`
+(gunzipped) into `$CIRCUITS_WORK/work/`, then `python report_figures.py`. Checked 4 Dec 2026: the four PNGs come out
+pixel-identical to the ones in `results/figures/`:
+
+```bash
+mkdir -p $CIRCUITS_WORK/work && cp ../results/wts_data.json $CIRCUITS_WORK/work/
+gunzip -c ../results/data.json.gz > $CIRCUITS_WORK/work/data.json
+python report_figures.py
 ```
 
 `e3m/maps/` and `ref/site.json` come from the E3M findings page, not from a script in this repository.
@@ -51,8 +61,9 @@ No clips. The inputs are E3M's clip folders in `gs://persistbench-e3m-outputs/vm
 
 | File | Origin | Matches report? |
 |---|---|---|
-| `work/figures/a1–a4_*.png`, `work/data.json`, `work/wts_data.json` | TODO T04 — requested from Shifeng (`report_figures.py`, `export*.py`; not in git) | |
-| heads 18.5, 18.11, 18.8 as the direct route; every block-18 head anti-aligned when it reads the object | [`logs/2026-11-05_circuits-demo.md`](logs/2026-11-05_circuits-demo.md) | yes (heads 5, 8 and 11; "point against this direction") |
+| [`results/figures/a1–a4_*.png`](results/figures/) | `report_figures.py`, 2 Dec 2026 (Shifeng's summary of studies A–D); added 4 Dec 2026 | figures, not in the report |
+| [`results/data.json.gz`](results/data.json.gz) (`work/data.json`, gzipped: 5.0 MB raw) and [`results/wts_data.json`](results/wts_data.json) | `export*.py` and `headwrite.py` + `export_wts.py`, 5 Nov 2026 (the circuits page's data) | yes: the top direct-route heads at step 10 are 18.5, 18.11, 18.8 (enrichment 18.9, 18.2, 16.6), and the copy score of heads 18.5, 18.8 and 18.11 is negative at steps 0, 10 and 30 (−0.08 to −0.26) |
+| heads 18.5, 18.11, 18.8 as the direct route; every block-18 head anti-aligned when it reads the object | [`logs/2026-11-05_circuits-demo.md`](logs/2026-11-05_circuits-demo.md) | yes for heads 5, 8 and 11 ("point against this direction"). "Every block-18 head" is not exact for the copy score in `wts_data.json`: 18.2 at step 0 (+0.01) and 18.6 at step 30 (+0.13) are positive; the report does not claim every head |
 
 ## Known issues
 
