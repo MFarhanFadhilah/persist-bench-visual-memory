@@ -4,7 +4,11 @@
 > 29 Nov record of amendment 2's result, then amendment 3 and its result. Lines 1-128 are identical in both sources.
 > The text is verbatim, in date order; only this header is new.
 >
-> **TODO T46 (Jiwon + Shifeng):** review this merge.
+> **TODO T46 (Jiwon + Shifeng):** review this merge. **Shifeng, 4 Dec 2026:** checked against both sources: the text
+> is verbatim and complete, in date order; amendment 3 was committed (`7bc56cb`, 30 Nov 00:13 UTC) before its first
+> clip (00:16 UTC). Two notes, left in the registered text: the amendment-3 table's `ex_b15-20` seed-2 size 1.44x is
+> 1.43x in the data (1.4346), and `analysis/e3p_results.json` is the bucket's path (on this branch:
+> `experiments/09_blockwise_camera/results/e3p_results.json` and `e3p_h3_results.json`). Jiwon: pending.
 
 # E3P — camera-prefix patch: which blocks turn the camera into the layout?
 

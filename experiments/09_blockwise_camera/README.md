@@ -9,7 +9,7 @@
 | **Registered?** | Pre-registered (16 Nov), with amendments 1–3, each before its clips. Seed 1 is the report's; the registered readings use seeds 1 and 2 (see Known issues) |
 | **Author** | Jiwon (the sweep, amendments 1–2) · Shifeng, with Hans (amendment 3) |
 | **Source** | `origin/model/e3m-attention-maps` @ `b9c46bb`: `experiments/jiwon/2026-11-16_camera-prefix-patch/`, `configs/e3p_{camera_patch,ends_s2,window}.yaml`; `origin/model/e3p-h2-h3` @ `9320664`: `experiments/shifeng/2026-11-29_e3p-h2-h3/`, `configs/e3p_h3{,_s2}.yaml` |
-| **Review** | pending (T54, Jiwon; T55, Shifeng for amendment 3) |
+| **Review** | pending (T54, Jiwon); amendment 3: Shifeng, 4 Dec 2026 (T55) |
 
 The patch is the `hooks.ablation` mode `swap_camera` ([`vmem/models/ablation.py`](../../vmem/models/ablation.py)): the chosen
 blocks encode the ×0.1794 camera, every other block the requested one. Every clip is a step-10 preview of the lost case
@@ -53,7 +53,8 @@ Clips: `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3P/<condition>/Film_Anim
 | File | Origin | Matches report? |
 |---|---|---|
 | [`results/e3p_results.json`](results/e3p_results.json) | `e3p_results.py`, 18 Nov; Jiwon, from the bucket mirror `~/e3m_results/analysis/` (downloaded before billing closed on 30 Nov), 4 Dec 2026. 22 runs: the sweep and amendment 2 (seed 2, `win_*`, `ex_b09-14`) | yes: b* = 11; `units` iouHidden 0.407 and `win_b09-14` 0.411 at seed 1 (the report's 0.41); Table 4's zeros (`baseline`, `ex_b09-14`, `suf_b15-29`, `pre_b00-08`) are 0.0 at seed 1 |
-| `figures/e3p_strip.png`; amendment 3 readout (`ex_b18`) | TODO T03 — the strip is 5.2 MB, above the 5 MB rule: media home (T26). Amendment 3 (`ex_b18`) is not in `e3p_results.json`: requested from Shifeng | |
+| [`results/e3p_h3_results.json`](results/e3p_h3_results.json) | `e3p_results.py`, 29 Nov 2026 (US time; 30 Nov ~01:50 UTC), Shifeng's Mac, SAM2.1 hiera-small on CPU, from the bucket's clips. The 9 amendment-3 runs (`ex_b15-20`, `ex_b18`, `win_b09-20`, `win_b09-14_b18` at seeds 1 and 2; `pre_b00-14` at seed 2) and the reading `h3`. The same run re-tracked the 22 earlier runs: at most 0.005 from `e3p_results.json` in iouHidden, no in-place call changed | yes: `ex_b18` in place at both seeds (iouHidden 0.41, 0.25), §7.4 "Block 18 is not needed … at both seeds"; `ex_b15-20` not in place at seed 2 (0.02), §7.4 and §8.1 "blocks 15–20 were also needed" at seed 2 |
+| `figures/e3p_strip.png` | TODO T03 — 5.2 MB, above the 5 MB rule: media home (T26) | |
 | the result text | [`prereg/E3P.md`](../../prereg/E3P.md), results of the sweep and amendments 2–3 | yes: b* = 11; `suf_b09-29` in place, `suf_b15-29` not; `units` and `win_b09-14` iou_hidden 0.41 (seed 1); `ex_b09-14`, `win_b09-11`, `win_b12-14` not in place; `ex_b18` in place at both seeds |
 | Table 4's zeros (none, all except 9–14, 15–29, 0–8) | the deck's notes to slide 21 ("0 for the other four"), from Jiwon's result page | yes: the in-place calls match the prereg, and [`results/e3p_results.json`](results/e3p_results.json) gives iouHidden 0.0 for all four at seed 1 |
 
@@ -66,5 +67,10 @@ Clips: `gs://persistbench-e3m-outputs/vmem-e3m/outputs/E3P/<condition>/Film_Anim
   in the prereg say the tower slides off.
 - See [`TODO.md`](../../TODO.md) for T21 (all): the author contributions should credit Shifeng for amendment 3.
 - See [`TODO.md`](../../TODO.md) for T46 (Jiwon + Shifeng): `prereg/E3P.md` was merged by hand from two branches.
+  Shifeng's check (4 Dec): the merge is verbatim from both sources; amendment 3 was committed (`7bc56cb`, 30 Nov 00:13
+  UTC) before its first clip (00:16 UTC). Its result table gives `ex_b15-20` seed 2 size 1.44×; the data give 1.43×
+  (1.4346). The prereg text is left as registered.
+- Amendment 3's result heading cites `analysis/e3p_results.json` (the bucket's path); on this branch that file is
+  `results/e3p_results.json` (sweep, amendment 2) plus `results/e3p_h3_results.json` (amendment 3).
 - [`scripts/vm/e3ph3_vm.yaml`](scripts/vm/e3ph3_vm.yaml) holds one machine's absolute paths; it is a run record,
   not a config to reuse.
