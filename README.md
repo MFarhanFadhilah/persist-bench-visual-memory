@@ -141,7 +141,6 @@ knockout, boosting, depth-test, block-wise, rotation-only and reprojection exper
 Shifeng Hong: the residual-stream and head-level analyses (§8.2) and the block-18 and blocks 15–20 conditions (§7.4).
 All authors wrote the report. (As in the report's Author contributions.)
 
-> **TODO T14:** Hans and Shifeng confirm this division.
 
 ## 🌟 Citation
 
