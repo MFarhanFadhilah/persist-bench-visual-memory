@@ -98,13 +98,13 @@ blocks.
 
 ## Open before the first clip
 
-- Access: `sh2769@cornell.edu` can read the bucket and see `vmem-e3m`, but cannot start, stop or SSH into it, or
+- Access: [redacted: email address (T53)] can read the bucket and see `vmem-e3m`, but cannot start, stop or SSH into it, or
   write to the bucket (tested 19 Nov). The run needs either those rights (`compute.instances.start/stop`, SSH
   via OS Login or instance metadata, and `storage.objects.create` on the bucket) or the project's owner to run it.
 
 ## Amendments
 
-1. **19 Nov, before the first clip: access and launcher.** Jiwon granted `sh2769@cornell.edu` start/stop,
+1. **19 Nov, before the first clip: access and launcher.** Jiwon granted [redacted: email address (T53)] start/stop,
    SSH and bucket write (the item under *Open before the first clip* is settled). The working setup (repo,
    ReCamMaster, weights, Python packages) is in `/home/jiwon` and is not readable by other users, so, as
    Jiwon asked, the run was made as that user from its own worktree `~/vmem-e3u` (detached at `b2979e3`;

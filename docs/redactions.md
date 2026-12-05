@@ -39,3 +39,9 @@ committed.
 Checked and copied unredacted, because they hold no benchmark or judge scores (only depths, or our own SAM 2 IoUs and
 in-place calls): `experiments/08_scaling_ablations/results/depth_stats.csv`, `p5_verdict.txt`, `p5_verdict.csv`,
 `p5_summary.csv`, and `experiments/07_translation_downscaling/results/e2c_readout.csv` / `.txt` (4 Dec 2026).
+
+## Personal e-mail addresses
+
+| File on this branch | Source (ref @ sha) | What is redacted |
+|---|---|---|
+| [`prereg/E3U.md`](../prereg/E3U.md) | `prereg/E3U.md` @ `cd5e640` (`origin/model/e3d-direction-steer`) | Shifeng's e-mail address, twice (*Open before the first clip* and amendment 1), as `[redacted: email address (T53)]`; Shifeng's decision (T53), not pending anyone's permission |
